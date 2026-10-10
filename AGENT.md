@@ -101,8 +101,8 @@ Adhere to the foundational principles of the [Google C++ Style Guide](https://go
 | Element | Convention | Example |
 | :--- | :--- | :--- |
 | **Types / Classes / Structs** | `PascalCase` | `class NetworkManager;`, `struct Point2D;` |
-| **Functions / Methods** | `camelCase` | `void ProcessData();`, `int GetCount() const;` |
-| **Variables (local / parameters)** | `snake_case` | `int buffer_size = 1024;` |
+| **Functions / Methods** | `camelCase` | `void processData();`, `int getCount() const;` |
+| **Variables (local / parameters)** | `camelCase` | `int bufferSize = 1024;` |
 | **Class Member Variables** | `m_PascalCase` | `std::string m_UserName;`, `int m_RetryCount;` |
 | **Constants** | `CONSTANT_CASE` | `const int MAX_ENTRIES = 5;` |
 | **Enums & Enumerators** | `CONSTANT_CASE` | `enum class Color { RED, BLUE };` |
