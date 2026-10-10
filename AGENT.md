@@ -103,7 +103,7 @@ Adhere to the foundational principles of the [Google C++ Style Guide](https://go
 | **Types / Classes / Structs** | `PascalCase` | `class NetworkManager;`, `struct Point2D;` |
 | **Functions / Methods** | `camelCase` | `void ProcessData();`, `int GetCount() const;` |
 | **Variables (local / parameters)** | `snake_case` | `int buffer_size = 1024;` |
-| **Class Member Variables** | `m_PascalCase` (trailing underscore) | `std::string m_UserName;`, `int m_RetryCount;` |
+| **Class Member Variables** | `m_PascalCase` | `std::string m_UserName;`, `int m_RetryCount;` |
 | **Constants** | `CONSTANT_CASE` | `const int MAX_ENTRIES = 5;` |
 | **Enums & Enumerators** | `CONSTANT_CASE` | `enum class Color { RED, BLUE };` |
 | **Filenames** | `snake_case.h` / `snake_case.cpp` | `network_manager.h`, `network_manager.cpp` |
