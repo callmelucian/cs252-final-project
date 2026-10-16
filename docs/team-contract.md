@@ -15,6 +15,7 @@
 - **Algorithm & Logic Developer**: Bùi Đỗ Thiên Ân.
 - **Security & Data**: Ngô Tấn Đạt
 - **Backend Developer**: Trần Đăng Khoa
+- **Front-end Developer**: Nguyễn Đức Huy
 
 ## Communication
 
