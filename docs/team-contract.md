@@ -9,9 +9,10 @@
 
 ## Member responsibilities
 
-- **Team leader:** Tấn Minh.
+- **Team leader:** Nguyễn Tấn Minh.
 - **Main system design:**
 - **Developer:**
+- **Algorithm & Logic Developer**: Bùi Đỗ Thiên Ân.
 
 ## Communication
 
@@ -41,4 +42,4 @@
 - **Approval:** Proposed changes must be approved by a majority vote of all team members.
 - **Updates:** Any approved modifications will be updated in this file and committed to the repository to keep all members aligned.
 
-## Signatures
+## Signatures
