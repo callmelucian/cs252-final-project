@@ -2,6 +2,21 @@
 
 ## Team information
 
+- **Course:** CS252.
+- **Team size:** 7 members.
+- **Team leader:** Nguyễn Tấn Minh.
+- **Group repository:** https://github.com/callmelucian/cs252-final-project.
+
+| Student ID | Fullname | GitHub username | Role in the project |
+| :--- | :--- | :--- | :--- |
+| 25125027 | Nguyễn Tấn Minh | [callmelucian](https://github.com/callmelucian) | Team leader |
+| 25125084 | Trần Gia Huy | [FubuGold](https://github.com/FubuGold) | Main system design |
+| 25125050 | Bùi Đỗ Thiên Ân | [Gasmask-Chan](https://github.com/Gasmask-Chan) | Algorithm & Logic Developer |
+| 25125014 | Nguyễn Đức Huy | [SpheraXX](https://github.com/SpheraXX) | Front-end Developer |
+| 25125048 | Lý Trần Thái | [LyTranThai](https://github.com/LyTranThai) | Developer |
+| 25125056 | Trần Đăng Khoa | [trankhoa8581](https://github.com/trankhoa8581) | Backend Developer |
+| 23125054 | Ngô Tấn Đạt | [diamondzone1](https://github.com/diamondzone1) | Security & Data |
+
 ## Goals
 
 - Achieve maximized scoring on the final project evaluation.
