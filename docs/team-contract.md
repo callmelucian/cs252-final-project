@@ -10,8 +10,8 @@
 ## Member responsibilities
 
 - **Team leader:** Nguyễn Tấn Minh.
-- **Main system design:**
-- **Developer:**
+- **Main system design:** Trần Gia Huy
+- **Developer:** Lý Trần Thái
 - **Algorithm & Logic Developer**: Bùi Đỗ Thiên Ân.
 - **Security & Data**: Ngô Tấn Đạt
 - **Backend Developer**: Trần Đăng Khoa
