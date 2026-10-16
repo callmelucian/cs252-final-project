@@ -21,7 +21,7 @@
    * You are working in a repository shared by 5–7 students. Code must be readable, maintainable, and aligned with agreed-upon interfaces to avoid merge conflicts and teammate friction.
 
 ---
-
+git 
 ## 2. AI Logging & Academic Citation Protocol (`AI log/`)
 
 To comply with university academic integrity requirements, weekly progress reporting, and peer accountability:

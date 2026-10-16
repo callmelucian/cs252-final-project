@@ -61,3 +61,5 @@
 - **Updates:** Any approved modifications will be updated in this file and committed to the repository to keep all members aligned.
 
 ## Signatures
+
+All members have reviewed the team contract and agree to work with the aforementioned rules. 
