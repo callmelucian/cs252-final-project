@@ -13,6 +13,7 @@
 - **Main system design:**
 - **Developer:**
 - **Algorithm & Logic Developer**: Bùi Đỗ Thiên Ân.
+- **Security & Data**: Ngô Tấn Đạt
 
 ## Communication
 
