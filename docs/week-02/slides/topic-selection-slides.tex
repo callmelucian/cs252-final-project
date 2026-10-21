@@ -30,6 +30,22 @@
   \hfill\usebeamerfont{page number in head/foot}%
   \color{gray}\insertframenumber\,/\,\inserttotalframenumber\hspace{1.5em}\vspace{1em}}
 
+% ---------- University logo ----------
+\newcommand{\unilogo}[1]{%
+  \includegraphics[height=#1]{../../Logo chinh (Ky hieu nguyen tu mau trang).png}}
+
+% Small logo in the top-right corner of every slide with a frame title
+% (drawn in the background, so it takes no space from the slide content)
+\makeatletter
+\setbeamertemplate{background}{%
+  \ifx\beamer@frametitle\@empty\else
+    \vbox to \paperheight{%
+      \vskip 0.25cm
+      \hbox to \paperwidth{\hfill\unilogo{0.9cm}\hskip 0.4cm}%
+      \vfill}%
+  \fi}
+\makeatother
+
 % ---------- Title ----------
 \title{Fair Meeting-Point Planning for Student Groups}
 \subtitle{Topic Selection}
@@ -40,63 +56,82 @@
 \begin{document}
 
 \begin{frame}[plain]
-  \titlepage
+  \centering
+  \vspace*{0.3cm}
+  \unilogo{3.4cm}\par
+  \vspace{0.45cm}
+  {\usebeamercolor[fg]{title}\Large\inserttitle\par}
+  \vspace{0.1cm}
+  {\usebeamercolor[fg]{title}\normalsize\insertsubtitle\par}
+  \vspace{0.4cm}
+  {\small\insertauthor\par}
+  \vspace{0.1cm}
+  {\scriptsize\insertinstitute\par}
+  \vspace{0.1cm}
+  {\scriptsize\insertdate\par}
 \end{frame}
 
+% ---------- 0. How we got here -----
+% \begin{frame}{Topic selection process}
+
+%   \begin{itemize}
+%     \item After intial discussions, we narrow our selection range to \textbf{retrieval} problems.
+%     \item We use LLMs to find different retrieval topics along with our experience.
+%   \end{itemize}
+
 % ---------- 1. Motivation ----------
-\begin{frame}{The Problem: “Where Should We Meet?”}
-  \begin{block}{A typical request}
-    \itshape “5 of us, coming from District 5, Thủ Đức and Gò Vấp, budget around
-    50k each, one vegetarian. Where should we meet?”
+\begin{frame}{My own problem: Finding a meeting place?}
+  \begin{block}{My request}
+    \itshape Finding a venue satisfying the following conditions:
+    \begin{itemize}
+      \item None of the member should be traveling for more than 10km to this venue and the distance must be fair.
+      \item Each member can spend no more than 50.000 vnd.
+      \item The venue must be suitable for a 5-hour group studying sessions.
+    \end{itemize}
   \end{block}
 
   \vspace{0.8em}
-  Today, groups solve this by hand:
-  \begin{itemize}
-    \item Guess a “middle” area on the map, then search nearby.
-    \item Argue in the group chat until someone gives in.
-  \end{itemize}
+  We may solve this by hand (guessing a geometric middle and browse the map) or asking Gemini to find candidates which satisfy the given constraints. Then, the group will discuss until we find a suitable place.
 
   \vspace{0.5em}
-  Result: often \textbf{unfair} (one person travels much longer) or it
-  \textbf{ignores a constraint} (too expensive, nothing vegetarian).
+  Result: often \textbf{unfair} (one person travels much longer) or it \textbf{ignores a constraint} (too expensive, crowded, etc.).
 \end{frame}
 
 \begin{frame}{Why Existing Tools Fall Short}
   \begin{columns}[T]
-    \begin{column}{0.24\textwidth}
+    \begin{column}{0.32\textwidth}
       \textbf{Map tools}\\[0.3em]
       \small Google Maps + Gemini: strong for search around \emph{one}
       location, but not built for several starting points.
     \end{column}
-    \begin{column}{0.24\textwidth}
+    \begin{column}{0.32\textwidth}
       \textbf{Midpoint finders}\\[0.3em]
       \small Take several addresses, but find a \emph{geometric} midpoint
       and ignore budget, diet, and opening hours.
     \end{column}
-    \begin{column}{0.24\textwidth}
+    \begin{column}{0.32\textwidth}
       \textbf{Social media}\\[0.3em]
       \small Great for finding places by \emph{style}, but reviews are
       scattered and hard to search by location.
     \end{column}
-    \begin{column}{0.24\textwidth}
-      \textbf{Midpoint guessing}\\[0.3em]
-      \small Fine for two people; ignores roads, rivers, bridges, and
-      travel time for larger groups.
-    \end{column}
+    % \begin{column}{0.24\textwidth}
+    %   \textbf{Midpoint guessing}\\[0.3em]
+    %   \small Fine for two people; ignores roads, rivers, bridges, and
+    %   travel time for larger groups.
+    % \end{column}
   \end{columns}
 
   \vspace{1.5em}
   \begin{block}{The gap}
     No common tool combines \textbf{multiple origins}, \textbf{travel-time
     fairness}, and \textbf{group preferences} (budget, diet, style) in one
-    search. Midpoint finders cover only the first part.
+    search.
   \end{block}
 \end{frame}
 
 % ---------- 2. Problem definition ----------
 \begin{frame}{Problem Definition}
-  \textbf{Users:} university students in HCMC planning a meeting for 2--8 people.
+  \textbf{Users:} university students in HCMC planning a meeting for groups.
 
   \vspace{0.8em}
   \begin{columns}[T]
@@ -111,7 +146,7 @@
     \begin{column}{0.48\textwidth}
       \textbf{Output}
       \begin{itemize}\small
-        \item Top 3--5 places
+        \item Top candidates sorted by some \textit{scoring function} we would define later.
         \item Travel time for each member
         \item A short reason for each choice
       \end{itemize}
@@ -129,7 +164,7 @@
 \begin{frame}{Scope and Success Criteria}
   \begin{columns}[T]
     \begin{column}{0.48\textwidth}
-      \textbf{In scope (first version)}
+      \textbf{Scope}
       \begin{itemize}\small
         \item HCMC road network
         \item Small curated set of cafés and eateries in a few districts
@@ -138,7 +173,7 @@
       \end{itemize}
 
       \vspace{0.5em}
-      \textbf{Non-goals (for now)}
+      \textbf{Should be able to integrate in the future}
       \begin{itemize}\small
         \item Real-time traffic, weather
         \item Booking, payment, messaging
@@ -164,28 +199,28 @@
     \begin{column}{0.48\textwidth}
       \textbf{Decomposition}
       \begin{itemize}\small
-        \item Query understanding, data, travel time
-        \item Filtering, scoring \& ranking, response
+        \item \textbf{Resources collection:} streetmap data, places of interests, spatial query APIs.
+        \item \textbf{Solution phases:} filtering, scoring \& ranking, responses.
+        \item \textbf{Architecture:} database management, user interactions.
+        % \item Query understanding, data, travel time
+        % \item Filtering, scoring \& ranking, response
       \end{itemize}
 
       \vspace{0.6em}
       \textbf{Pattern recognition}
       \begin{itemize}\small
-        \item Good places cluster near the group's centroid
-              (a heuristic: rivers break it)
-        \item Requests share the same few fields
-        \item Travel times are a repeated shortest-path problem
-        \item Single-user food search is our problem with $n = 1$
+        \item Good places cluster near the group's centroid.
+        \item Requests share the same few fields.
+        \item Travel times are a repeated shortest-path problem.
       \end{itemize}
     \end{column}
     \begin{column}{0.48\textwidth}
       \textbf{Abstraction}
       \begin{itemize}\small
-        \item City $\to$ weighted graph (edge = travel time)
+        \item Streetmap $\to$ weighted graph (nodes = intersections, edges = roads)
         \item Member $\to$ start point + constraints
         \item Place $\to$ short record (price, diet, hours, food type, tags)
         \item Request $\to$ fixed structured query
-        \item Local map $\to$ flat plane (rough filtering only)
       \end{itemize}
 
       \vspace{0.6em}
@@ -222,7 +257,7 @@
 
     \node[note, below=0.25cm of und] {LLM, fixed schema};
     \node[note, below=0.25cm of rou] {rules: search, ask, or refuse};
-    \node[note, below=0.25cm of com] {shortest paths on OSM graph};
+    \node[note, below=0.25cm of com] {shortest paths on modeled graph};
     \node[note, below=0.25cm of ran] {weighted score};
     \node[note, below=0.25cm of ver] {re-check constraints};
     \node[note, below=0.25cm of res] {template text};
@@ -236,59 +271,62 @@
   \end{block}
 \end{frame}
 
-\begin{frame}{Feasibility and Fairness Scoring (Preliminary)}
-  Group of $n$ members, place dataset $P$, budget $B$.
+% \begin{frame}{Feasibility and Fairness Scoring (Preliminary)}
+%   Group of $n$ members, place dataset $P$, budget $B$.
 
-  \textbf{1. Keep only feasible places:}
-  \[
-    P' = \lbrace\, p \in P \mid \mathrm{price}(p) \le B,\
-    \text{diet OK},\ \text{open at meeting time} \,\rbrace
-  \]
+%   \textbf{1. Keep only feasible places:}
+%   \[
+%     P' = \lbrace\, p \in P \mid \mathrm{price}(p) \le B,\
+%     \text{diet OK},\ \text{open at meeting time} \,\rbrace
+%   \]
 
-  \textbf{2. Measure travel for each place} ($t_i(p)$: travel time of member $i$):
-  \[
-    T_{\max}(p) = \max_{1 \le i \le n} t_i(p), \qquad
-    T_{\mathrm{avg}}(p) = \frac{1}{n} \sum_{i=1}^{n} t_i(p)
-  \]
+%   \textbf{2. Measure travel for each place} ($t_i(p)$: travel time of member $i$):
+%   \[
+%     T_{\max}(p) = \max_{1 \le i \le n} t_i(p), \qquad
+%     T_{\mathrm{avg}}(p) = \frac{1}{n} \sum_{i=1}^{n} t_i(p)
+%   \]
 
-  \textbf{3. Score and rank} (lower is better; $m(p) \in [0, 1]$ is style match):
-  \[
-    S(p) = \alpha \, \hat{T}_{\max}(p) + \beta \, \hat{T}_{\mathrm{avg}}(p) - \gamma \, m(p)
-  \]
+%   \textbf{3. Score and rank} (lower is better; $m(p) \in [0, 1]$ is style match):
+%   \[
+%     S(p) = \alpha \, \hat{T}_{\max}(p) + \beta \, \hat{T}_{\mathrm{avg}}(p) - \gamma \, m(p)
+%   \]
 
-  \small\color{gray} $\hat{T}$: travel time divided by the best value among
-  feasible places, so all terms share one scale. $m(p)$: share of requested
-  style tags first, embedding similarity later. Weights
-  $\alpha, \beta, \gamma \ge 0$ will be chosen later by testing.
-\end{frame}
+%   \small\color{gray} $\hat{T}$: travel time divided by the best value among
+%   feasible places, so all terms share one scale. $m(p)$: share of requested
+%   style tags first, embedding similarity later. Weights
+%   $\alpha, \beta, \gamma \ge 0$ will be chosen later by testing.
+% \end{frame}
 
 \begin{frame}{Baseline for Comparison}
-  To show that each design choice actually helps, we compare against a
-  deliberately naive first version:
-
-  \vspace{0.8em}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \begin{block}{Version 1 (baseline)}
-        Rank places by straight-line distance from the group's geometric
-        centroid, ignoring roads.
-      \end{block}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{block}{Version 2 (planned)}
-        Rank places by road-graph travel time using the fairness score.
-      \end{block}
-    \end{column}
-  \end{columns}
-
-  \vspace{1em}
+  To show that each design choice actually helps, we compare against existing tools and repeat the improvement cycle.
   \begin{itemize}
-    \item Run both on the same 10 use cases.
-    \item Expect the baseline to fail when, for example, one member lives
-          across the Saigon River in Thủ Đức.
-    \item This gives measurable before/after evidence for our first
-          improvement cycle.
+    \item \textbf{Digital map + LLM:} Google Map, Gemini.
+    \item \textbf{Midpoint finder:} \href{https://www.letsjustmeet.app/}{LetsJustMeet}.
   \end{itemize}
+
+  % \vspace{0.8em}
+  % \begin{columns}[T]
+  %   \begin{column}{0.48\textwidth}
+  %     \begin{block}{Version 1 (baseline)}
+  %       Rank places by straight-line distance from the group's geometric
+  %       centroid, ignoring roads.
+  %     \end{block}
+  %   \end{column}
+  %   \begin{column}{0.48\textwidth}
+  %     \begin{block}{Version 2 (planned)}
+  %       Rank places by road-graph travel time using the fairness score.
+  %     \end{block}
+  %   \end{column}
+  % \end{columns}
+
+  % \vspace{1em}
+  % \begin{itemize}
+  %   \item Run both on the same 10 use cases.
+  %   \item Expect the baseline to fail when, for example, one member lives
+  %         across the Saigon River in Thủ Đức.
+  %   \item This gives measurable before/after evidence for our first
+  %         improvement cycle.
+  % \end{itemize}
 \end{frame}
 
 % ---------- 5. Feasibility ----------
@@ -298,23 +336,31 @@
       \textbf{Why it is doable}
       \begin{itemize}\small
         \item Free road data from OpenStreetMap
-        \item Hand-curated set of $\sim$100 places
+        \item Hand-curated set of 200--300 places
         \item Shortest paths: well-known, one run per member
         \item Real users are our classmates
       \end{itemize}
     \end{column}
     \begin{column}{0.54\textwidth}
-      \textbf{Risks and mitigations}
+      \textbf{Risks}
       \begin{itemize}\small
-        \item \textbf{Inaccurate travel times} $\to$ compare sample routes
-              with Google Maps
-        \item \textbf{Slow data curation} $\to$ fewer districts and categories
-        \item \textbf{LLM misreads request} $\to$ validate fields, ask user
-              to confirm
-        \item \textbf{Hard to pick weights} $\to$ start simple, tune with tests
+        \item Problem scope is too small to show off Computational Thinking skills.
+        \item To satisfy the current proposals, dataset collection is challenging.
+        % \item \textbf{Slow data curation} $\to$ fewer districts and categories
+        % \item We are not yet sure whether there is much room to optimizie
+        % \item \textbf{LLM misreads request} $\to$ validate fields, ask user
+        %       to confirm
+        % \item \textbf{Hard to pick weights} $\to$ start simple, tune with tests
       \end{itemize}
     \end{column}
   \end{columns}
+\end{frame}
+
+\begin{frame}{Feedbacks from Mr. Thanh from draft presentation}
+  \begin{itemize}
+    \item Google Map API has very strict query quota $\to$ we opt to maintain our own streetmap database.
+    \item Limited users $\to$ we changed the problem scope to finding meeting locations, which could be useful many student groups or daily-life social bonding activities.
+  \end{itemize}
 \end{frame}
 
 \begin{frame}[plain]
