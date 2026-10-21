@@ -1,10 +1,10 @@
 # Fdb version 4
-["xdvipdfmx"] 1792570590.40769 "topic-selection-slides.xdv" "topic-selection-slides.pdf" "topic-selection-slides" 1792570593.1885 0
-  "topic-selection-slides.xdv" 1792570589.73774 109840 8c2fb5b3e1eb9a733c49910bc97681d0 "xelatex"
+["xdvipdfmx"] 1792572095.4107 "topic-selection-slides.xdv" "topic-selection-slides.pdf" "topic-selection-slides" 1792572098.4628 0
+  "topic-selection-slides.xdv" 1792572095.00468 108996 b00a01736e3e427c8a2b603c907e6e28 "xelatex"
   (generated)
   "topic-selection-slides.pdf"
   (rewritten before read)
-["xelatex"] 1792570586.95829 "topic-selection-slides.tex" "topic-selection-slides.xdv" "topic-selection-slides" 1792570593.13689 0
+["xelatex"] 1792572091.8549 "topic-selection-slides.tex" "topic-selection-slides.xdv" "topic-selection-slides" 1792572098.43301 0
   "../../Logo chinh (Ky hieu nguyen tu mau trang).png" 1740578859.11458 376116 a5e3f92bc82ec5b0cdf396e4c54a7764 ""
   "C:/Users/MR" 1763996659.35907 12653 4e259da9e7d0f7439eb765949d4401b2 ""
   "C:/Users/MR MINH/AppData/Local/MiKTeX/miktex/data/le/xetex/xelatex.fmt" 1792422460.44679 27043340 6633b440431b4956e6a8c5cc14a9e9b4 ""
@@ -204,10 +204,10 @@
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/url/url.sty" 1388490452 12796 8edb7d69a20b857904dd0ea757c14ec9 ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/xcolor/xcolor.sty" 1729265222 55384 b454dec21c2d9f45ec0b793f0995b992 ""
   "image.png" 1792570341.88499 823975 6fe6feff508ed03d69c36644e874c6a5 ""
-  "topic-selection-slides.aux" 1792570589.73774 2543 9458037e357cf7889023690a6b2e71ac "xelatex"
-  "topic-selection-slides.nav" 1792570589.73774 1388 37fb167c90003b6656a249083ce3750a "xelatex"
-  "topic-selection-slides.out" 1792570589.13002 0 d41d8cd98f00b204e9800998ecf8427e "xelatex"
-  "topic-selection-slides.tex" 1792570579.91877 16722 88b0d62f82813f8191b5358906788c35 ""
+  "topic-selection-slides.aux" 1792572094.99536 2543 9458037e357cf7889023690a6b2e71ac "xelatex"
+  "topic-selection-slides.nav" 1792572095.00468 1388 37fb167c90003b6656a249083ce3750a "xelatex"
+  "topic-selection-slides.out" 1792572094.38906 0 d41d8cd98f00b204e9800998ecf8427e "xelatex"
+  "topic-selection-slides.tex" 1792572086.04512 16722 3b2dcc1cf352a68c7fcea4f33737f46a ""
   (generated)
   "topic-selection-slides.aux"
   "topic-selection-slides.log"
