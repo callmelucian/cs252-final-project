@@ -6,16 +6,19 @@
 
 Student groups meet all the time: project teams, study groups, clubs, contest teams. Every meeting starts with the same question: *where should we meet?* When members live in different parts of Ho Chi Minh City (HCMC), the answer is rarely obvious. One person may come from District 5, another from Thủ Đức, another from Gò Vấp, and each has their own budget, diet, and idea of a good place.
 
-Today, groups usually solve this by hand. Someone guesses a "middle" area on the map, searches for places nearby, and the group argues in a chat until someone gives in. The result is often unfair (one person travels much longer than everyone else) or ignores a constraint (the place is too expensive, or has nothing vegetarian).
+A typical student request illustrates the challenge:
+> *"Find a venue where none of the members travels more than 10 km (with travel distance distributed fairly), each member spends no more than 50,000 VND, and the space is suitable for a 5-hour study session."*
+
+Today, groups usually solve this by hand (guessing a geometric "middle" area on the map and browsing nearby places) or asking Gemini. The group then argues in a chat until someone gives in. The result is often **unfair** (one person travels much longer than everyone else) or **ignores a constraint** (the place is too expensive, crowded, or lacks vegetarian options).
 
 ### 1.2. Limitations of existing tools
 
 - **Map tools (Google Maps, including its Gemini features)** are strong at finding places around *one* location and filtering by price, rating, or category. However, they are designed around a single origin. As far as we know, they do not take several starting points and look for a place that is fair for everyone.
 - **Social media** (Facebook groups, TikTok, food review pages) is very good for discovering places by *style* (quiet, aesthetic, good for studying). However, reviews are scattered across posts and are hard to search by location, so they do not help with the "fair for everyone" part at all.
-- **Midpoint-finder websites and apps** do exist: the user enters several addresses, and the tool computes a midpoint (usually with Google Maps) and lists places nearby. However, they typically find a *geometric* midpoint rather than balancing travel time, and they do not check group constraints such as budget, dietary needs, or opening hours. They are also general-purpose tools, not tailored to HCMC students.
+- **Midpoint-finder websites and apps** do exist. For example, *LetsJustMeet* lets the user enter several locations and pick a travel mode (drive, cycle, or walk). It shows each person's travel time to the midpoint, lets each person set a travel-time limit, and lists places of a chosen category (such as cafés) near the midpoint. So it does balance travel time. However, in our test the only filter on places was the category: we found no way to set a spending budget, dietary needs, or opening hours, or to ask for a place suited to studying. It is also a general-purpose tool, not tailored to HCMC students.
 - **Manual midpoint guessing** works for two people but breaks down quickly with more members, because the geometric midpoint ignores roads, rivers, bridges, and travel time.
 
-To our knowledge, no common tool combines *multiple origins*, *travel-time fairness*, and *group preferences* (budget, diet, style) in a single search. Existing midpoint finders cover the first part only.
+To our knowledge, no common tool combines *multiple origins* and *travel time* with *group preferences* (budget, diet, style) in a single search. Midpoint finders such as *LetsJustMeet* come closest, but they cover only the travel side.
 
 ### 1.3. Why we chose this topic
 
@@ -93,6 +96,13 @@ If no place satisfies all constraints, the system says so clearly and suggests w
 - Covering every place in HCMC or areas outside the city.
 - Public transport routing (we assume motorbike travel, the most common mode for students in HCMC).
 
+**Future upgrades (incorporating instructor feedback):**
+
+During our proposal presentation, the instructor suggested extending the project to cover two practical features:
+
+- **User history and profile caching:** A local cache of members' usual starting locations, default budgets, and dietary needs. For recurring groups (such as project teams that meet weekly), this saves time by avoiding repetitive input, and helps the system suggest new spots instead of repeating the same venue.
+- **Real-time group-chat agent:** Adding the assistant directly into a group chat (such as Messenger or Telegram). Instead of filling out a form, the group discusses naturally in the chat. The bot follows the conversation, picks up starting locations and preferences as members send messages (*"I'm at District 5"*, *"budget around 50k"*, *"need somewhere quiet to study"*), and automatically updates its recommended places as new preferences come in.
+
 ### 2.7. Preliminary success criteria
 
 These targets are early estimates. We will refine them once we have a test set.
@@ -109,16 +119,20 @@ This section records our first, rough application of the four pillars. We expect
 
 ### 3.1. Decomposition
 
-We break the assistant into smaller problems that can be built and tested separately:
+We break the assistant down into three modular architectural subsystems encompassing 6 distinct sub-problems that can be built and tested separately:
 
-1. **Query understanding:** turn a free-text request into structured fields (origins, budget, diet, time, style).
-2. **Data:**
+1. **Resources collection & data management:**
    - a street-map graph of HCMC with an estimate of travel time on each road;
-   - a dataset of places with location, price range, dietary options, opening hours, and style tags.
-3. **Travel-time computation:** estimate how long each member needs to reach each candidate place.
-4. **Filtering:** remove places that break a hard constraint.
-5. **Scoring and ranking:** compare the remaining places across several criteria (fairness, travel time, style match) and order them.
-6. **Response:** present the results with a short explanation, or ask for clarification when information is missing.
+   - a curated dataset of places with location coordinates, price range, dietary options, opening hours, and style tags;
+   - spatial query mechanisms to index places efficiently.
+2. **Solution phases (core algorithmic pipeline):**
+   - **Query understanding:** turn a free-text request into structured fields (origins, budget, diet, time, style);
+   - **Travel-time computation:** estimate how long each member needs to reach each candidate place;
+   - **Filtering:** remove places that break a hard constraint;
+   - **Scoring and ranking:** compare the remaining places across several criteria (fairness, travel time, style match) and order them.
+3. **Architecture & user interaction:**
+   - turn free text into structured queries via validated schemas;
+   - present results with travel-time breakdowns and explanatory justifications, or ask for clarification when information is missing.
 
 ### 3.2. Pattern recognition
 
@@ -130,12 +144,16 @@ We break the assistant into smaller problems that can be built and tested separa
 
 ### 3.3. Abstraction
 
-We keep only the details that matter for the decision:
+We keep only the details that matter for the decision, mapping real-world entities into computational models:
 
-- **The city becomes a weighted graph.** Intersections are nodes, roads are edges, and each edge weight is an estimated travel time. Details such as building shapes or street names are not needed for routing.
-- **A member becomes a starting point**, plus any personal constraint (for example, being vegetarian).
-- **A place becomes a short record:** location, price range, dietary flag, opening hours, food type (for example, noodles, rice, drinks only), and a few style tags. Photos, full menus, and long reviews are left out.
-- **A request becomes a structured query** with a fixed set of fields, regardless of how the user phrased it.
+| Real world entity | Our computational model | Left out (non-essential details) |
+| :--- | :--- | :--- |
+| **Streetmap / Roads** | Weighted graph (intersections = nodes, roads = edges), weighted by travel time | Building shapes, architectural geometry, street names |
+| **Member** | Starting coordinate + personal constraints (e.g., vegetarian) | Personal demographics, full user profiles, chat history |
+| **Place / Venue** | Structured record (location, price range, dietary flag, opening hours, food type, style tags) | Photos, full menus, long text reviews, decor styling |
+| **Request** | Fixed structured query with standardized fields | Natural language phrasing variations, casual pleasantries |
+
+In addition:
 - **Style becomes something we can compare.** Vague words such as "quiet" or "good for studying" are turned into a match score between the request and each place (Section 4.4).
 - **Locally, the map can be treated as flat.** Within one city, the Earth's curvature is negligible, so straight-line distance between coordinates is a cheap approximation. We use it only for rough filtering; real travel time still comes from the road graph.
 
@@ -222,19 +240,30 @@ where $\alpha, \beta, \gamma \ge 0$ are weights. We will choose these weights la
 
 ### 4.5. Baseline for comparison
 
-To show that each design choice actually helps, we will compare against a deliberately naive first version:
+To show that each design choice actually helps, we will compare against both existing tools and an internal naive baseline:
 
-- **Version 1 (baseline):** rank places by straight-line distance from the geometric centroid of the group, ignoring roads.
-- **Version 2 (planned):** rank places by road-graph travel time using the fairness score in Section 4.4.
+- **External Tool Benchmark (*LetsJustMeet*):** We evaluate against existing midpoint finders such as *LetsJustMeet*. As demonstrated in our testing, while it balances travel times across starting locations in HCMC, it filters venues solely by category (e.g., cafés) without checking budget limits, dietary needs, or study suitability.
+- **Internal Baseline (Version 1):** Rank places by straight-line distance from the geometric centroid of the group, ignoring roads and waterways.
+- **Planned Solution (Version 2):** Rank places by road-graph travel time using the multi-objective fairness score in Section 4.4.
 
-Running both versions on the same use cases (Section 2.5) should reveal where the baseline fails, for example when one member lives across the Saigon River in Thủ Đức. This gives us measurable before/after evidence for our first improvement cycle.
+Running these on the same 10 use cases (Section 2.5) demonstrates where geometric and category-only baselines fail (particularly when members live across natural obstacles like the Saigon River in Thủ Đức). This provides measurable before/after evidence for our iterative improvement cycle.
+
+### 4.6. Future feature upgrades based on instructor feedback
+
+During our proposal presentation, the instructor suggested two extensions to make the system more useful in everyday student life:
+
+1. **User history and preference caching:**
+   Remembering members' habitual starting locations, typical budgets, and dietary restrictions in a local cache. This saves time for teams that meet regularly (like our own project group), so members do not have to re-enter the same information every week. It also allows the system to avoid recommending the same place twice in a row.
+
+2. **Real-time group-chat agent:**
+   Adding the assistant directly into a group chat (such as Messenger or Telegram). Instead of filling out a form, the group discusses naturally in the chat. The bot follows the conversation, picks up starting points and constraints as members send messages (for example: *"I'm in District 5"*, *"budget 50k"*, *"need a quiet study café"*), and automatically updates its recommended places as new preferences come in.
 
 ## 5. Feasibility
 
 ### 5.1. Data availability
 
 - **Road network:** OpenStreetMap provides free, openly licensed road data for HCMC, which is enough to build a routing graph.
-- **Places:** OSM also contains many cafés and restaurants, but price, dietary options, and style information are often missing. We plan to build a small, hand-curated dataset (on the order of a hundred places) in a few selected districts, adding these fields ourselves. If this takes too long, we will narrow the area further.
+- **Places:** OSM also contains many cafés and restaurants, but price, dietary options, and style information are often missing. We plan to build a curated dataset of 200–300 places in a few selected districts, adding these verified fields ourselves. If this takes too long, we will narrow the area further.
 
 ### 5.2. Technical feasibility
 
@@ -253,6 +282,7 @@ Running both versions on the same use cases (Section 2.5) should reveal where th
 | Risk | Mitigation |
 | :--- | :--- |
 | Travel-time estimates are inaccurate without traffic data. | Accept approximate times for now; compare a few routes against Google Maps to measure the error. |
-| Curating place data takes longer than expected. | Limit the area to fewer districts and fewer place categories. |
+| Curating place data takes longer than expected or is challenging. | Focus on 200–300 venues in key university clusters (e.g., District 5, Thủ Đức) before expanding. |
 | The LLM misreads a request. | Validate its output with rules and ask the user to confirm extracted fields. |
 | Choosing score weights is hard. | Start with simple weights and adjust them based on test results. |
+| Problem scope may appear too narrow to demonstrate full Computational Thinking depth. | Emphasize multi-objective optimization (minimax fairness vs. utilitarian average), graph abstraction of urban road networks, and incorporate the instructor-suggested upgrades (user history caching and real-time chatbox agent tracking). |
