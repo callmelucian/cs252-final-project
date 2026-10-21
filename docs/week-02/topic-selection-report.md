@@ -12,10 +12,10 @@ Today, groups usually solve this by hand. Someone guesses a "middle" area on the
 
 - **Map tools (Google Maps, including its Gemini features)** are strong at finding places around *one* location and filtering by price, rating, or category. However, they are designed around a single origin. As far as we know, they do not take several starting points and look for a place that is fair for everyone.
 - **Social media** (Facebook groups, TikTok, food review pages) is very good for discovering places by *style* (quiet, aesthetic, good for studying). However, reviews are scattered across posts and are hard to search by location, so they do not help with the "fair for everyone" part at all.
-- **Midpoint-finder websites and apps** do exist: the user enters several addresses, and the tool computes a midpoint (usually with Google Maps) and lists places nearby. However, they typically find a *geometric* midpoint rather than balancing travel time, and they do not check group constraints such as budget, dietary needs, or opening hours. They are also general-purpose tools, not tailored to HCMC students.
+- **Midpoint-finder websites and apps** do exist. For example, LetsJustMeet lets the user enter several locations and pick a travel mode (drive, cycle, or walk). It shows each person's travel time to the midpoint, lets each person set a travel-time limit, and lists places of a chosen category (such as cafés) near the midpoint. So it does balance travel time. However, in our test the only filter on places was the category: we found no way to set a spending budget, dietary needs, or opening hours, or to ask for a place suited to studying. It is also a general-purpose tool, not tailored to HCMC students.
 - **Manual midpoint guessing** works for two people but breaks down quickly with more members, because the geometric midpoint ignores roads, rivers, bridges, and travel time.
 
-To our knowledge, no common tool combines *multiple origins*, *travel-time fairness*, and *group preferences* (budget, diet, style) in a single search. Existing midpoint finders cover the first part only.
+To our knowledge, no common tool combines *multiple origins* and *travel time* with *group preferences* (budget, diet, style) in a single search. Midpoint finders such as LetsJustMeet come closest, but they cover only the travel side.
 
 ### 1.3. Why we chose this topic
 

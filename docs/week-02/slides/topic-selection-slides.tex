@@ -107,8 +107,9 @@
     \end{column}
     \begin{column}{0.32\textwidth}
       \textbf{Midpoint finders}\\[0.3em]
-      \small Take several addresses, but find a \emph{geometric} midpoint
-      and ignore budget, diet, and opening hours.
+      \small E.g.\ LetsJustMeet: balances members' \emph{travel times}, but
+      filters places only by category, not by budget, diet, or opening
+      hours.
     \end{column}
     \begin{column}{0.32\textwidth}
       \textbf{Social media}\\[0.3em]
@@ -124,8 +125,8 @@
 
   \vspace{1.5em}
   \begin{block}{The gap}
-    No common tool combines \textbf{multiple origins}, \textbf{travel-time
-    fairness}, and \textbf{group preferences} (budget, diet, style) in one
+    No common tool combines \textbf{multiple origins} and \textbf{travel
+    time} with \textbf{group preferences} (budget, diet, style) in one
     search.
   \end{block}
 \end{frame}
@@ -314,7 +315,7 @@
       note/.style={font=\scriptsize, text=gray, align=center, text width=1.6cm},
       arrow/.style={-{Stealth}, thick, fitblue}]
     \node[stage] (req) {Request};
-    \node[ai, right=of req] (und) {Understand};
+    \node[stage, right=of req] (und) {Understand};
     \node[stage, right=of und] (rou) {Route};
     \node[stage, right=of rou] (com) {Compute};
     \node[stage, right=of com] (ran) {Rank};
@@ -372,6 +373,12 @@
     \item \textbf{Midpoint finder:} \href{https://www.letsjustmeet.app/}{LetsJustMeet}.
   \end{itemize}
 
+  \begin{center}
+    \includegraphics[height=3.9cm]{image.png}\\[0.2em]
+    {\scriptsize\color{gray} LetsJustMeet with two starting points in HCMC
+    and café suggestions around the midpoint.}
+  \end{center}
+
   % \vspace{0.8em}
   % \begin{columns}[T]
   %   \begin{column}{0.48\textwidth}
@@ -424,12 +431,12 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Possible problems}
-  \begin{itemize}
-    \item Google Map API has very strict query quota $\to$ we opt to maintain our own streetmap database.
-    \item Limited users $\to$ we changed the problem scope to finding meeting locations, which could be useful many student groups or daily-life social bonding activities.
-  \end{itemize}
-\end{frame}
+% \begin{frame}{Possible problems}
+%   \begin{itemize}
+%     \item Google Map API has very strict query quota $\to$ we opt to maintain our own streetmap database.
+%     \item Limited users $\to$ we changed the problem scope to finding meeting locations, which could be useful many student groups or daily-life social bonding activities.
+%   \end{itemize}
+% \end{frame}
 
 \begin{frame}[plain]
   \centering

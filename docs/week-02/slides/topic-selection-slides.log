@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999997 (MiKTeX 25.4) (preloaded format=xelatex 2026.10.19)  21 OCT 2026 15:06
+This is XeTeX, Version 3.141592653-2.6-0.999997 (MiKTeX 25.4) (preloaded format=xelatex 2026.10.19)  21 OCT 2026 15:16
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1144,7 +1144,7 @@ File: ../../Logo chinh (Ky hieu nguyen tu mau trang).png Graphic file (type bmp
 
 ]
 LaTeX Font Info:    Font shape `TU/lmss/m/it' in size <10> not available
-(Font)              Font shape `TU/lmss/m/sl' tried instead on input line 131.
+(Font)              Font shape `TU/lmss/m/sl' tried instead on input line 132.
 
 
 File: ../../Logo chinh (Ky hieu nguyen tu mau trang).png Graphic file (type bmp
@@ -1202,6 +1202,9 @@ File: ../../Logo chinh (Ky hieu nguyen tu mau trang).png Graphic file (type bmp
 [10
 
 ]
+File: image.png Graphic file (type bmp)
+<image.png>
+
 
 File: ../../Logo chinh (Ky hieu nguyen tu mau trang).png Graphic file (type bmp
 )
@@ -1217,14 +1220,7 @@ File: ../../Logo chinh (Ky hieu nguyen tu mau trang).png Graphic file (type bmp
 
 ]
 
-File: ../../Logo chinh (Ky hieu nguyen tu mau trang).png Graphic file (type bmp
-)
-<../../Logo chinh (Ky hieu nguyen tu mau trang).png>
 [13
-
-]
-
-[14
 
 ]
 \tf@nav=\write6
@@ -1246,12 +1242,12 @@ Package rerunfilecheck Info: File `topic-selection-slides.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 27143 strings out of 403246
- 572856 string characters out of 5460366
+ 27151 strings out of 403246
+ 573013 string characters out of 5460366
  993080 words of memory out of 5000000
- 55097 multiletter control sequences out of 15000+600000
+ 55104 multiletter control sequences out of 15000+600000
  633740 words of font info for 93 fonts, out of 8000000 for 9000
  1348 hyphenation exceptions out of 8191
- 128i,11n,123p,437b,794s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 128i,11n,123p,437b,793s stack positions out of 10000i,1000n,20000p,200000b,200000s
 
-Output written on topic-selection-slides.xdv (14 pages, 113144 bytes).
+Output written on topic-selection-slides.xdv (13 pages, 109840 bytes).
