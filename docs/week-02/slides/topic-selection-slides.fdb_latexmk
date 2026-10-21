@@ -1,10 +1,10 @@
 # Fdb version 4
-["xdvipdfmx"] 1792565158.28872 "topic-selection-slides.xdv" "topic-selection-slides.pdf" "topic-selection-slides" 1792565159.82437 0
-  "topic-selection-slides.xdv" 1792565157.96524 117416 63cf00e81f2246aa7bf1ff3c9d081b24 "xelatex"
+["xdvipdfmx"] 1792569994.35922 "topic-selection-slides.xdv" "topic-selection-slides.pdf" "topic-selection-slides" 1792569996.81062 0
+  "topic-selection-slides.xdv" 1792569993.90989 113144 9f4b89dddd019c96a92795cc6870f0bd "xelatex"
   (generated)
   "topic-selection-slides.pdf"
   (rewritten before read)
-["xelatex"] 1792565155.49389 "topic-selection-slides.tex" "topic-selection-slides.xdv" "topic-selection-slides" 1792565159.80779 0
+["xelatex"] 1792569990.31191 "topic-selection-slides.tex" "topic-selection-slides.xdv" "topic-selection-slides" 1792569996.77005 0
   "../../Logo chinh (Ky hieu nguyen tu mau trang).png" 1740578859.11458 376116 a5e3f92bc82ec5b0cdf396e4c54a7764 ""
   "C:/Users/MR" 1763996659.35907 12653 4e259da9e7d0f7439eb765949d4401b2 ""
   "C:/Users/MR MINH/AppData/Local/MiKTeX/miktex/data/le/xetex/xelatex.fmt" 1792422460.44679 27043340 6633b440431b4956e6a8c5cc14a9e9b4 ""
@@ -203,10 +203,10 @@
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/translator/translator.sty" 1622471510 8765 56d370785f0143111ff9898b5adfe08e ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/url/url.sty" 1388490452 12796 8edb7d69a20b857904dd0ea757c14ec9 ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/xcolor/xcolor.sty" 1729265222 55384 b454dec21c2d9f45ec0b793f0995b992 ""
-  "topic-selection-slides.aux" 1792565157.95984 2714 19755f1c4abe7091002805448b1c7dbf "xelatex"
-  "topic-selection-slides.nav" 1792565157.96524 1481 4dff29d63ced408af8d13a7957e2a731 "xelatex"
-  "topic-selection-slides.out" 1792565157.43242 0 d41d8cd98f00b204e9800998ecf8427e "xelatex"
-  "topic-selection-slides.tex" 1792565148.50087 16436 3b5630bd5540069185b3913d91b77e21 ""
+  "topic-selection-slides.aux" 1792569993.90339 2714 19755f1c4abe7091002805448b1c7dbf "xelatex"
+  "topic-selection-slides.nav" 1792569993.90816 1481 4dff29d63ced408af8d13a7957e2a731 "xelatex"
+  "topic-selection-slides.out" 1792569993.21408 0 d41d8cd98f00b204e9800998ecf8427e "xelatex"
+  "topic-selection-slides.tex" 1792569986.25754 16466 b9d61d63fb20a1e393baae605b3a1766 ""
   (generated)
   "topic-selection-slides.aux"
   "topic-selection-slides.log"
