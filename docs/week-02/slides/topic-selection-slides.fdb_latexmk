@@ -1,10 +1,11 @@
 # Fdb version 4
-["xdvipdfmx"] 1792562514.10626 "topic-selection-slides.xdv" "topic-selection-slides.pdf" "topic-selection-slides" 1792562514.54561 0
-  "topic-selection-slides.xdv" 1792562513.79279 94764 618ac8b4c5547f46ad653336a625f52a "xelatex"
+["xdvipdfmx"] 1792565158.28872 "topic-selection-slides.xdv" "topic-selection-slides.pdf" "topic-selection-slides" 1792565159.82437 0
+  "topic-selection-slides.xdv" 1792565157.96524 117416 63cf00e81f2246aa7bf1ff3c9d081b24 "xelatex"
   (generated)
   "topic-selection-slides.pdf"
   (rewritten before read)
-["xelatex"] 1792562511.38787 "topic-selection-slides.tex" "topic-selection-slides.xdv" "topic-selection-slides" 1792562514.53033 0
+["xelatex"] 1792565155.49389 "topic-selection-slides.tex" "topic-selection-slides.xdv" "topic-selection-slides" 1792565159.80779 0
+  "../../Logo chinh (Ky hieu nguyen tu mau trang).png" 1740578859.11458 376116 a5e3f92bc82ec5b0cdf396e4c54a7764 ""
   "C:/Users/MR" 1763996659.35907 12653 4e259da9e7d0f7439eb765949d4401b2 ""
   "C:/Users/MR MINH/AppData/Local/MiKTeX/miktex/data/le/xetex/xelatex.fmt" 1792422460.44679 27043340 6633b440431b4956e6a8c5cc14a9e9b4 ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/fonts/tfm/adobe/zapfding/pzdr.tfm" 1136747054 1528 f853c4d1b4e0550255e02831fdc8496f ""
@@ -191,6 +192,7 @@
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/refcount/refcount.sty" 1576433952 9878 9e94e8fa600d95f9c7731bb21dfb67a4 ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/rerunfilecheck/rerunfilecheck.sty" 1751104012 9684 a33a14b82ce60d6e77cb9be689d79ee6 ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/sansmathaccent/sansmathaccent.sty" 1580508264 4282 5d27280ace1239baaa4a225df16125ff ""
+  "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/tools/array.sty" 1749468414 15698 f5f20b24886bb50156054c53e19b13fd ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/tools/enumerate.sty" 1749468414 3468 f21ceb3448a22fec45299f924e7fc48b ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/translator/translator-basic-dictionary-English.dict" 1622471510 3535 7dc96051305a7e943219126c49c44cd6 ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/translator/translator-bibliography-dictionary-English.dict" 1622471508 903 c6d17f0656e9e1abb172b4faebabd617 ""
@@ -201,10 +203,10 @@
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/translator/translator.sty" 1622471510 8765 56d370785f0143111ff9898b5adfe08e ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/url/url.sty" 1388490452 12796 8edb7d69a20b857904dd0ea757c14ec9 ""
   "C:/Users/MR MINH/AppData/Local/Programs/MiKTeX/tex/latex/xcolor/xcolor.sty" 1729265222 55384 b454dec21c2d9f45ec0b793f0995b992 ""
-  "topic-selection-slides.aux" 1792562513.78687 2201 9e6a03092682feb77b816180713e46bc "xelatex"
-  "topic-selection-slides.nav" 1792562513.79279 1202 a971439ba5eedf62b158aa4c3f07763d "xelatex"
-  "topic-selection-slides.out" 1792562513.35295 0 d41d8cd98f00b204e9800998ecf8427e "xelatex"
-  "topic-selection-slides.tex" 1792562502.90689 12692 01a467820c3d5baa472e3713f534036f ""
+  "topic-selection-slides.aux" 1792565157.95984 2714 19755f1c4abe7091002805448b1c7dbf "xelatex"
+  "topic-selection-slides.nav" 1792565157.96524 1481 4dff29d63ced408af8d13a7957e2a731 "xelatex"
+  "topic-selection-slides.out" 1792565157.43242 0 d41d8cd98f00b204e9800998ecf8427e "xelatex"
+  "topic-selection-slides.tex" 1792565148.50087 16436 3b5630bd5540069185b3913d91b77e21 ""
   (generated)
   "topic-selection-slides.aux"
   "topic-selection-slides.log"

@@ -7,6 +7,7 @@
 \usepackage{fontspec}
 \usepackage{amsmath}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{tikz}
 \usetikzlibrary{positioning, arrows.meta}
 
@@ -194,44 +195,110 @@
 \end{frame}
 
 % ---------- 3. Computational Thinking ----------
-\begin{frame}{Initial Four Pillars of Computational Thinking}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \textbf{Decomposition}
-      \begin{itemize}\small
-        \item \textbf{Resources collection:} streetmap data, places of interests, spatial query APIs.
-        \item \textbf{Solution phases:} filtering, scoring \& ranking, responses.
-        \item \textbf{Architecture:} database management, user interactions.
-        % \item Query understanding, data, travel time
-        % \item Filtering, scoring \& ranking, response
-      \end{itemize}
+\begin{frame}{Four Pillars (1/4): Decomposition}
+  We break the assistant into smaller problems that can be built and tested
+  separately.
 
-      \vspace{0.6em}
-      \textbf{Pattern recognition}
+  \vspace{0.6em}
+  \begin{itemize}
+    \item \textbf{Resources collection:} streetmap data, places of interests, spatial query APIs.
       \begin{itemize}\small
-        \item Good places cluster near the group's centroid.
-        \item Requests share the same few fields.
-        \item Travel times are a repeated shortest-path problem.
+        \item Road graph of HCMC with an estimated travel time on each road
+        \item Place records: location, price range, dietary options, opening
+              hours, style tags
       \end{itemize}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \textbf{Abstraction}
+    \item \textbf{Solution phases:} filtering, scoring \& ranking, responses.
       \begin{itemize}\small
-        \item Streetmap $\to$ weighted graph (nodes = intersections, edges = roads)
-        \item Member $\to$ start point + constraints
-        \item Place $\to$ short record (price, diet, hours, food type, tags)
-        \item Request $\to$ fixed structured query
+        \item Filtering: remove places that break a hard constraint
+        \item Scoring \& ranking: compare fairness, travel time, and style match
+        \item Responses: show results with a short reason, or ask for
+              clarification
       \end{itemize}
+    \item \textbf{Architecture:} database management, user interactions.
+      \begin{itemize}\small
+        \item Store places and the road graph so they can be queried quickly
+        \item Turn the user's free-text request into structured fields
+      \end{itemize}
+    % \item Query understanding, data, travel time
+    % \item Filtering, scoring \& ranking, response
+  \end{itemize}
+\end{frame}
 
-      \vspace{0.6em}
-      \textbf{Algorithm design}
-      \begin{enumerate}\small
-        \item Spatial bounding \& shortlist
-        \item Scoring
-        \item Multi-objective ranking
-      \end{enumerate}
-    \end{column}
-  \end{columns}
+\begin{frame}{Four Pillars (2/4): Pattern Recognition}
+  \begin{itemize}
+    \item \textbf{Good places cluster near the group's centroid.}
+      \begin{itemize}\small
+        \item Travel time grows with distance, so the best area is usually
+              around the middle of the group
+        % \item Only a heuristic: rivers and bridges can shift it (e.g.\ Thủ Đức
+        %       across the Saigon River)
+      \end{itemize}
+    \vspace{0.4em}
+    \item \textbf{Requests share the same few fields.}
+      \begin{itemize}\small
+        \item Origins, group size, budget, diet, time, style
+        \item One fixed schema can describe almost every request
+      \end{itemize}
+    \vspace{0.4em}
+    \item \textbf{Travel times are a repeated shortest-path problem.}
+      \begin{itemize}\small
+        \item Every request needs the time from each member to many places
+        \item Compute from each member's origin once, not once per place
+      \end{itemize}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Four Pillars (3/4): Abstraction}
+  We keep only the details that matter for the decision.
+
+  \vspace{0.8em}
+  \small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}
+                    >{\raggedright\arraybackslash}p{0.44\textwidth}
+                    >{\raggedright\arraybackslash}p{0.35\textwidth}@{}}
+    \toprule
+    \textbf{Real world} & \textbf{Our model} & \textbf{Left out} \\
+    \midrule
+    Streetmap & Weighted graph (nodes = intersections, edges = roads),
+                weighted by travel time
+              & Building shapes, street names \\[0.4em]
+    Member    & Start point + constraints (e.g.\ vegetarian)
+              & Everything else about the person \\[0.4em]
+    Place     & Short record (price, diet, hours, food type, tags)
+              & Photos, full menus, long reviews \\[0.4em]
+    Request   & Fixed structured query
+              & How the user happened to phrase it \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Four Pillars (4/4): Algorithm Design}
+  A three-stage pipeline, from every place in the dataset down to a few
+  recommendations:
+
+  \vspace{0.6em}
+  \begin{enumerate}
+    \item \textbf{Spatial bounding \& shortlist}
+      \begin{itemize}\small
+        \item Limit the search to a reasonable area around the group, using
+              cheap straight-line distance
+        \item Keep only places that pass every hard constraint
+      \end{itemize}
+    \vspace{0.4em}
+    \item \textbf{Scoring}
+      \begin{itemize}\small
+        \item Compute the travel time from every member to each shortlisted
+              place
+        \item Combine fairness, total travel time, and style match into one
+              score
+      \end{itemize}
+    \vspace{0.4em}
+    \item \textbf{Multi-objective ranking}
+      \begin{itemize}\small
+        \item Order places by score and return the top few
+        \item Attach a short explanation to each
+      \end{itemize}
+  \end{enumerate}
 \end{frame}
 
 % ---------- 4. Planned solution ----------
