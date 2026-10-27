@@ -6,6 +6,11 @@ To create a report:
 - Duplicate the template.
 - Rename it to match the problem/decisions needed to solve.
 - Write the report, following the guide in the report. For more details, check out the original link.
+- (Kind of important) If possible, apply the 4 pillars of computational thinking for the decisions.
+    - Decomposition
+    - Pattern recognition
+    - Abstraction
+    - Algorithm design
 
 Note: 
 - Try not to change the report filename after committed, to make it less confusing and to link other report easier.'
