@@ -1,0 +1,16 @@
+{
+  "id": "odb_formula_030",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_fundamental_theorem_of_calculus___page_006.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "After an lot of algebra, it would probably come to an expression similar to this:\nUnfortunately, simplyfying the expression into something like the above is extremely difficult. (see pages 285 – 288 in my book)",
+  "formulas": [
+    "\\begin{array}{l}\nArea = \\lim_{\\text{as } h \\to 0} 56( 1 + 2h + 4h^2 + 8h^3 + \\dots ) \\\\\n\\qquad = 56 \\text{ units}^2\n\\end{array}"
+  ]
+}

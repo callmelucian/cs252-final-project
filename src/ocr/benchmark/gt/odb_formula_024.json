@@ -1,0 +1,26 @@
+{
+  "id": "odb_formula_024",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_ch7_page_035.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "7.3 Linear Systems of Equations. Gauss Elimination\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.\nMatrix Form of the Linear System (1). (continued)\nWe assume that the coefficients   are not all zero, so that  \nis not a zero matrix. Note that   has   components, whereas\n  has   components. The matrix\nis called the augmented matrix of the system (1). The\ndashed vertical line could be omitted, as we shall do later. It is merely a reminder that the last column of   did not\ncome from matrix   but came from vector  . Thus, we augmented the matrix  .",
+  "formulas": [
+    "a_{jk}",
+    "\\mathbf{A}",
+    "\\mathbf{x}",
+    "n",
+    "\\mathbf{b}",
+    "m",
+    "\\tilde{\\mathbf A}=\\begin{bmatrix}a_{11}&\\dots&a_{1n}&b_1\\\\\n\\cdot &\\dots&\\cdot &\\cdot\\\\\\cdot &\\dots&\\cdot &\\cdot\\\\ a_{m1}&\\dots&a_{mn}&b_m\\end{bmatrix}",
+    "\\tilde{\\mathbf A}",
+    "\\mathbf{A}",
+    "\\mathbf{b}",
+    "\\mathbf{A}"
+  ]
+}

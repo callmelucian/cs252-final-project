@@ -1,0 +1,27 @@
+{
+  "id": "odb_formula_015",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_ch7_page_136.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Advanced Engineering Mathematics, 10/e by Edwin Kreyszig \nCopyright 2011 by John Wiley & Sons. All rights reserved.\n7.9 Vector Spaces, Inner Product Spaces, Linear Transformations Optional\nLinear Transformations (continued)\nIf   in (11) is square,  , then (11) maps   into  . If this\n  is nonsingular, so that   exists (see Sec. 7.8), then\nmultiplication of (11) by   from the left and use of\n  gives the **inverse transformation**\n(14)\nIt maps every   onto that  , which by (11) is mapped\nonto  . *The inverse of a linear transformation is itself linear,* because it is given by a matrix, as (14) shows.",
+  "formulas": [
+    "\\mathbf{A}",
+    "n \\times n",
+    "R^n",
+    "R^n",
+    "\\mathbf{A}",
+    "\\mathbf{A}^{-1}",
+    "\\mathbf{A}^{-1}",
+    "\\mathbf{A}^{-1}\\mathbf{A} = \\mathbf{I}",
+    "\\mathbf { x } = \\mathbf { A } ^ { - 1 } \\mathbf { y } .",
+    "y = \\mathbf{y}_0",
+    "\\mathbf{x}",
+    "\\mathbf{y}_0"
+  ]
+}

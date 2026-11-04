@@ -54,7 +54,7 @@ A 60-minute lecture has about 30–50 unique slides once we deduplicate keyframe
 
 1. **Default engine: PP-OCRv6 (`small`, OpenVINO/ONNX) for detection + VietOCR `vgg_seq2seq` for recognition, on CPU.** It runs on every team laptop and is Apache-2.0 throughout. It reads Vietnamese well, and it is fast enough for deduplicated slides.
    - Simpler variant: if a quick test shows PP-OCRv6's own recognizer handles Vietnamese diacritics well enough, drop VietOCR and use one framework.
-2. **Optional accuracy tier: SenOCR-Vi on GPU** for slides with tables or formulas, or when the CPU pipeline's confidence is low. It is Apache-2.0 and small enough for a consumer GPU or Colab T4.
+2. **Optional accuracy tier: SenOCR-Vi on GPU** for slides with tables or formulas, or when the CPU pipeline's confidence is low. It is Apache-2.0 and small enough for a consumer GPU or a Kaggle T4.
 3. **Do not adopt Chandra OCR 2.** It has the highest accuracy, but its GPU and vLLM needs and its weight license do not fit a student project focused on clean slides.
 
 ## 5. Validation before locking the decision

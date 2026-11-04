@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_010",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_MMAT5390Lecture1_page_024.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "What is a digital image?\n■  Mathematical definition of color image:\n-  A 2D (color) digital image is a 2D function defined on a 2D domain (usually rectangular domain):\n-     are the intensity/brightness/grey level corresponding to R, G and B respectively ;\n-  Combination of R, G, B forms the full spectrum of color!\nWE WILL FOCUS ON: Grayscale image!",
+  "formulas": [
+    "f : = ( f _ { R } , f _ { G } , f _ { B } ) : \\Omega \\to \\mathbb { R } ^ { 3 }",
+    "f_R, f_G, f_B"
+  ]
+}

@@ -1,0 +1,8 @@
+# CPU tier (systems A and B). For the GPU tier, see colab_gpu.ipynb.
+paddlepaddle==3.2.2   # 3.3.x crashes on Windows CPU (oneDNN ConvertPirAttribute2RuntimeAttribute)
+paddleocr[doc-parser]>=3.7.0
+huggingface_hub
+pillow
+numpy
+rapidfuzz
+psutil

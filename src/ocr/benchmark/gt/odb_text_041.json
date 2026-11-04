@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_041",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_esea-app101_page_015.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "Questions:\nJacqueline A. Iribarren, Ph.D.\nTitle III, ESL & Bilingual Education Consultant\n(608) 266-7292\nJacqueline.iribarren@dpi.wi.gov",
+  "formulas": []
+}

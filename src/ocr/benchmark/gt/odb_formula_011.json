@@ -1,0 +1,16 @@
+{
+  "id": "odb_formula_011",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_ch7_page_028.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Advanced Engineering Mathematics,  by Edwin Kreyszig Copyright 2011 by John Wiley & Sons. All rights reserved.\n7.2 Matrix Multiplication\nEXAMPLE 9\nUpper and Lower Triangular Matrices",
+  "formulas": [
+    "10/e"
+  ]
+}

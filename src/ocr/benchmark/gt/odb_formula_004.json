@@ -1,0 +1,18 @@
+{
+  "id": "odb_formula_004",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_CalculusReview_page_014.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Gradients\n• del C (or grad C)\n• Diffusion (Fick's   Law):",
+  "formulas": [
+    "\\nabla C = \\mathbf{i}\\frac{\\partial C}{\\partial x} + \\mathbf{j}\\frac{\\partial C}{\\partial y}",
+    "1^{st}",
+    "\\mathbf{J} = -D \\nabla C"
+  ]
+}

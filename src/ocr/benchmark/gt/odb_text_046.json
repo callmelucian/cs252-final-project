@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_046",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_8076_MEYER_Chapter_2_-_Language_Change_page_017.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "CAMBRIDGE\nCAMBRIDGE\nUNIVERSITY PRESS\nMorphology (cont.)\n*Agglutinative languages*—Meaning is expressed by\nvery complex internal structure. Turkish is a very\nagglutinative language. The construction çayiçtik\nmeans ‘We drank the tea’ (çay = ‘tea’; iç = ‘drink’; and\ntik = ‘we/past’).",
+  "formulas": []
+}

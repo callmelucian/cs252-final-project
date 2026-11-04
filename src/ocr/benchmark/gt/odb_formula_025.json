@@ -1,0 +1,29 @@
+{
+  "id": "odb_formula_025",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_ch7_page_142.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "SUMMARY OF CHAPTER 7\nLinear Algebra: Matrices, Vectors,\nDeterminants. Linear Systems\n(continued 3)\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.\nThe transpose   of a matrix   is  ; rows\nbecome columns and conversely (Sec. 7.2). Here,   need not\nbe square. If it is and  , then   is called symmetric; if\n , it is called skew-symmetric.\nFor a product,   (Sec. 7.2).\nA main application of matrices concerns linear systems of\nequations\n(2)\n(Sec. 7.3)\n(  equations in   unknowns  ;   and   given).",
+  "formulas": [
+    "\\mathbf{A}^{\\top}",
+    "\\mathbf{A} = [a_{jk}]",
+    "\\mathbf{A}^{\\top} = [a_{jk}]",
+    "\\mathbf{A}",
+    "\\mathbf{A} = \\mathbf{A}^{\\top}",
+    "\\mathbf{A}",
+    "\\mathbf{A} = -\\mathbf{A}^{\\top}",
+    "(\\mathbf{AB})^{\\top} = \\mathbf{B}^{\\top}\\mathbf{A}^{\\top}",
+    "\\mathbf { A } \\mathbf { x } = \\mathbf { b }",
+    "m",
+    "n",
+    "x_1, \\dots, x_n",
+    "\\mathbf{A}",
+    "\\mathbf{b}"
+  ]
+}

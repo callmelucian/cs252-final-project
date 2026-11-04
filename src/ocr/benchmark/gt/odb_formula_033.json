@@ -1,0 +1,20 @@
+{
+  "id": "odb_formula_033",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_StewartCalcET7e_03_02_page_015.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "The Quotient Rule\nso\nAs  ,   also, because   is differentiable and therefore continuous.\nThus, using the Limit Laws, we get",
+  "formulas": [
+    "{ \\frac { d } { d x } } { \\bigg ( } { \\frac { u } { v } } { \\bigg ) } = \\operatorname* { l i m } _ { \\Delta x \\to 0 } { \\frac { \\Delta ( u / v ) } { \\Delta x } } = \\operatorname* { l i m } _ { \\Delta x \\to 0 } { \\frac { v { \\frac { \\Delta u } { \\Delta x } } - u { \\frac { \\Delta v } { \\Delta x } } } { v ( v + \\Delta v ) } }",
+    "\\Delta x \\to 0",
+    "\\Delta v \\to 0",
+    "v = g(x)",
+    "\\frac { d } { dx }(  \\frac { u } { v  } ) = { \\frac { v ~\\operatorname* { l i m } _ { \\Delta x \\to 0 } { \\frac { \\Delta u } { \\Delta x } } - u \\operatorname* { l i m } _ { \\Delta x \\to 0 } { \\frac { \\Delta v } { \\Delta x } } } { v~ \\operatorname* { l i m } _ { \\Delta x \\to 0 } ( v + \\Delta v ) } } = { \\frac { v { \\frac { du } { dx } }-u\\frac { dv } { dx } } { v^2} }"
+  ]
+}

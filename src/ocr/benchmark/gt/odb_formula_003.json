@@ -1,0 +1,19 @@
+{
+  "id": "odb_formula_003",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_linear-algebra primer_page_007.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Google': \"shiv rpi\"\nShivkumar Kalyanaraman\nRensselaer Polytechnic Institute\nProjection: Using Inner Products (I)\nProjection of   along the direction   ( ).",
+  "formulas": [
+    "x",
+    "\\mathbf{a}",
+    "\\|\\mathbf{a}\\| = 1",
+    "\\begin{array}{l}\n\\mathbf{p} = \\mathbf{a}(\\mathbf{a}^{\\text{T}}\\mathbf{x}) \\\\\n\\|\\mathbf{a}\\| = \\mathbf{a}^{\\text{T}}\\mathbf{a} = 1\n\\end{array}"
+  ]
+}

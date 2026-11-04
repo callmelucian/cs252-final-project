@@ -1,0 +1,30 @@
+{
+  "id": "odb_formula_013",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_CalculusReview_page_004.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Derivative of a line\n•  \n• slope   and   axis intercept  \n• derivative of   with respect to  :\n•  \n• Because   is a constant -- think of it as   -- its\nderivative is  \n• For a straight line,   and   so\n•  , or because  ,\n•",
+  "formulas": [
+    "y = mx + b",
+    "m",
+    "y",
+    "b",
+    "y = ax^n + b",
+    "x",
+    "dy/dx = a ~n~ x^{(n-1)}",
+    "b",
+    "bx^0",
+    "0bx^{-1} = 0",
+    "a= m",
+    "n= 1",
+    "dy/dx = m 1 x^{(0)}",
+    "x^0 = 1",
+    "dy/dx = m"
+  ]
+}
