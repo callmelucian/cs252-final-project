@@ -30,6 +30,8 @@ Use `--limit 3` on `run.py` for a smoke test. Runs resume where they stopped.
 
 Import `kaggle_gpu.ipynb` into Kaggle and set **Accelerator → GPU T4 x2** and **Internet → On**. The notebook clones this (private) repo using a GitHub token stored as the Kaggle secret `GITHUB_TOKEN` (Add-ons → Secrets). Alternatively, set `REPO = None` and upload this folder as a Kaggle Dataset. Then *Run All*. Both T4s run at once: PaddleOCR-VL is split across them (`--shard 0/2`, `--shard 1/2`), or, with `RUN_CHANDRA = True`, PaddleOCR-VL runs on GPU 0 and Chandra on GPU 1. Download `gpu_results.zip` from the Output tab, unzip it here, then run `evaluate.py` again.
 
+The notebook installs PaddlePaddle into its own venv (`/kaggle/working/pdenv`). Kaggle's PyTorch is a CUDA 13 build, and `paddlepaddle-gpu` brings a CUDA 12 NCCL that breaks it (`undefined symbol: ncclCommWindowDeregister`) when both share one environment. Chandra runs on Kaggle's own Python.
+
 ## Layout
 
 | Path | Content |
