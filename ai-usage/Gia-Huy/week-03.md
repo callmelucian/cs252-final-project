@@ -17,3 +17,5 @@
 – Gemini. Gemini 3.8 Flash, Google, Antigravity Agentic Assistant, accessed 19:16 on October 31, 2026, prompt: “Design the overall API between the FE and BE to the "api-design.md" in the ADR.”, used to draft architecture decision record for the REST API contract between React and FastAPI in adr/api-design.md; AI structured endpoints for video ingestion, asynchronous job tracking, multimodal search, media streaming, and applied the 4 pillars of computational thinking, student reviewed.
 
 – Gemini. Gemini 3.8 Flash, Google, Antigravity Agentic Assistant, accessed 22:23 on November 01, 2026, prompt: “From the ADR, make a API docs in the ./docs folder. Specify the body of the request/respond.”, used to create docs/api-documentation.md detailing all REST endpoints, query parameters, request bodies, response payloads, HTTP status codes, and error models; AI structured complete API specification based on adr/api-design.md, student reviewed.
+
+

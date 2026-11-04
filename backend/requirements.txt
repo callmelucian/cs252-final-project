@@ -1,0 +1,22 @@
+# FastAPI & Server
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+python-multipart>=0.0.12
+
+# Async & Utilities
+httpx>=0.27.0
+aiofiles>=24.1.0
+
+# Computer Vision & OCR
+opencv-python-headless>=4.10.0.84
+pillow>=10.4.0
+easyocr>=1.7.1
+
+# Audio & Speech-to-Text
+openai-whisper>=20231117
+
+# Numerical, ML & Embeddings
+numpy>=1.26.0
+torch
+sentence-transformers>=3.0.0
