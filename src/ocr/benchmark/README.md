@@ -28,7 +28,7 @@ Use `--limit 3` on `run.py` for a smoke test. Runs resume where they stopped.
 
 ## Run (GPU tier)
 
-Import `kaggle_gpu.ipynb` into Kaggle and set **Accelerator → GPU T4 x2** and **Internet → On**. Point it at the code (git URL, or upload this folder as a Kaggle Dataset), then *Run All*. Both T4s run at once: PaddleOCR-VL is split across them (`--shard 0/2`, `--shard 1/2`), or, with `RUN_CHANDRA = True`, PaddleOCR-VL runs on GPU 0 and Chandra on GPU 1. Download `gpu_results.zip` from the Output tab, unzip it here, then run `evaluate.py` again.
+Import `kaggle_gpu.ipynb` into Kaggle and set **Accelerator → GPU T4 x2** and **Internet → On**. The notebook clones this (private) repo using a GitHub token stored as the Kaggle secret `GITHUB_TOKEN` (Add-ons → Secrets). Alternatively, set `REPO = None` and upload this folder as a Kaggle Dataset. Then *Run All*. Both T4s run at once: PaddleOCR-VL is split across them (`--shard 0/2`, `--shard 1/2`), or, with `RUN_CHANDRA = True`, PaddleOCR-VL runs on GPU 0 and Chandra on GPU 1. Download `gpu_results.zip` from the Output tab, unzip it here, then run `evaluate.py` again.
 
 ## Layout
 
