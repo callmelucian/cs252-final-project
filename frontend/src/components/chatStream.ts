@@ -5,7 +5,6 @@ export interface ChatStreamProps {
   messages: ChatMessage[];
   onSendMessage: (text: string) => void;
   onTimestampClick?: (timestampRange: string) => void;
-  onVideoMentionClick?: (videoName: string) => void;
 }
 
 export function createChatStreamComponent(props: ChatStreamProps): {
@@ -28,54 +27,31 @@ export function createChatStreamComponent(props: ChatStreamProps): {
     const container = document.createElement('div');
     container.className = 'assistant-bubble-text';
 
-    // Regex to match:
-    // Group 1: Timestamps like ⏱ [14:20 - 18:45] or [14:20 - 18:45]
-    // Group 2: Video mentions like Discrete_Math_Lec03.mp4 or Lecture 1 - Logic
-    const tokenRegex = /(⏱?\s*\[\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\])|(\b[\w.-]+\.(?:mp4|mov|avi|mkv|webm|m4v)\b|Lecture\s+\d+\s*[-–—]\s*[A-Za-z0-9]+)/gi;
+    // Regex to match timestamps like ⏱ [14:20 - 18:45] or [02:44 - 06:12]
+    const timestampRegex = /⏱?\s*\[(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\]/g;
 
     let lastIndex = 0;
     let match: RegExpExecArray | null;
 
-    while ((match = tokenRegex.exec(text)) !== null) {
+    while ((match = timestampRegex.exec(text)) !== null) {
       if (match.index > lastIndex) {
         container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
       }
 
-      const timestampMatch = match[1];
-      const videoMatch = match[2];
+      const rawRange = match[1];
+      const pill = document.createElement('span');
+      pill.className = 'timestamp-pill';
+      pill.textContent = `⏱ [${rawRange}]`;
+      pill.title = `Jump to ${rawRange}`;
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (props.onTimestampClick) {
+          props.onTimestampClick(rawRange);
+        }
+      });
+      container.appendChild(pill);
 
-      if (timestampMatch) {
-        // Extract inner timestamp e.g. 14:20 - 18:45
-        const innerMatch = timestampMatch.match(/\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/);
-        const rawRange = innerMatch ? innerMatch[0] : timestampMatch;
-
-        const pill = document.createElement('span');
-        pill.className = 'timestamp-pill';
-        pill.textContent = timestampMatch.includes('⏱') ? timestampMatch.trim() : `⏱ [${rawRange}]`;
-        pill.title = `Jump to ${rawRange}`;
-        pill.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (props.onTimestampClick) {
-            props.onTimestampClick(rawRange);
-          }
-        });
-        container.appendChild(pill);
-      } else if (videoMatch) {
-        // Highlight video mention
-        const highlight = document.createElement('span');
-        highlight.className = 'video-mention-highlight';
-        highlight.textContent = videoMatch;
-        highlight.title = `Video reference: ${videoMatch}`;
-        highlight.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (props.onVideoMentionClick) {
-            props.onVideoMentionClick(videoMatch);
-          }
-        });
-        container.appendChild(highlight);
-      }
-
-      lastIndex = tokenRegex.lastIndex;
+      lastIndex = timestampRegex.lastIndex;
     }
 
     if (lastIndex < text.length) {
@@ -86,6 +62,11 @@ export function createChatStreamComponent(props: ChatStreamProps): {
   }
 
   function appendMessageRow(msg: ChatMessage) {
+    const emptyHint = messageStream.querySelector('.empty-chat-state');
+    if (emptyHint) {
+      emptyHint.remove();
+    }
+
     const row = document.createElement('div');
     row.className = `chat-row ${msg.sender === 'user' ? 'user-row' : 'assistant-row'}`;
     row.setAttribute('data-node-id', msg.id);
@@ -115,7 +96,14 @@ export function createChatStreamComponent(props: ChatStreamProps): {
   }
 
   // Populate initial messages
-  props.messages.forEach(appendMessageRow);
+  if (props.messages.length === 0) {
+    const emptyHint = document.createElement('div');
+    emptyHint.className = 'empty-chat-state';
+    emptyHint.textContent = 'Ask questions to search, query, and segment your lectures.';
+    messageStream.appendChild(emptyHint);
+  } else {
+    props.messages.forEach(appendMessageRow);
+  }
 
   // Prompt Input Box
   const promptBox = document.createElement('div');

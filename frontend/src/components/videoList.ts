@@ -105,6 +105,15 @@ export function createVideoListComponent(props: VideoListProps): {
     }
 
     listEl.innerHTML = '';
+
+    if (videos.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'empty-list-state';
+      emptyEl.textContent = 'No lectures uploaded yet. Click "UPLOAD VIDEO" to get started.';
+      listEl.appendChild(emptyEl);
+      return;
+    }
+
     videos.forEach((video) => {
       const itemEl = document.createElement('div');
       itemEl.className = `video-item ${video.selected ? 'selected' : ''}`;
