@@ -661,6 +661,31 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  pointer-events: none;
+}
+
+.canvas-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  user-select: none;
+  pointer-events: none;
+  padding: 20px;
+  text-align: center;
+}
+
+.canvas-placeholder-title {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  color: #ffffff;
+}
+
+.canvas-placeholder-hint {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.45);
 }
 
 .play-badge-center {

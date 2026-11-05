@@ -1,0 +1,416 @@
+import React, { useState, useEffect, useRef } from 'react';
+import type { VideoItem } from '../types';
+import arrowLeftSvg from '../assets/arrow-left.svg';
+import playBadgeSvg from '../assets/play-badge.svg';
+import playControlSvg from '../assets/play-control.svg';
+import pauseControlSvg from '../assets/pause-control.svg';
+import volumeSvg from '../assets/volume.svg';
+import videoIconSvg from '../assets/video-icon.svg';
+
+export interface VideoPreviewProps {
+  video: VideoItem;
+  initialSeekSeconds?: number;
+  onBack: () => void;
+  onToast: (msg: string) => void;
+}
+
+function formatTime(secs: number): string {
+  if (isNaN(secs) || secs < 0) return '00:00';
+  const mins = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${mins.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+export const VideoPreview: React.FC<VideoPreviewProps> = ({
+  video,
+  initialSeekSeconds = 0,
+  onBack,
+  onToast,
+}) => {
+  const [totalSeconds, setTotalSeconds] = useState<number>(video?.durationSecs || 768);
+  const [currentSeconds, setCurrentSeconds] = useState<number>(initialSeekSeconds);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [activeCardIndex, setActiveCardIndex] = useState<number | null>(null);
+  const [videoSrc, setVideoSrc] = useState<string>('');
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const progressTrackRef = useRef<HTMLDivElement>(null);
+
+  // Stable Blob URL generation with proper lifecycle cleanup
+  useEffect(() => {
+    if (video && video.file) {
+      const url = URL.createObjectURL(video.file);
+      setVideoSrc(url);
+      return () => {
+        URL.revokeObjectURL(url);
+      };
+    } else {
+      setVideoSrc('');
+    }
+  }, [video?.file]);
+
+  // Synchronize state when switching video or seek point
+  useEffect(() => {
+    if (video?.durationSecs) {
+      setTotalSeconds(video.durationSecs);
+    }
+    setCurrentSeconds(initialSeekSeconds || 0);
+    setIsPlaying(false);
+    setActiveCardIndex(null);
+
+    if (videoRef.current) {
+      try {
+        videoRef.current.currentTime = initialSeekSeconds || 0;
+        videoRef.current.pause();
+      } catch (err) {
+        console.warn('Could not set initial currentTime:', err);
+      }
+    }
+  }, [video, initialSeekSeconds]);
+
+  // Simulation timer (used if no real video file exists)
+  useEffect(() => {
+    if (video?.file || !isPlaying) return;
+
+    const interval = window.setInterval(() => {
+      setCurrentSeconds((prev) => {
+        if (prev >= totalSeconds) {
+          setIsPlaying(false);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isPlaying, totalSeconds, video?.file]);
+
+  const togglePlayback = () => {
+    if (!videoRef.current || !videoSrc) {
+      // Simulation mode
+      setIsPlaying((prev) => !prev);
+      return;
+    }
+
+    if (videoRef.current.paused) {
+      const playPromise = videoRef.current.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => setIsPlaying(true))
+          .catch((err) => {
+            console.warn('Playback error:', err);
+            setIsPlaying(true);
+          });
+      }
+    } else {
+      try {
+        videoRef.current.pause();
+      } catch (err) {
+        console.warn('Pause error:', err);
+      }
+      setIsPlaying(false);
+    }
+  };
+
+  const seekTo = (secs: number) => {
+    const clamped = Math.min(totalSeconds, Math.max(0, secs));
+    setCurrentSeconds(clamped);
+    if (videoRef.current) {
+      try {
+        videoRef.current.currentTime = clamped;
+      } catch (err) {
+        console.warn('Seek error:', err);
+      }
+    }
+  };
+
+  const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!progressTrackRef.current) return;
+    const rect = progressTrackRef.current.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    seekTo(Math.floor(ratio * totalSeconds));
+  };
+
+  const handleCardClick = (idx: number, secs: number, ts: string) => {
+    seekTo(secs);
+    setActiveCardIndex(idx);
+    if (videoRef.current && videoSrc) {
+      videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+    } else {
+      setIsPlaying(true);
+    }
+    onToast(`Jumped to [${ts}]`);
+  };
+
+  const handleVolumeToggle = () => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    if (videoRef.current) {
+      videoRef.current.muted = nextMuted;
+    }
+    onToast(nextMuted ? 'Muted' : 'Unmuted');
+  };
+
+  const handleTimeUpdate = () => {
+    if (videoRef.current) {
+      setCurrentSeconds(Math.floor(videoRef.current.currentTime));
+    }
+  };
+
+  const handleLoadedMetadata = () => {
+    if (videoRef.current && videoRef.current.duration && !isNaN(videoRef.current.duration)) {
+      setTotalSeconds(Math.floor(videoRef.current.duration));
+      if (initialSeekSeconds > 0) {
+        try {
+          videoRef.current.currentTime = initialSeekSeconds;
+          setCurrentSeconds(initialSeekSeconds);
+        } catch (e) {
+          console.warn('Could not seek on loaded metadata:', e);
+        }
+      }
+    }
+  };
+
+  const progressPct =
+    totalSeconds > 0
+      ? Math.min(100, Math.max(0, (currentSeconds / totalSeconds) * 100))
+      : 0;
+
+  const entries = video?.entries || [];
+
+  return (
+    <div className="desktop-video-preview" data-node-id="27:64" data-name="Desktop - Video Preview">
+      {/* Header (Node 35:3) */}
+      <div className="preview-header" data-node-id="35:3">
+        {/* Back Button (Node 35:4) */}
+        <button
+          type="button"
+          className="back-button"
+          data-node-id="35:4"
+          title="Return to input screen"
+          onClick={() => {
+            if (videoRef.current) {
+              try {
+                videoRef.current.pause();
+              } catch (e) {}
+            }
+            setIsPlaying(false);
+            onBack();
+          }}
+        >
+          <img src={arrowLeftSvg} className="back-button-icon" alt="Back" />
+          <span className="back-button-text" data-node-id="35:6">
+            BACK TO INPUT
+          </span>
+        </button>
+
+        <h1 className="preview-title" data-node-id="35:7">
+          Video Preview
+        </h1>
+      </div>
+
+      {/* Main Panels (Node 35:11) */}
+      <div className="preview-panels" data-node-id="35:11">
+        {/* Left Panel: Video Playback Panel (Node 35:12) */}
+        <div className="video-playback-panel" data-node-id="35:12">
+          {/* Video Title Block (Node 35:14) */}
+          <div className="video-header-block" data-node-id="35:14">
+            <h2 className="video-header-title" data-node-id="35:15">
+              {video?.title || 'Lecture Video'}
+            </h2>
+            <p className="video-header-subtitle" data-node-id="35:16">
+              Preview playback • {video?.duration || formatTime(totalSeconds)} total duration
+            </p>
+          </div>
+
+          {/* Video Player Container (Node 35:20) */}
+          <div className="video-player-container" data-node-id="35:20">
+            {/* Canvas - Click to Play / Pause */}
+            <div
+              className="video-canvas"
+              data-node-id="35:21"
+              title="Click video to Play / Pause"
+              onClick={togglePlayback}
+            >
+              {videoSrc ? (
+                <video
+                  ref={videoRef}
+                  src={videoSrc}
+                  playsInline
+                  onTimeUpdate={handleTimeUpdate}
+                  onLoadedMetadata={handleLoadedMetadata}
+                  onPlay={() => setIsPlaying(true)}
+                  onPause={() => setIsPlaying(false)}
+                  onEnded={() => {
+                    setIsPlaying(false);
+                    setCurrentSeconds(0);
+                  }}
+                  onError={() => {
+                    onToast('Video error: could not decode video stream.');
+                  }}
+                />
+              ) : (
+                <div className="canvas-placeholder">
+                  <img
+                    src={videoIconSvg}
+                    style={{ width: '48px', height: '48px', opacity: 0.5 }}
+                    alt=""
+                  />
+                  <div className="canvas-placeholder-title">
+                    {video?.title || 'Lecture Video'}
+                  </div>
+                  <div className="canvas-placeholder-hint">
+                    {isPlaying
+                      ? '▶ Simulating lecture playback'
+                      : 'Click to start playback'}
+                  </div>
+                </div>
+              )}
+
+              {/* Play Badge Center (shown when paused) */}
+              {!isPlaying && (
+                <div
+                  className="play-badge-center"
+                  data-node-id="35:22"
+                  style={{ pointerEvents: 'none' }}
+                >
+                  <img src={playBadgeSvg} className="play-badge-icon" alt="Play" />
+                  <span className="play-badge-text" data-node-id="35:24">
+                    Preview
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Playback Controls Bar (Node 35:25) */}
+            <div className="playback-controls-bar" data-node-id="35:25">
+              {/* Progress Scrubber */}
+              <div className="progress-row">
+                <div
+                  ref={progressTrackRef}
+                  className="progress-track"
+                  data-node-id="35:27"
+                  onClick={handleScrubberClick}
+                >
+                  <div
+                    className="progress-fill"
+                    data-node-id="35:28"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <div className="progress-timestamps" data-node-id="35:29">
+                  <span data-node-id="35:30">{formatTime(currentSeconds)}</span>
+                  <span data-node-id="35:31">
+                    {video?.duration || formatTime(totalSeconds)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Action Buttons Row */}
+              <div className="control-row">
+                <div className="playback-actions-left" data-node-id="35:33">
+                  {/* Single Play / Pause Button */}
+                  <button
+                    type="button"
+                    className="playback-action-btn play-toggle-btn"
+                    data-node-id="35:34"
+                    title={isPlaying ? 'Pause' : 'Play'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePlayback();
+                    }}
+                  >
+                    <img
+                      src={isPlaying ? pauseControlSvg : playControlSvg}
+                      style={{ width: '18px', height: '18px' }}
+                      alt={isPlaying ? 'Pause' : 'Play'}
+                    />
+                  </button>
+
+                  {/* Volume Button */}
+                  <button
+                    type="button"
+                    className="playback-action-btn volume-toggle-btn"
+                    data-node-id="35:40"
+                    title="Toggle Volume"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleVolumeToggle();
+                    }}
+                  >
+                    <img
+                      src={volumeSvg}
+                      style={{ width: '18px', height: '18px' }}
+                      alt="Volume"
+                    />
+                  </button>
+                </div>
+
+                {/* Right Meta */}
+                <div className="playback-meta-right" data-node-id="35:42">
+                  <p className="playback-meta-time" data-node-id="35:43">
+                    {formatTime(currentSeconds)}
+                  </p>
+                  <p className="playback-meta-status" data-node-id="35:44">
+                    {isPlaying ? 'Preview playing' : 'Preview paused'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Panel: Timestamped Content Panel (Node 35:45) */}
+        <div className="timestamped-content-panel" data-node-id="35:45">
+          {/* Header */}
+          <div className="content-header" data-node-id="35:46">
+            <div className="content-title-block" data-node-id="35:47">
+              <h2 className="content-main-title" data-node-id="35:48">
+                Timestamped Content
+              </h2>
+              <p className="content-sub-title" data-node-id="35:49">
+                {video?.title || 'Lecture Video'}
+              </p>
+            </div>
+            <div className="content-meta-block" data-node-id="35:50">
+              <p className="content-meta-entries" data-node-id="35:51">
+                {entries.length} entries
+              </p>
+              <p className="content-meta-status" data-node-id="35:52">
+                Static preview
+              </p>
+            </div>
+          </div>
+
+          {/* Cards List */}
+          <div className="content-cards-list" data-node-id="35:53">
+            {entries.length === 0 ? (
+              <div className="empty-entries-state">
+                No timestamped segments generated for this lecture yet.
+              </div>
+            ) : (
+              entries.map((entry, idx) => (
+                <div
+                  key={entry.id}
+                  className={`content-card ${activeCardIndex === idx ? 'active-card' : ''}`}
+                  data-node-id={`content-card-${idx + 1}`}
+                  onClick={() => handleCardClick(idx, entry.seconds, entry.timestamp)}
+                >
+                  <div className="card-header-row">
+                    <span className="card-timestamp">{entry.timestamp}</span>
+                    <div className="card-confidence-badge">
+                      Confidence {entry.confidence}%
+                    </div>
+                  </div>
+                  <p className="card-summary-text">{entry.text}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
