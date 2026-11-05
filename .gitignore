@@ -39,3 +39,64 @@ rubber.cache
 *.pre
 *.snm
 *.vrb
+
+# ==========================================
+# Python & Backend (.venv, cache, bytecode)
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# Uploaded / generated media & indices cache
+backend/uploads/
+backend/media/
+backend/keyframes/
+backend/indices/
+backend/cache/
+
+# ==========================================
+# Node / Frontend (React, Vite)
+# ==========================================
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+dist-ssr/
+frontend/dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==========================================
+# Operating System & IDEs
+# ==========================================
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
