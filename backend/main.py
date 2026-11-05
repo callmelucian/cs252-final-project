@@ -1,6 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import videos, corpora, jobs, search, media
+from app.core.database import Base, engine
+import app.models # Ensure models are loaded for table creation
+
+# Create SQLite database tables if they do not exist
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Prompt-Guided Lecture Video Navigation API",

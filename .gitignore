@@ -61,11 +61,13 @@ venv.bak/
 .coverage
 htmlcov/
 *.sqlite3
+*.db
 .env
 .env.*
 !.env.example
 
-# Uploaded / generated media & indices cache
+# Uploaded / generated media, database & indices cache
+backend/data/
 backend/uploads/
 backend/media/
 backend/keyframes/
