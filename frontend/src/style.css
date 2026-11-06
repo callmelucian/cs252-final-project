@@ -1027,3 +1027,58 @@ html, body {
     transform: translate(-50%, -20px);
   }
 }
+
+
+/* =========================================================
+   3. ADAPTIVE VIEWPORT SCALING (Laptops, Projectors, Scaled Displays)
+   ========================================================= */
+
+/* Tier 1: Standard Laptops (1080p @ 125% DPI), 1440x900 screens, or duplicate projector mode */
+@media screen and (max-height: 870px), screen and (max-width: 1480px) {
+  #app {
+    padding: 10px;
+  }
+
+  .desktop-input-layout,
+  .desktop-video-preview {
+    zoom: 0.85;
+  }
+}
+
+/* Tier 2: Smaller Laptops (1080p @ 150% DPI), 1366x768 laptops, 720p/WXGA projectors */
+@media screen and (max-height: 750px), screen and (max-width: 1260px) {
+  #app {
+    padding: 8px 4px;
+  }
+
+  .desktop-input-layout,
+  .desktop-video-preview {
+    zoom: 0.72;
+  }
+}
+
+/* Tier 3: Compact laptops, low-resolution classroom projectors (1024x768 XGA), half-screen splits */
+@media screen and (max-height: 640px), screen and (max-width: 1060px) {
+  #app {
+    padding: 4px;
+    align-items: flex-start;
+  }
+
+  .desktop-input-layout,
+  .desktop-video-preview {
+    zoom: 0.60;
+  }
+}
+
+/* Tier 4: Ultra-compact or small window fallback */
+@media screen and (max-height: 520px), screen and (max-width: 880px) {
+  #app {
+    padding: 4px;
+    align-items: flex-start;
+  }
+
+  .desktop-input-layout,
+  .desktop-video-preview {
+    zoom: 0.50;
+  }
+}
