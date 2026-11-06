@@ -1,0 +1,7 @@
+video           LPM  auto  hits   prec  recall    sec
+3ZA33n7BrRg      73    83    72   0.87    0.99  352.8
+DM4MWxnXOzM      24    26    24   0.92    1.00   22.0
+dC93OcrNX6c      19    74    19   0.26    1.00   16.6
+dEh_Zk9d0sE       4    11     3   0.27    0.75    5.1
+DZSEErNZ1d4      79    74    68   0.92    0.86   27.7
+TOTAL precision=0.69 recall=0.93 F1=0.80
