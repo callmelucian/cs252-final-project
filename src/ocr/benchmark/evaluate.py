@@ -99,6 +99,7 @@ def main():
                               "formula": formula_sim(gt["formulas"], pred["formulas"]),
                               "seconds": pred["seconds"]})
 
+    RESULTS_DIR.mkdir(exist_ok=True)
     with open(RESULTS_DIR / "per_image.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["system", "id", "variant", "content", "cer", "bow_f1", "formula", "seconds"])
         w.writeheader()

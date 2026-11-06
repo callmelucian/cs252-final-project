@@ -1,0 +1,41 @@
+{
+  "id": "odb_formula_030__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 11.272,
+  "boxes": [
+    {
+      "label": "text",
+      "score": 0.926,
+      "box": [
+        43,
+        52,
+        568,
+        129
+      ],
+      "order": 1
+    },
+    {
+      "label": "display_formula",
+      "score": 0.932,
+      "box": [
+        43,
+        143,
+        502,
+        266
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.944,
+      "box": [
+        42,
+        287,
+        540,
+        390
+      ],
+      "order": 3
+    }
+  ]
+}

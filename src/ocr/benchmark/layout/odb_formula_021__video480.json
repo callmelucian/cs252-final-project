@@ -1,0 +1,148 @@
+{
+  "id": "odb_formula_021__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 8.499,
+  "boxes": [
+    {
+      "label": "header",
+      "score": 0.911,
+      "box": [
+        286,
+        12,
+        585,
+        52
+      ]
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.733,
+      "box": [
+        39,
+        56,
+        579,
+        86
+      ],
+      "order": 1
+    },
+    {
+      "label": "display_formula",
+      "score": 0.37,
+      "box": [
+        164,
+        93,
+        374,
+        185
+      ],
+      "order": 3
+    },
+    {
+      "label": "formula_number",
+      "score": 0.773,
+      "box": [
+        40,
+        107,
+        69,
+        133
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.62,
+      "box": [
+        40,
+        184,
+        62,
+        206
+      ],
+      "order": 4
+    },
+    {
+      "label": "display_formula",
+      "score": 0.856,
+      "box": [
+        101,
+        196,
+        381,
+        249
+      ],
+      "order": 6
+    },
+    {
+      "label": "display_formula",
+      "score": 0.323,
+      "box": [
+        456,
+        212,
+        525,
+        239
+      ],
+      "order": 7
+    },
+    {
+      "label": "formula_number",
+      "score": 0.766,
+      "box": [
+        41,
+        213,
+        70,
+        239
+      ],
+      "order": 5
+    },
+    {
+      "label": "text",
+      "score": 0.879,
+      "box": [
+        40,
+        246,
+        522,
+        276
+      ],
+      "order": 8
+    },
+    {
+      "label": "display_formula",
+      "score": 0.948,
+      "box": [
+        48,
+        278,
+        598,
+        374
+      ],
+      "order": 9
+    },
+    {
+      "label": "text",
+      "score": 0.916,
+      "box": [
+        39,
+        373,
+        597,
+        425
+      ],
+      "order": 10
+    },
+    {
+      "label": "footer",
+      "score": 0.598,
+      "box": [
+        62,
+        429,
+        143,
+        446
+      ]
+    },
+    {
+      "label": "footer",
+      "score": 0.924,
+      "box": [
+        286,
+        431,
+        574,
+        460
+      ]
+    }
+  ]
+}

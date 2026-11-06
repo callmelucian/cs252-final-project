@@ -1,0 +1,30 @@
+{
+  "id": "odb_formula_012",
+  "width": 2667,
+  "height": 1500,
+  "seconds": 14.601,
+  "boxes": [
+    {
+      "label": "text",
+      "score": 0.846,
+      "box": [
+        190,
+        175,
+        2101,
+        280
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.345,
+      "box": [
+        185,
+        387,
+        2230,
+        1301
+      ],
+      "order": 2
+    }
+  ]
+}

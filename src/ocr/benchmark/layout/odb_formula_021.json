@@ -1,0 +1,171 @@
+{
+  "id": "odb_formula_021",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 8.64,
+  "boxes": [
+    {
+      "label": "header",
+      "score": 0.923,
+      "box": [
+        896,
+        30,
+        1839,
+        149
+      ]
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.876,
+      "box": [
+        110,
+        174,
+        1820,
+        250
+      ],
+      "order": 1
+    },
+    {
+      "label": "display_formula",
+      "score": 0.808,
+      "box": [
+        512,
+        286,
+        1156,
+        370
+      ],
+      "order": 3
+    },
+    {
+      "label": "formula_number",
+      "score": 0.892,
+      "box": [
+        116,
+        334,
+        203,
+        411
+      ],
+      "order": 2
+    },
+    {
+      "label": "display_formula",
+      "score": 0.813,
+      "box": [
+        513,
+        384,
+        1167,
+        472
+      ],
+      "order": 4
+    },
+    {
+      "label": "display_formula",
+      "score": 0.838,
+      "box": [
+        514,
+        486,
+        1167,
+        571
+      ],
+      "order": 5
+    },
+    {
+      "label": "text",
+      "score": 0.746,
+      "box": [
+        111,
+        576,
+        176,
+        641
+      ],
+      "order": 6
+    },
+    {
+      "label": "display_formula",
+      "score": 0.932,
+      "box": [
+        310,
+        615,
+        1195,
+        771
+      ],
+      "order": 8
+    },
+    {
+      "label": "display_formula",
+      "score": 0.52,
+      "box": [
+        1442,
+        657,
+        1654,
+        739
+      ],
+      "order": 9
+    },
+    {
+      "label": "formula_number",
+      "score": 0.857,
+      "box": [
+        117,
+        669,
+        203,
+        747
+      ],
+      "order": 7
+    },
+    {
+      "label": "text",
+      "score": 0.914,
+      "box": [
+        110,
+        774,
+        1649,
+        853
+      ],
+      "order": 10
+    },
+    {
+      "label": "display_formula",
+      "score": 0.957,
+      "box": [
+        138,
+        873,
+        1892,
+        1171
+      ],
+      "order": 11
+    },
+    {
+      "label": "text",
+      "score": 0.951,
+      "box": [
+        104,
+        1175,
+        1897,
+        1333
+      ],
+      "order": 12
+    },
+    {
+      "label": "number",
+      "score": 0.87,
+      "box": [
+        180,
+        1361,
+        434,
+        1404
+      ],
+      "order": 13
+    },
+    {
+      "label": "footer",
+      "score": 0.954,
+      "box": [
+        901,
+        1361,
+        1819,
+        1445
+      ]
+    }
+  ]
+}

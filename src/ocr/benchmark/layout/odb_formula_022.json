@@ -1,0 +1,85 @@
+{
+  "id": "odb_formula_022",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 16.026,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.905,
+      "box": [
+        97,
+        126,
+        614,
+        237
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.902,
+      "box": [
+        113,
+        336,
+        846,
+        413
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.92,
+      "box": [
+        113,
+        432,
+        1084,
+        509
+      ],
+      "order": 3
+    },
+    {
+      "label": "text",
+      "score": 0.878,
+      "box": [
+        110,
+        624,
+        386,
+        695
+      ],
+      "order": 4
+    },
+    {
+      "label": "text",
+      "score": 0.915,
+      "box": [
+        112,
+        720,
+        1106,
+        798
+      ],
+      "order": 5
+    },
+    {
+      "label": "display_formula",
+      "score": 0.932,
+      "box": [
+        459,
+        832,
+        1313,
+        1403
+      ],
+      "order": 6
+    },
+    {
+      "label": "number",
+      "score": 0.85,
+      "box": [
+        1879,
+        1412,
+        1938,
+        1464
+      ],
+      "order": 7
+    }
+  ]
+}

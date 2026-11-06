@@ -1,0 +1,50 @@
+{
+  "id": "odb_text_046__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 8.973,
+  "boxes": [
+    {
+      "label": "header",
+      "score": 0.769,
+      "box": [
+        21,
+        21,
+        136,
+        40
+      ]
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.846,
+      "box": [
+        53,
+        98,
+        303,
+        131
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.949,
+      "box": [
+        53,
+        170,
+        575,
+        310
+      ],
+      "order": 2
+    },
+    {
+      "label": "footer_image",
+      "score": 0.897,
+      "box": [
+        456,
+        431,
+        621,
+        470
+      ]
+    }
+  ]
+}

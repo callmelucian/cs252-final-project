@@ -1,0 +1,60 @@
+{
+  "id": "odb_table_049__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 8.543,
+  "boxes": [
+    {
+      "label": "header",
+      "score": 0.842,
+      "box": [
+        22,
+        21,
+        136,
+        40
+      ]
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.867,
+      "box": [
+        53,
+        97,
+        227,
+        132
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.919,
+      "box": [
+        37,
+        142,
+        577,
+        185
+      ],
+      "order": 2
+    },
+    {
+      "label": "table",
+      "score": 0.939,
+      "box": [
+        37,
+        189,
+        198,
+        329
+      ]
+    },
+    {
+      "label": "footer_image",
+      "score": 0.887,
+      "box": [
+        455,
+        431,
+        617,
+        471
+      ]
+    }
+  ]
+}

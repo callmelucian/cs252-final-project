@@ -3,8 +3,8 @@
 Usage:
   python runners/run.py --system ppocrv6        [--device cpu] [--limit N] [--variant clean]
   python runners/run.py --system ppstructurev3  [--device cpu]
-  python runners/run.py --system paddleocr_vl   --device gpu   [--shard 0/2]   (Kaggle 2x T4)
-  python runners/run.py --system chandra        --device gpu                   (Kaggle, optional)
+  python runners/run.py --system ppstructurev3_m / ppstructurev3_l             (B with M / L formula model)
+  (paddleocr_vl / chandra are kept for reference; the GPU track now uses runners/run_vl.py)
 
 Output: results/<system>/preds/<image id>.json and results/<system>/run_info.json.
 Images that already have a prediction are skipped, so an interrupted run can be resumed.
@@ -49,17 +49,29 @@ class PPOCRv6:
 
 
 class PPStructureV3:
-    """B: PP-OCRv6 small + layout detection + PP-FormulaNet_plus-S for formulas."""
+    """B: PP-OCRv6 small + layout detection + PP-FormulaNet_plus-<size> for formulas."""
+    formula_model = "PP-FormulaNet_plus-S"
+
     def __init__(self, device):
         from paddleocr import PPStructureV3 as P
         self.p = P(text_detection_model_name=V6_DET, text_recognition_model_name=V6_REC,
-                   formula_recognition_model_name="PP-FormulaNet_plus-S",
+                   formula_recognition_model_name=self.formula_model,
                    use_doc_orientation_classify=False, use_doc_unwarping=False,
                    use_textline_orientation=False, use_seal_recognition=False,
                    use_chart_recognition=False, device=device)
 
     def __call__(self, path):
         return markdown_of(self.p.predict(path)[0])
+
+
+class PPStructureV3M(PPStructureV3):
+    """B-M: as B, with the medium formula recognizer."""
+    formula_model = "PP-FormulaNet_plus-M"
+
+
+class PPStructureV3L(PPStructureV3):
+    """B-L: as B, with the large formula recognizer (PP-StructureV3's default)."""
+    formula_model = "PP-FormulaNet_plus-L"
 
 
 class PaddleOCRVL:
@@ -97,6 +109,7 @@ class Chandra:
 
 
 SYSTEMS = {"ppocrv6": PPOCRv6, "ppstructurev3": PPStructureV3,
+           "ppstructurev3_m": PPStructureV3M, "ppstructurev3_l": PPStructureV3L,
            "paddleocr_vl": PaddleOCRVL, "chandra": Chandra}
 
 

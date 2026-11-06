@@ -1,0 +1,74 @@
+{
+  "id": "odb_text_047",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 12.934,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.902,
+      "box": [
+        131,
+        222,
+        1580,
+        327
+      ],
+      "order": 1
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.903,
+      "box": [
+        80,
+        426,
+        1965,
+        582
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.933,
+      "box": [
+        184,
+        597,
+        1831,
+        735
+      ],
+      "order": 3
+    },
+    {
+      "label": "text",
+      "score": 0.938,
+      "box": [
+        185,
+        747,
+        1980,
+        945
+      ],
+      "order": 4
+    },
+    {
+      "label": "text",
+      "score": 0.934,
+      "box": [
+        183,
+        956,
+        1927,
+        1093
+      ],
+      "order": 5
+    },
+    {
+      "label": "text",
+      "score": 0.911,
+      "box": [
+        81,
+        1105,
+        1880,
+        1263
+      ],
+      "order": 6
+    }
+  ]
+}
