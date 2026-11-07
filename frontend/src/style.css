@@ -258,6 +258,52 @@ html, body {
   font-family: var(--font-sans);
   font-size: 14px;
   color: rgba(255, 255, 255, 0.6);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.status-badge.processing {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.status-badge.failed {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulseDot 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
 }
 
 /* Video Controls (Node 63:7) */
@@ -304,6 +350,23 @@ html, body {
 
 .control-btn.select-btn.active img {
   filter: brightness(0);
+}
+
+.control-btn.select-btn.disabled,
+.control-btn.select-btn:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+.video-item.is-processing {
+  opacity: 0.88;
+}
+
+.video-item.is-processing:hover {
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .control-btn.remove-btn {
@@ -461,7 +524,7 @@ html, body {
   background: #313131;
   border: 1px solid #797979;
   border-radius: 33px;
-  padding: 14px 20px;
+  padding: 6px 6px 6px 24px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -476,14 +539,20 @@ html, body {
   color: #ffffff;
   font-family: var(--font-serif);
   font-size: 20px;
-  line-height: 1.4;
+  line-height: 28px;
   resize: none;
-  height: 48px;
+  height: 28px;
+  min-height: 28px;
   max-height: 120px;
+  padding: 0;
+  margin: 0;
+  overflow-y: hidden;
+  display: block;
 }
 
 .prompt-textarea::placeholder {
   color: rgba(255, 255, 255, 0.45);
+  line-height: 28px;
 }
 
 .send-button {
@@ -998,8 +1067,8 @@ html, body {
   color: #101010;
   padding: 12px 26px;
   border-radius: 24px;
-  font-family: var(--font-sans);
-  font-size: 15px;
+  font-family: var(--font-serif);
+  font-size: 17px;
   font-weight: 500;
   letter-spacing: 0.2px;
   box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.45);
@@ -1028,6 +1097,258 @@ html, body {
   }
 }
 
+
+/* =========================================================
+   2.1 CHAT STREAM MULTIMODAL HITS & EVIDENCE (Touchpoint B)
+   ========================================================= */
+.assistant-summary-text {
+  margin-bottom: 10px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.hits-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.search-hit-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.search-hit-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.hit-card-main-layout {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.hit-thumbnail-container {
+  width: 140px;
+  min-width: 140px;
+  height: 84px;
+  border-radius: 10px;
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hit-thumbnail-container:hover {
+  transform: scale(1.03);
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow: 0px 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.hit-thumbnail-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hit-thumbnail-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: linear-gradient(135deg, #1f1f1f 0%, #121212 100%);
+  color: rgba(255, 255, 255, 0.65);
+  user-select: none;
+}
+
+.fallback-slide-icon {
+  font-size: 20px;
+  opacity: 0.8;
+}
+
+.fallback-slide-text {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  letter-spacing: 0.2px;
+}
+
+.hit-thumbnail-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.hit-thumbnail-container:hover .hit-thumbnail-overlay {
+  opacity: 1;
+}
+
+.hit-play-pill {
+  background: rgba(255, 255, 255, 0.9);
+  color: #101010;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.hit-content-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hit-header-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hit-pill {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.hit-pill:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #9cd5ff;
+}
+
+.confidence-pill {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.modalities-group {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.modality-badge {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.modality-badge.modality-visual {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.modality-badge.modality-ocr {
+  background: rgba(168, 85, 247, 0.18);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}
+
+.modality-badge.modality-asr {
+  background: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+  border: 1px solid rgba(20, 184, 166, 0.3);
+}
+
+.hit-reason {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 1.45;
+  color: #ffffff;
+  margin: 2px 0;
+}
+
+.evidence-accordion {
+  margin-top: 6px;
+  font-family: var(--font-sans);
+  font-size: 18px;
+}
+
+.evidence-summary {
+  cursor: pointer;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.55);
+  transition: color 0.15s ease;
+  user-select: none;
+}
+
+.evidence-summary:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.evidence-details {
+  margin-top: 8px;
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.evidence-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.evidence-label {
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 500;
+  font-size: 18px;
+}
+
+.evidence-text {
+  color: #e2e2e2;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.45;
+}
 
 /* =========================================================
    3. ADAPTIVE VIEWPORT SCALING (Laptops, Projectors, Scaled Displays)

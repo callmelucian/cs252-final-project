@@ -1,9 +1,12 @@
+export type VideoProcessingStatus = 'ready' | 'processing' | 'failed' | 'queued';
+
 export interface TimestampEntry {
   id: string;
   timestamp: string;
   seconds: number;
   confidence: number;
   text: string;
+  thumbnailUrl?: string;
 }
 
 export interface VideoItem {
@@ -13,13 +16,35 @@ export interface VideoItem {
   durationSecs?: number;
   file?: File;
   selected?: boolean;
+  status?: VideoProcessingStatus;
+  jobId?: string;
   entries?: TimestampEntry[];
+}
+
+export interface ChatEvidence {
+  slideSnippet?: string;
+  speechSnippet?: string;
+}
+
+export interface SearchHitItem {
+  hitRank: number;
+  videoId: string;
+  videoTitle: string;
+  segmentId: string;
+  timestamp: number;
+  endTimestamp: number;
+  confidence: number;
+  reason: string;
+  matchedModalities: ('ocr' | 'asr' | 'visual')[];
+  keyframeThumbnailUrl?: string;
+  evidence?: ChatEvidence;
 }
 
 export interface ChatMessage {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
+  hits?: SearchHitItem[];
 }
 
 export type ActiveScreen = 'input' | 'preview';

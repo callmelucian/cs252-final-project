@@ -1,11 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { ChatMessage } from '../types';
+import type { ChatMessage, SearchHitItem } from '../types';
 import sendButtonSvg from '../assets/send-button.svg';
 
 export interface ChatStreamProps {
   messages: ChatMessage[];
   onSendMessage: (text: string) => void;
-  onTimestampClick: (range: string) => void;
+  onTimestampClick: (range: string, hitSeconds?: number) => void;
+}
+
+function formatSecs(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
 export const ChatStream: React.FC<ChatStreamProps> = ({
@@ -29,7 +35,7 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     onSendMessage(trimmed);
     setInputText('');
     if (textareaRef.current) {
-      textareaRef.current.style.height = '48px';
+      textareaRef.current.style.height = '28px';
     }
   };
 
@@ -44,12 +50,13 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     setInputText(e.target.value);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
+      const newHeight = Math.min(Math.max(textareaRef.current.scrollHeight, 28), 120);
+      textareaRef.current.style.height = `${newHeight}px`;
     }
   };
 
-  // Helper to format assistant text with clickable timestamp pills
-  const renderAssistantContent = (text: string) => {
+  // Helper to format fallback assistant text with clickable timestamp pills
+  const renderFallbackAssistantContent = (text: string) => {
     const timestampRegex = /⏱?\s*\[(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\]/g;
     const elements: React.ReactNode[] = [];
     let lastIndex = 0;
@@ -86,6 +93,110 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
     return elements;
   };
 
+  // Render a rich multimodal search hit card (Touchpoint B)
+  const renderHitCard = (hit: SearchHitItem) => {
+    const startStr = formatSecs(hit.timestamp);
+    const endStr = formatSecs(hit.endTimestamp);
+    const rangeStr = `${startStr} - ${endStr}`;
+    const confPct = Math.round(hit.confidence * 100);
+
+    return (
+      <div key={`hit-${hit.segmentId}`} className="search-hit-card">
+        {/* Main Body Layout: Frame Preview Thumbnail + Content Column */}
+        <div className="hit-card-main-layout">
+          {/* Keyframe Video Frame Preview Thumbnail */}
+          <div
+            className="hit-thumbnail-container"
+            title={`Preview lecture slide at ${startStr} (Click to jump)`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTimestampClick(rangeStr, hit.timestamp);
+            }}
+          >
+            {hit.keyframeThumbnailUrl ? (
+              <img
+                src={hit.keyframeThumbnailUrl}
+                alt={`Keyframe at ${startStr}`}
+                className="hit-thumbnail-img"
+                onError={(e) => {
+                  (e.currentTarget as HTMLElement).style.display = 'none';
+                  const parent = e.currentTarget.parentElement;
+                  const fallback = parent?.querySelector('.hit-thumbnail-fallback');
+                  if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                }}
+              />
+            ) : null}
+            <div
+              className="hit-thumbnail-fallback"
+              style={{ display: hit.keyframeThumbnailUrl ? 'none' : 'flex' }}
+            >
+              <div className="fallback-slide-icon">🖼</div>
+              <span className="fallback-slide-text">Slide @ {startStr}</span>
+            </div>
+            <div className="hit-thumbnail-overlay">
+              <span className="hit-play-pill">▶ {startStr}</span>
+            </div>
+          </div>
+
+          {/* Right Content Column */}
+          <div className="hit-content-column">
+            {/* Header row: Pill + Confidence + Modalities */}
+            <div className="hit-header-row">
+              <span
+                className="timestamp-pill hit-pill"
+                title={`Jump to ${rangeStr}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTimestampClick(rangeStr, hit.timestamp);
+                }}
+              >
+                ⏱ [{rangeStr}]
+              </span>
+
+              <span className="confidence-pill" title={`Confidence: ${confPct}%`}>
+                {confPct}% Confidence
+              </span>
+
+              <div className="modalities-group">
+                {hit.matchedModalities.map((mod) => (
+                  <span key={mod} className={`modality-badge modality-${mod}`}>
+                    {mod.toUpperCase()}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Human-readable Reason explanation */}
+            <p className="hit-reason">{hit.reason}</p>
+
+            {/* Level 1 Clarification: Evidence Accordion */}
+            {(hit.evidence?.slideSnippet || hit.evidence?.speechSnippet) && (
+              <details className="evidence-accordion">
+                <summary className="evidence-summary">
+                  Why this section? (Show Evidence)
+                </summary>
+                <div className="evidence-details">
+                  {hit.evidence.slideSnippet && (
+                    <div className="evidence-item">
+                      <span className="evidence-label">Slide Text (OCR):</span>
+                      <span className="evidence-text">“{hit.evidence.slideSnippet}”</span>
+                    </div>
+                  )}
+                  {hit.evidence.speechSnippet && (
+                    <div className="evidence-item">
+                      <span className="evidence-label">Spoken Audio (ASR):</span>
+                      <span className="evidence-text">“{hit.evidence.speechSnippet}”</span>
+                    </div>
+                  )}
+                </div>
+              </details>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="chat-panel" data-node-id="7:8" data-name="Chat Layout">
       {/* Message Stream */}
@@ -113,7 +224,16 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
               ) : (
                 <div className="assistant-bubble" data-name="Chat Bubble">
                   <div className="assistant-bubble-text">
-                    {renderAssistantContent(msg.text)}
+                    {msg.hits && msg.hits.length > 0 ? (
+                      <>
+                        {msg.text && <p className="assistant-summary-text">{msg.text}</p>}
+                        <div className="hits-container">
+                          {msg.hits.map(renderHitCard)}
+                        </div>
+                      </>
+                    ) : (
+                      renderFallbackAssistantContent(msg.text)
+                    )}
                   </div>
                 </div>
               )}
@@ -129,7 +249,7 @@ export const ChatStream: React.FC<ChatStreamProps> = ({
           className="prompt-textarea"
           data-node-id="10:4"
           placeholder="Ask anything about lecture topics, formulas, or timestamps..."
-          rows={2}
+          rows={1}
           value={inputText}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}

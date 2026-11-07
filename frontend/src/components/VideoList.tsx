@@ -23,7 +23,8 @@ export const VideoList: React.FC<VideoListProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const allSelected = videos.length > 0 && videos.every((v) => v.selected);
+  const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+  const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -94,63 +95,93 @@ export const VideoList: React.FC<VideoListProps> = ({
             No lectures uploaded yet. Click "UPLOAD VIDEO" to get started.
           </div>
         ) : (
-          videos.map((video) => (
-            <div
-              key={video.id}
-              className={`video-item ${video.selected ? 'selected' : ''}`}
-              data-node-id={`video-${video.id}`}
-              data-name={video.title}
-              onClick={() => onSelectVideo(video)}
-            >
-              {/* Icon Box */}
-              <div className="video-icon-wrapper">
-                <img src={videoIconSvg} className="video-icon" alt="video icon" />
-              </div>
-
-              {/* Title & Duration */}
-              <div className="video-info">
-                <div className="video-title">{video.title}</div>
-                <div className="video-duration">{video.duration}</div>
-              </div>
-
-              {/* Action Controls (Node 63:7) */}
+          videos.map((video) => {
+            const isProcessing = video.status === 'processing';
+            return (
               <div
-                className="video-controls"
-                data-node-id="63:7"
-                data-name="Video Controls"
+                key={video.id}
+                className={`video-item ${video.selected ? 'selected' : ''} ${isProcessing ? 'is-processing' : ''}`}
+                data-node-id={`video-${video.id}`}
+                data-name={video.title}
+                title={
+                  isProcessing
+                    ? `"${video.title}" is still being indexed. Preview will be available once ready.`
+                    : `Click to open preview: ${video.title}`
+                }
+                onClick={() => onSelectVideo(video)}
               >
-                {/* Select / Check Button */}
-                <button
-                  type="button"
-                  className={`control-btn select-btn ${video.selected ? 'active' : ''}`}
-                  data-node-id="63:8"
-                  data-name="Select Input"
-                  title={video.selected ? 'Deselect video' : 'Select video'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleCheck(video);
-                  }}
-                >
-                  <img src={checkIconSvg} className="control-icon" alt="check" />
-                </button>
+                {/* Icon Box */}
+                <div className="video-icon-wrapper">
+                  <img src={videoIconSvg} className="video-icon" alt="video icon" />
+                </div>
 
-                {/* Remove / Delete Button */}
-                <button
-                  type="button"
-                  className="control-btn remove-btn"
-                  data-node-id="63:10"
-                  data-name="Remove Video"
-                  title="Remove video"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteVideo(video);
-                  }}
+                {/* Title & Duration */}
+                <div className="video-info">
+                  <div className="video-title">{video.title}</div>
+                  <div className="video-duration">
+                    <span>{video.duration}</span>
+                    {isProcessing && (
+                      <span className="status-badge processing" title="Indexing multimodal features in background">
+                        <span className="status-dot" />
+                        Indexing
+                      </span>
+                    )}
+                    {video.status === 'failed' && (
+                      <span className="status-badge failed" title="Indexing failed">
+                        Failed
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Action Controls (Node 63:7) */}
+                <div
+                  className="video-controls"
+                  data-node-id="63:7"
+                  data-name="Video Controls"
                 >
-                  <img src={trashIconSvg} className="control-icon" alt="remove" />
-                </button>
+                  {/* Select / Check Button */}
+                  <button
+                    type="button"
+                    className={`control-btn select-btn ${video.selected ? 'active' : ''} ${isProcessing ? 'disabled' : ''}`}
+                    data-node-id="63:8"
+                    data-name="Select Input"
+                    disabled={isProcessing}
+                    title={
+                      isProcessing
+                        ? 'Indexing in progress (cannot select for search yet)'
+                        : video.selected
+                        ? 'Deselect from search scope'
+                        : 'Select for search scope'
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!isProcessing) {
+                        onToggleCheck(video);
+                      }
+                    }}
+                  >
+                    <img src={checkIconSvg} className="control-icon" alt="check" />
+                  </button>
+
+                  {/* Remove / Delete Button */}
+                  <button
+                    type="button"
+                    className="control-btn remove-btn"
+                    data-node-id="63:10"
+                    data-name="Remove Video"
+                    title={isProcessing ? 'Cancel indexing and remove' : 'Remove video'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteVideo(video);
+                    }}
+                  >
+                    <img src={trashIconSvg} className="control-icon" alt="remove" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

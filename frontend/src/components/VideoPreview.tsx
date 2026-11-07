@@ -5,7 +5,6 @@ import playBadgeSvg from '../assets/play-badge.svg';
 import playControlSvg from '../assets/play-control.svg';
 import pauseControlSvg from '../assets/pause-control.svg';
 import volumeSvg from '../assets/volume.svg';
-import videoIconSvg from '../assets/video-icon.svg';
 
 export interface VideoPreviewProps {
   video: VideoItem;
@@ -234,7 +233,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
               title="Click video to Play / Pause"
               onClick={togglePlayback}
             >
-              {videoSrc ? (
+              {videoSrc && (
                 <video
                   ref={videoRef}
                   src={videoSrc}
@@ -251,22 +250,6 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                     onToast('Video error: could not decode video stream.');
                   }}
                 />
-              ) : (
-                <div className="canvas-placeholder">
-                  <img
-                    src={videoIconSvg}
-                    style={{ width: '48px', height: '48px', opacity: 0.5 }}
-                    alt=""
-                  />
-                  <div className="canvas-placeholder-title">
-                    {video?.title || 'Lecture Video'}
-                  </div>
-                  <div className="canvas-placeholder-hint">
-                    {isPlaying
-                      ? '▶ Simulating lecture playback'
-                      : 'Click to start playback'}
-                  </div>
-                </div>
               )}
 
               {/* Play Badge Center (shown when paused) */}
