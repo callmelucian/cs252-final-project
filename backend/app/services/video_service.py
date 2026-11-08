@@ -1,6 +1,13 @@
+import os
+import shutil
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile, BackgroundTasks
+from sqlalchemy.orm import Session
+
+from app.core.database import UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR
+from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
@@ -9,22 +16,76 @@ from app.schemas.video import (
     SegmentSummary,
 )
 from app.schemas.common import PreprocessingMode, VideoStatus
+from app.services.mock_pipeline import run_mock_pipeline
 
 class VideoService:
     @staticmethod
-    def upload_video(
-        filename: str,
+    async def upload_video(
+        db: Session,
+        file: UploadFile,
         title: Optional[str] = None,
         mode: PreprocessingMode = PreprocessingMode.BASIC,
         corpus_id: Optional[str] = None,
+        background_tasks: Optional[BackgroundTasks] = None,
     ) -> VideoUploadResponse:
-        video_id = "vid_9f8a2c1b"
-        job_id = "job_e7d23a10"
-        display_title = title if title else filename
-        return VideoUploadResponse(
-            video_id=video_id,
+        if corpus_id:
+            corpus = db.query(CorpusModel).filter(CorpusModel.id == corpus_id).first()
+            if not corpus:
+                raise HTTPException(
+                    status_code=404,
+                    detail={"code": "CORPUS_NOT_FOUND", "message": f"Corpus '{corpus_id}' not found."},
+                )
+
+        video_id = generate_id("vid")
+        job_id = generate_id("job")
+        file_ext = Path(file.filename or "video.mp4").suffix or ".mp4"
+        saved_filename = f"{video_id}{file_ext}"
+        file_path = UPLOADS_DIR / saved_filename
+
+        # Write uploaded file to uploads directory
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+        display_title = title if title else (file.filename or "Untitled Video")
+
+        video = VideoModel(
+            id=video_id,
+            corpus_id=corpus_id,
             title=display_title,
-            job_id=job_id,
+            filename=saved_filename,
+            file_path=str(file_path),
+            duration=0.0,
+            resolution="1920x1080",
+            fps=30.0,
+            status="processing",
+            slide_count=0,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
+        )
+        db.add(video)
+
+        mode_str = mode.value if hasattr(mode, "value") else str(mode)
+        job = JobModel(
+            id=job_id,
+            video_id=video_id,
+            mode=mode_str,
+            status="queued",
+            progress_percent=0,
+            detail_message="Video uploaded. Waiting for preprocessing pipeline.",
+            started_at=datetime.now(timezone.utc),
+        )
+        db.add(job)
+        db.commit()
+        db.refresh(video)
+        db.refresh(job)
+
+        if background_tasks is not None:
+            background_tasks.add_task(run_mock_pipeline, video_id=video.id, job_id=job.id, mode=mode_str)
+
+        return VideoUploadResponse(
+            video_id=video.id,
+            title=video.title,
+            job_id=job.id,
             mode=mode,
             status="queued",
             message="Video uploaded successfully. Offline preprocessing initiated.",
@@ -32,90 +93,107 @@ class VideoService:
 
     @staticmethod
     def list_videos(
+        db: Session,
         corpus_id: Optional[str] = None,
         status: Optional[str] = None,
         limit: int = 20,
         offset: int = 0,
     ) -> VideoListResponse:
-        sample_items = [
-            VideoListItem(
-                video_id="vid_9f8a2c1b",
-                title="Stanford CS231n - Lecture 9 CNN Architectures",
-                duration=4820.5,
-                status=VideoStatus.READY,
-                slide_count=52,
-                corpus_id=corpus_id or "corp_ml_course_2026",
-                created_at=datetime(2026, 10, 31, 14, 0, 0, tzinfo=timezone.utc),
-                updated_at=datetime(2026, 10, 31, 14, 8, 12, tzinfo=timezone.utc),
-            ),
-            VideoListItem(
-                video_id="vid_a1b2c3d4",
-                title="MIT 6.S191 - Introduction to Deep Learning",
-                duration=3200.0,
-                status=VideoStatus.PROCESSING,
-                slide_count=35,
-                corpus_id=corpus_id or "corp_ml_course_2026",
-                created_at=datetime(2026, 11, 1, 9, 30, 0, tzinfo=timezone.utc),
-                updated_at=datetime(2026, 11, 1, 9, 32, 0, tzinfo=timezone.utc),
-            ),
-        ]
+        query = db.query(VideoModel)
+        if corpus_id:
+            query = query.filter(VideoModel.corpus_id == corpus_id)
         if status:
-            sample_items = [item for item in sample_items if item.status.value == status]
-        return VideoListResponse(
-            total=len(sample_items),
-            items=sample_items[offset : offset + limit],
-        )
+            query = query.filter(VideoModel.status == status)
+
+        total = query.count()
+        videos = query.order_by(VideoModel.created_at.desc()).offset(offset).limit(limit).all()
+
+        items = []
+        for v in videos:
+            st = VideoStatus.READY
+            if v.status == "processing":
+                st = VideoStatus.PROCESSING
+            elif v.status == "failed":
+                st = VideoStatus.FAILED
+
+            items.append(
+                VideoListItem(
+                    video_id=v.id,
+                    title=v.title,
+                    duration=v.duration or 0.0,
+                    status=st,
+                    slide_count=v.slide_count or 0,
+                    corpus_id=v.corpus_id,
+                    created_at=v.created_at,
+                    updated_at=v.updated_at,
+                )
+            )
+
+        return VideoListResponse(total=total, items=items)
 
     @staticmethod
-    def get_video(video_id: str) -> VideoDetailResponse:
-        if video_id != "vid_9f8a2c1b":
+    def get_video(db: Session, video_id: str) -> VideoDetailResponse:
+        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+        if not video:
             raise HTTPException(
                 status_code=404,
                 detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
             )
+
+        segments = [
+            SegmentSummary(
+                segment_id=seg.id,
+                start_time=seg.start_time,
+                end_time=seg.end_time,
+                keyframe_thumbnail_url=f"/api/v1/media/keyframes/{video.id}/{seg.id}.jpg",
+                ocr_text_preview=seg.ocr_text[:80] + "..." if len(seg.ocr_text) > 80 else seg.ocr_text,
+                has_figures=seg.has_figures,
+            )
+            for seg in video.segments
+        ]
+
+        st = VideoStatus.READY
+        if video.status == "processing":
+            st = VideoStatus.PROCESSING
+        elif video.status == "failed":
+            st = VideoStatus.FAILED
+
         return VideoDetailResponse(
-            video_id="vid_9f8a2c1b",
-            title="Stanford CS231n - Lecture 9 CNN Architectures",
-            duration=4820.5,
-            status=VideoStatus.READY,
-            resolution="1920x1080",
-            fps=30.0,
-            corpus_id="corp_ml_course_2026",
-            slide_count=52,
-            segments=[
-                SegmentSummary(
-                    segment_id="seg_001",
-                    start_time=0.0,
-                    end_time=45.2,
-                    keyframe_thumbnail_url="/api/v1/media/keyframes/vid_9f8a2c1b/seg_001.jpg",
-                    ocr_text_preview="CS231n: Convolutional Neural Networks for Visual Recognition...",
-                    has_figures=False,
-                ),
-                SegmentSummary(
-                    segment_id="seg_002",
-                    start_time=45.2,
-                    end_time=128.0,
-                    keyframe_thumbnail_url="/api/v1/media/keyframes/vid_9f8a2c1b/seg_002.jpg",
-                    ocr_text_preview="Agenda: AlexNet, VGG, GoogLeNet, ResNet...",
-                    has_figures=True,
-                ),
-                SegmentSummary(
-                    segment_id="seg_012",
-                    start_time=774.0,
-                    end_time=820.0,
-                    keyframe_thumbnail_url="/api/v1/media/keyframes/vid_9f8a2c1b/seg_012.jpg",
-                    ocr_text_preview="ILSVRC 2014 Winners: VGG (19 layers) Top-5 error...",
-                    has_figures=True,
-                ),
-            ],
-            created_at=datetime(2026, 10, 31, 14, 0, 0, tzinfo=timezone.utc),
+            video_id=video.id,
+            title=video.title,
+            duration=video.duration or 0.0,
+            status=st,
+            resolution=video.resolution or "1920x1080",
+            fps=video.fps or 30.0,
+            corpus_id=video.corpus_id,
+            slide_count=video.slide_count or len(segments),
+            segments=segments,
+            created_at=video.created_at,
         )
 
     @staticmethod
-    def delete_video(video_id: str) -> None:
-        if video_id != "vid_9f8a2c1b":
+    def delete_video(db: Session, video_id: str) -> None:
+        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+        if not video:
             raise HTTPException(
                 status_code=404,
                 detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
             )
+
+        if video.file_path and os.path.exists(video.file_path):
+            try:
+                os.remove(video.file_path)
+            except OSError:
+                pass
+
+        keyframe_dir = KEYFRAMES_DIR / video_id
+        if keyframe_dir.exists():
+            shutil.rmtree(keyframe_dir, ignore_errors=True)
+
+        index_dir = INDICES_DIR / video_id
+        if index_dir.exists():
+            shutil.rmtree(index_dir, ignore_errors=True)
+
+        db.delete(video)
+        db.commit()
         return None
