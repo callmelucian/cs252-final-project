@@ -1,7 +1,6 @@
 # Backend Specification: Keyframe Thumbnail Service
 **Feature:** Video Frame Preview for Search Hit Timestamps  
 **Target Service:** FastAPI Backend (`backend/`)  
-**Target Developer:** Trần Đăng Khoa (Backend Developer)  
 **Status:** Ready for Backend Implementation  
 **Frontend Status:** Fully Integrated & Awaiting Backend Binary Image Delivery  
 
