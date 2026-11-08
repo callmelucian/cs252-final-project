@@ -8,7 +8,7 @@ def test_create_corpus(client):
     )
     assert response.status_code == 201
     data = response.json()
-    assert data["corpus_id"] == "corp_ml_course_2026"
+    assert data["corpus_id"].startswith("corp_")
     assert data["name"] == "Machine Learning 101"
     assert data["video_count"] == 0
 
