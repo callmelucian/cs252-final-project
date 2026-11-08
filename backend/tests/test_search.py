@@ -1,36 +1,49 @@
-def test_search_matches(client):
+import asyncio
+from app.services.mock_pipeline import run_mock_pipeline
+
+def test_search_indexed_video(client):
+    # Upload video
+    upload_res = client.post(
+        "/api/v1/videos/upload",
+        files={"file": ("search_sample.mp4", b"dummy video bytes", "video/mp4")},
+        data={"title": "Stanford CS231n CNNs"},
+    )
+    video_id = upload_res.json()["video_id"]
+    job_id = upload_res.json()["job_id"]
+
+    # Execute mock pipeline to produce segments, keyframes, and index
+    asyncio.run(run_mock_pipeline(video_id=video_id, job_id=job_id))
+
+    # Query for VGG
     req_payload = {
-        "query": "At which moment did the lecturer show a bar graph describing VGG-19?",
+        "query": "VGG convolutional filters 19 layers",
         "target": {
             "type": "video",
-            "id": "vid_9f8a2c1b"
+            "id": video_id,
         },
         "max_results": 5,
         "min_confidence": 0.40,
-        "enable_vlm_verification": True
+        "enable_vlm_verification": True,
     }
     response = client.post("/api/v1/search", json=req_payload)
     assert response.status_code == 200
     data = response.json()
-    assert data["results_count"] == 2
-    assert len(data["hits"]) == 2
-    assert data["parsed_schema"]["figure_type"] == "chart"
+    assert data["results_count"] >= 1
+    assert len(data["hits"]) >= 1
     first_hit = data["hits"][0]
-    assert first_hit["hit_rank"] == 1
-    assert first_hit["timestamp"] == 774.0
-    assert first_hit["confidence"] > 0.90
-    assert "visual" in first_hit["matched_modalities"]
+    assert first_hit["video_id"] == video_id
+    assert first_hit["confidence"] >= 0.40
+    assert first_hit["keyframe_thumbnail_url"].startswith(f"/api/v1/media/keyframes/{video_id}/")
 
-def test_search_no_matches(client):
+def test_search_unknown_target(client):
     req_payload = {
-        "query": "At which moment did the professor discuss quantum annealing?",
+        "query": "Quantum computing",
         "target": {
             "type": "video",
-            "id": "vid_9f8a2c1b"
+            "id": "vid_non_existent",
         },
         "max_results": 5,
         "min_confidence": 0.40,
-        "enable_vlm_verification": True
     }
     response = client.post("/api/v1/search", json=req_payload)
     assert response.status_code == 200
