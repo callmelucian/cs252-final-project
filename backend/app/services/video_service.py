@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import HTTPException, UploadFile, BackgroundTasks
 from sqlalchemy.orm import Session
 
-from app.core.database import UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR
+from app.core.database import UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.video import (
     VideoUploadResponse,
@@ -17,6 +17,7 @@ from app.schemas.video import (
 )
 from app.schemas.common import PreprocessingMode, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
+from app.services.metadata_extractor import MetadataExtractor
 
 class VideoService:
     @staticmethod
@@ -46,6 +47,9 @@ class VideoService:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
+        # Synchronously extract real video stream metadata
+        meta = MetadataExtractor.extract_stream_metadata(file_path)
+
         display_title = title if title else (file.filename or "Untitled Video")
 
         video = VideoModel(
@@ -54,9 +58,11 @@ class VideoService:
             title=display_title,
             filename=saved_filename,
             file_path=str(file_path),
-            duration=0.0,
-            resolution="1920x1080",
-            fps=30.0,
+            duration=meta.duration,
+            resolution=meta.resolution,
+            fps=meta.fps,
+            frame_count=meta.frame_count,
+            file_size_bytes=meta.file_size_bytes,
             status="processing",
             slide_count=0,
             created_at=datetime.now(timezone.utc),
@@ -193,6 +199,13 @@ class VideoService:
         index_dir = INDICES_DIR / video_id
         if index_dir.exists():
             shutil.rmtree(index_dir, ignore_errors=True)
+
+        meta_file = METADATA_DIR / f"{video_id}.json"
+        if meta_file.exists():
+            try:
+                os.remove(meta_file)
+            except OSError:
+                pass
 
         db.delete(video)
         db.commit()

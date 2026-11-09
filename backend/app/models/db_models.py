@@ -38,6 +38,8 @@ class VideoModel(Base):
     duration = Column(Float, default=0.0)
     resolution = Column(String(32), default="1920x1080")
     fps = Column(Float, default=30.0)
+    frame_count = Column(Integer, default=0)
+    file_size_bytes = Column(Integer, default=0)
     status = Column(String(32), default="ready")  # ready, processing, failed
     slide_count = Column(Integer, default=0)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -59,7 +61,9 @@ class SegmentModel(Base):
     keyframe_hash = Column(String(64), nullable=True)
     keyframe_path = Column(String(512), nullable=True)
     ocr_text = Column(Text, default="")
+    ocr_json = Column(Text, default="[]")  # Detailed list of OCR blocks with bounding boxes and confidence
     asr_transcript = Column(Text, default="")
+    asr_words_json = Column(Text, default="[]")  # Detailed list of word-level timestamps [{word, start, end, confidence}]
     has_figures = Column(Boolean, default=False)
     figures_json = Column(Text, default="[]")  # List of figure metadata dictionaries
 

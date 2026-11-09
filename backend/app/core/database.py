@@ -11,9 +11,10 @@ DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
 UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", BASE_DIR / "uploads"))
 KEYFRAMES_DIR = Path(os.getenv("KEYFRAMES_DIR", BASE_DIR / "keyframes"))
 INDICES_DIR = Path(os.getenv("INDICES_DIR", BASE_DIR / "indices"))
+METADATA_DIR = Path(os.getenv("METADATA_DIR", DATA_DIR / "metadata"))
 
 # Ensure runtime directories exist
-for directory in [DATA_DIR, UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR]:
+for directory in [DATA_DIR, UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR]:
     directory.mkdir(parents=True, exist_ok=True)
 
 # SQLite Database URL
@@ -35,6 +36,38 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
+def run_schema_migrations(target_engine):
+    """
+    Lightweight, non-destructive SQLite migration.
+    Inspects existing database columns and applies missing columns if table already exists.
+    """
+    with target_engine.connect() as conn:
+        dbapi_conn = conn.connection
+        cursor = dbapi_conn.cursor()
+        
+        # Check tables existence
+        tables = {row[0] for row in cursor.execute("SELECT name FROM sqlite_master WHERE type='table';").fetchall()}
+        
+        if "videos" in tables:
+            v_cols = {row[1] for row in cursor.execute("PRAGMA table_info(videos);").fetchall()}
+            if "frame_count" not in v_cols:
+                cursor.execute("ALTER TABLE videos ADD COLUMN frame_count INTEGER DEFAULT 0;")
+            if "file_size_bytes" not in v_cols:
+                cursor.execute("ALTER TABLE videos ADD COLUMN file_size_bytes INTEGER DEFAULT 0;")
+                
+        if "segments" in tables:
+            s_cols = {row[1] for row in cursor.execute("PRAGMA table_info(segments);").fetchall()}
+            if "ocr_json" not in s_cols:
+                cursor.execute("ALTER TABLE segments ADD COLUMN ocr_json TEXT DEFAULT '[]';")
+            if "asr_words_json" not in s_cols:
+                cursor.execute("ALTER TABLE segments ADD COLUMN asr_words_json TEXT DEFAULT '[]';")
+
+        dbapi_conn.commit()
+        cursor.close()
+
+# Run migrations on default engine
+run_schema_migrations(engine)
 
 def get_db():
     db = SessionLocal()
