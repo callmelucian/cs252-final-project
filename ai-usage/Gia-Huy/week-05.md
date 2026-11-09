@@ -1,0 +1,3 @@
+# AI Usage Log: Week 05
+
+– Gemini. Gemini 3.8 Flash, Google, Antigravity Agentic Assistant, accessed 13:59 on November 09, 2026, prompt: “/plan Implement metadata related services, including extracting and saving to the database.”, used to design, implement, and verify video metadata extraction, database persistence, and canonical import/export services; AI implemented OpenCV stream metadata extraction (duration, fps, resolution, frame_count, file_size), automatic SQLite schema migrations, canonical metadata.json import/export contracts with search index auto-sync and operator warnings, updated video upload and mock pipeline, added metadata REST endpoints (/api/v1/videos/{video_id}/metadata*), and wrote test_metadata.py (22 total tests passed), student reviewed.
