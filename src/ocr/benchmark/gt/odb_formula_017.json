@@ -1,0 +1,18 @@
+{
+  "id": "odb_formula_017",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_StewartCalcET7e_03_02_page_012.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "cont'd\nExample 1 – Solution\nFurther applications of the Product Rule give\nIn fact, each successive differentiation adds another term  , so",
+  "formulas": [
+    "f ^ { \\prime \\prime \\prime } ( x ) = ( x + 3 ) e ^ { x }  \\qquad { f ^ { ( 4 ) } ( x ) = ( x + 4 ) }e^x",
+    "e^x",
+    "f ^ { ( n ) } ( x ) = ( x + n ) e ^ { x }"
+  ]
+}

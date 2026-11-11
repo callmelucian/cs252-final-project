@@ -1,0 +1,25 @@
+{
+  "id": "odb_formula_006",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_ch7_page_030.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "7.2Matrix Multiplication\nAdvanced Engineering Mathematics,10/e by Edwin Kreyszig Copyright 2011 by John Wiley & Sons. Al rights reserved.\nIf all the diagonal entries of a diagonal matrix   are equal, say,  , we call   a scalar matrix because multiplication of any square matrix   of the same size by   has the same effect as the multiplication by a scalar, that is,\n(12)\nIn particular, a scalar matrix, whose entries on the main diagonal are all 1, is called a unit matrix (or identity matrix) and is denoted by   or simply by  . For  , formula (12) becomes\n(13)",
+  "formulas": [
+    "\\mathbf S",
+    "c",
+    "\\mathbf S",
+    "\\mathbf A",
+    "\\mathbf S",
+    "\\mathbf{A}\\mathbf{S} = \\mathbf{S}\\mathbf{A} = c\\mathbf{A}.",
+    "\\mathbf{I}_n",
+    "\\mathbf{I}",
+    "\\mathbf{I}",
+    "\\mathbf { A I } = \\mathbf { I A } = \\mathbf { A } ."
+  ]
+}

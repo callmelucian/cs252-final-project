@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_009",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_lay_linalg5_01_05_page_008.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "SOLUTIONS OF NONHOMOGENEOUS SYSTEMS\n© 2016 Pearson Education, Inc.\n▪ When a nonhomogeneous linear system has many\nsolutions, the general solution can be written in\nparametric vector form as one vector plus an arbitrary\nlinear combination of vectors that satisfy the\ncorresponding homogeneous system.\n▪ Example 3 : Describe all solutions of  , where",
+  "formulas": [
+    "Ax = b",
+    "A=\\begin{bmatrix}\n3&5&-4 \\\\-3&-2&4\\\\6&1&-8\n\\end{bmatrix} \\mathrm {~~and~~b}=\\begin{bmatrix}\n7\\\\-1\\\\-4 \n\\end{bmatrix}."
+  ]
+}

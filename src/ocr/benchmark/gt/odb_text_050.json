@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_050",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_B14_Claeys_Consistent Presentation of Images_v2_page_024.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "What about color ?\n■ Consistency is harder to achieve\n\\t– Gamut of devices much more variable\n\\t– Greater influence of psychovisual effects \n■ Extensive standards efforts e.g. ICC\n■ DICOM recently defined color presentation\nin a manner very similar to grayscale.\n\\t– Many display and print devices already have\nICC profiles, but few medical imaging devices\nsupport color presentation state.",
+  "formulas": []
+}

@@ -1,0 +1,20 @@
+{
+  "id": "odb_formula_027",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_fundamental_theorem_of_calculus___page_013.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "eg if   and   and\nthen Area A",
+  "formulas": [
+    "y = f(x) = 3x^2",
+    "a = 2",
+    "b = 4",
+    "=  \\int_2^4 3x^2 \\, dx",
+    "\\begin{array} { r l }\n&=\\Bigg[x^3\\Bigg]_2^4 \\\\\n&=\\Bigg[4^3\\Bigg]-\\Bigg[2^3\\Bigg]\\\\\n&=64-8\\\\\n&=56~ \\mathrm {units^2}\n\\end{array}"
+  ]
+}

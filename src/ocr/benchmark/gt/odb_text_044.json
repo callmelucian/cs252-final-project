@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_044",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "yanbaopptmerge_SE20.pdf_2.jpg",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "20.2 Defect Amplification and Removal\n-  Defect Amplification Model\n- Assume that an error uncovered during design will cost 1.5 monetary unit to correct. Relative to this cost, the same error uncovered just before testing commences will cost 6.5 units; during testing, 15 units; and after release, between 67 and 100 units.\n-  A number of studies indicate that design activities introduce between 50%-65% of all errors during the software process. However, formal review technique have been shown to be up to 75% effective in uncovering design flaws.",
+  "formulas": []
+}

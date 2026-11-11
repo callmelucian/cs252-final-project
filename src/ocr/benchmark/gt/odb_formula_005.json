@@ -1,0 +1,27 @@
+{
+  "id": "odb_formula_005",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_StewartCalcET7e_04_09_page_018.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "cont'd\nExample 6 – Solution\nNote that  . But we are given that  , so   and\nSince  ,   is the antiderivative of  :\nThis gives  . We are given that  , so   and the required position function is",
+  "formulas": [
+    "v(0) = C",
+    "v(0) = -6",
+    "C = -6",
+    "v ( t ) = 3 t ^ { 2 } + 4 t - 6",
+    "v(t) = s'(t)",
+    "s",
+    "v",
+    "s(t)= 3 \\frac { t ^ { 3 } } { 3 } + 4 \\frac { t ^ { 2 } } { 2 } - 6 t + D = t ^ { 3 } + 2 t ^ { 2 } -6t+D",
+    "s(0) = D",
+    "s(0) = 9",
+    "D = 9",
+    "s ( t ) = t ^ { 3 } + 2 t ^ { 2 } - 6 t + 9"
+  ]
+}

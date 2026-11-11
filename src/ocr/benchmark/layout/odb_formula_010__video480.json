@@ -1,0 +1,84 @@
+{
+  "id": "odb_formula_010__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 7.896,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.892,
+      "box": [
+        153,
+        20,
+        456,
+        51
+      ],
+      "order": 1
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.67,
+      "box": [
+        16,
+        73,
+        408,
+        97
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.92,
+      "box": [
+        48,
+        98,
+        570,
+        140
+      ],
+      "order": 3
+    },
+    {
+      "label": "display_formula",
+      "score": 0.917,
+      "box": [
+        183,
+        145,
+        453,
+        175
+      ],
+      "order": 4
+    },
+    {
+      "label": "text",
+      "score": 0.901,
+      "box": [
+        49,
+        183,
+        606,
+        225
+      ],
+      "order": 5
+    },
+    {
+      "label": "text",
+      "score": 0.864,
+      "box": [
+        49,
+        226,
+        497,
+        248
+      ],
+      "order": 6
+    },
+    {
+      "label": "footer",
+      "score": 0.827,
+      "box": [
+        169,
+        283,
+        505,
+        305
+      ]
+    }
+  ]
+}

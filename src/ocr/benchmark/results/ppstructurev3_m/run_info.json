@@ -1,0 +1,12 @@
+{
+  "system": "ppstructurev3_m",
+  "device": "cpu",
+  "load_seconds": 48.3,
+  "peak_rss_mb": 2990,
+  "peak_gpu_mb": null,
+  "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+  "cores": 10,
+  "ram_gb": 15.7,
+  "python": "3.13.2",
+  "shard": "0/1"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "odb_text_041",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 12.795,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.814,
+      "box": [
+        627,
+        134,
+        1204,
+        260
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.483,
+      "box": [
+        322,
+        486,
+        1599,
+        927
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.779,
+      "box": [
+        443,
+        944,
+        1490,
+        1027
+      ],
+      "order": 3
+    }
+  ]
+}

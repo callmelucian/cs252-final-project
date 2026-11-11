@@ -1,0 +1,20 @@
+{
+  "id": "odb_formula_035",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_lay_linalg5_01_05_page_009.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "© 2016 Pearson Education, Inc.\nSOLUTIONS OF NONHOMOGENEOUS SYSTEMS\n■ Solution: Row operations on produce\n■ Thus  ,  , and   is free.",
+  "formulas": [
+    "[A \\quad 0]",
+    "\\begin{bmatrix}\n3&5&-4&7\\\\ -3&-2&4&-1\\\\ 6&1&-8&-4 \\\\\n\\end{bmatrix}\\sim\\begin{bmatrix}1&0&-\\frac{4}{3}&-1\\\\ 0&1&0&2\\\\ 0&0&0&0 \\\\\n\\end{bmatrix},\\begin{array} {}x_1-\\frac{4}{3}x_3=-1 \\\\ x_2=2\\\\0=0\\end{array}",
+    "x_1 = -1 + \\frac{4}{3}x_3",
+    "x_2 = 2",
+    "x_3"
+  ]
+}

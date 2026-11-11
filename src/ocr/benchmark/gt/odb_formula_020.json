@@ -1,0 +1,19 @@
+{
+  "id": "odb_formula_020",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_fundamental_theorem_of_calculus___page_005.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Generally, this is what we could do:\nArea of 1 rectangle\nArea of all the rectangles\nActual area under the curve =\nwhich is written as\n( but evaluating this limit is incredibly complicated)",
+  "formulas": [
+    "\\approx f(x)\\times h",
+    "\\approx \\sum f(x)\\times h",
+    "\\lim_{h \\to 0} \\sum f(x) \\times h",
+    "\\int f(x)dx"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_038",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_1001115_eng_page_005.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "Is Good English Important?\n• For Individual\n\\t– Reading – lifelong learning to improve your\ncompetiveness, especially when you want to acquire\nthe most up-to-date knowledge\n\\t– Writing – emails with foreign friends/co-workers/customers\n\\t– Listening - Q/A with foreign customers/boss/etc\n\\t– Speaking – presentation in front of foreign\ncustomers/boss/etc, traveling abroad\n• At University level\n\\t– Internationalization is one of the most prioritized\n  tasks",
+  "formulas": []
+}

@@ -1,0 +1,20 @@
+{
+  "id": "odb_formula_007",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_CalculusReview_page_002.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Slope\n•  \n•  \n•  \n• Order of points 1 and 2 not critical, but keeping them\n  together is\n• Points may lie in any quadrant: slope will work out\n• Leibniz notation for derivative based on  ; the derivative is written",
+  "formulas": [
+    "Slope = rise/run",
+    "= \\Delta y / \\Delta x",
+    "= (y_2 - y_1)/(x_2 - x_1)",
+    "\\Delta y/\\Delta x",
+    "dy/dx"
+  ]
+}

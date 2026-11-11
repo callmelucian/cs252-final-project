@@ -1,0 +1,16 @@
+{
+  "id": "odb_formula_023",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_PresentationSpecification_page_025.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "ENGG1000 Presentation Specification\n5/21/2025\nHOW TO PARTICIPATE?\n• Each STUDENT individually;\n-  Views other groups'  video and live presentations;\n- Gives comments to other groups;\n- Rates other groups' work;\n• During tutorials;\n-  Each group should attend   tutorials;\n- Each group should present and lead a discussion session;\n- Each student shall participate in Q&A;",
+  "formulas": [
+    ">=  66\\%"
+  ]
+}
