@@ -239,9 +239,52 @@ export const App: React.FC = () => {
             const statusRes = await videoApi.getJobStatus(jobId);
             if (statusRes.status === 'completed') {
               window.clearInterval(intervalId);
+
+              // Immediately fetch generated slide segments and details from backend
+              let fetchedEntries: TimestampEntry[] = [];
+              let durationSecs = initialSecs;
+              let durationStr = initialDurationStr;
+
+              try {
+                const details = await videoApi.getVideoDetails(assignedId);
+                fetchedEntries = mapBackendSegmentsToEntries(details.segments || []);
+                if (details.duration) {
+                  durationSecs = Math.floor(details.duration);
+                  durationStr = formatSecondsToTimeString(durationSecs);
+                }
+              } catch (e) {
+                console.warn('Could not fetch segments immediately upon job completion:', e);
+              }
+
               setVideos((prev) =>
-                prev.map((v) => (v.id === assignedId ? { ...v, status: 'ready', selected: true } : v))
+                prev.map((v) =>
+                  v.id === assignedId
+                    ? {
+                        ...v,
+                        status: 'ready',
+                        selected: true,
+                        entries: fetchedEntries,
+                        duration: durationStr,
+                        durationSecs,
+                      }
+                    : v
+                )
               );
+              if (selectedVideo?.id === assignedId || selectedVideo?.id === localId) {
+                setSelectedVideo((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        id: assignedId,
+                        status: 'ready',
+                        selected: true,
+                        entries: fetchedEntries,
+                        duration: durationStr,
+                        durationSecs,
+                      }
+                    : null
+                );
+              }
               showToast(`Lecture indexing ready: ${cleanName}`);
             } else if (statusRes.status === 'failed') {
               window.clearInterval(intervalId);

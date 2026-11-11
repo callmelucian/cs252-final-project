@@ -159,4 +159,14 @@ export const videoApi = {
     });
     return res.data;
   },
+
+  // Helper to get video streaming URL (Touchpoint D)
+  getVideoStreamUrl(videoId: string): string {
+    return `/api/v1/media/videos/${encodeURIComponent(videoId)}`;
+  },
+
+  // Helper to get keyframe thumbnail URL
+  getKeyframeUrl(videoId: string, segmentId: string): string {
+    return `/api/v1/media/keyframes/${encodeURIComponent(videoId)}/${encodeURIComponent(segmentId)}.jpg`;
+  },
 };
