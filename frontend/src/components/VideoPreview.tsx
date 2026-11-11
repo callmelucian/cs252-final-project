@@ -36,7 +36,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressTrackRef = useRef<HTMLDivElement>(null);
 
-  // Stable Blob URL generation with proper lifecycle cleanup
+  // Stable video stream generation: local Blob URL or backend HTTP byte-range stream
   useEffect(() => {
     if (video && video.file) {
       const url = URL.createObjectURL(video.file);
@@ -44,10 +44,13 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
       return () => {
         URL.revokeObjectURL(url);
       };
+    } else if (video?.id && video?.status === 'ready') {
+      // Connect to backend byte-range video streaming endpoint (Touchpoint D)
+      setVideoSrc(`/api/v1/media/videos/${encodeURIComponent(video.id)}`);
     } else {
       setVideoSrc('');
     }
-  }, [video?.file]);
+  }, [video?.file, video?.id, video?.status]);
 
   // Synchronize state when switching video or seek point
   useEffect(() => {
@@ -68,9 +71,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     }
   }, [video, initialSeekSeconds]);
 
-  // Simulation timer (used if no real video file exists)
+  // Simulation timer (used if no real video stream exists)
   useEffect(() => {
-    if (video?.file || !isPlaying) return;
+    if (videoSrc || !isPlaying) return;
 
     const interval = window.setInterval(() => {
       setCurrentSeconds((prev) => {
@@ -83,7 +86,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isPlaying, totalSeconds, video?.file]);
+  }, [isPlaying, totalSeconds, videoSrc]);
 
   const togglePlayback = () => {
     if (!videoRef.current || !videoSrc) {
@@ -247,7 +250,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                     setCurrentSeconds(0);
                   }}
                   onError={() => {
-                    onToast('Video error: could not decode video stream.');
+                    // Fall back cleanly to simulated playback if media file not on server disk
+                    console.warn('Video stream binary unavailable, falling back to simulated preview.');
+                    setVideoSrc('');
                   }}
                 />
               )}
