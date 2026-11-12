@@ -29,3 +29,7 @@ latexmk -pdf slides-v3.tex      # full, two parameters
 
 New figures are in `figures/`; the others are read from `../week05-presentation/figures/`.
 `formula_specialist*.tex` hold the output of PP-FormulaNet_plus-S on `figures/backprop_formula.png`.
+
+## PowerPoint
+
+`slides-final.pptx` (4.6 MB) is the same deck for submission: each slide is a 1920x1080 image of the PDF page, so the text is not editable. Edit `slides.tex`, rebuild the PDF, then regenerate the PPTX.
