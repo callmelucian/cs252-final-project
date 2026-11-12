@@ -375,12 +375,13 @@
 
 % =====================================================
 \begin{frame}{Pattern recognition \& algorithm design (1)}
-  \relax{\small\textbf{Cost} = \alert{compute} needed: which hardware, and how long per hour of video (or per query).}
+  \relax{\small\textbf{Cost} = \alert{machine time} on a \textbf{CPU}, \textbf{GPU} or paid \textbf{API}, per hour of video or per query.}
   \par\vspace{0.1em}
   \begin{opd}
-    \observe{A query can be answered from several sources.}
-    \pattern{These sources have \alert{very different costs}.}
-    \decision{Start with the cheapest; \alert{stop as soon as confidence $\geq \tau$}, otherwise go on.}
+    \observe{A prompt can be answered from several sources (below).}
+    \pattern{They form a \alert{ladder}: each step reads a \alert{rawer signal} (ready text $\rightarrow$ speech $\rightarrow$ pixels),
+      \alert{costs more}, and finds what the steps before it miss.}
+    \decision{Climb the ladder from the cheapest step; \alert{stop as soon as confidence $\geq \tau$}.}
   \end{opd}
   \vspace{-0.5em}
   \centering
@@ -395,9 +396,9 @@
     \node[src,right=of s5] (s6) {Visual\\embedding};
     \node[src,right=of s6] (s7) {VLM\\verification};
     \foreach \x/\y in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7} \draw[arr] (\x) -- (\y);
-    \foreach \n/\hw/\t in {s1/{no model}/{$\approx$0 s},s2/{no model}/{$\approx$0 s},
-                           s3/{CPU, parse}/{seconds},s4/{GPU, speech}/{$\sim$2 min/h},
-                           s5/{CPU, OCR}/{5--15 min/h},s6/{GPU, image}/{min/h},
+    \foreach \n/\hw/\t in {s1/{nothing to run}/{$\approx$0 s},s2/{nothing to run}/{$\approx$0 s},
+                           s3/{CPU}/{seconds},s4/{GPU}/{$\sim$2 min/h},
+                           s5/{CPU}/{5--15 min/h},s6/{GPU}/{min/h},
                            s7/{GPU or API}/{per query}}
       \node[cst,anchor=north] at ($(\n.south)+(0,-0.05)$) {\hw\\\textbf{\t}};
     \draw[{Stealth[length=6pt]}-,accent,very thick]
