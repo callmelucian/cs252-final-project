@@ -2,9 +2,7 @@
 %   latexmk -pdf -interaction=nonstopmode slides-v1.tex   % instructor feedback only
 %   latexmk -pdf -interaction=nonstopmode slides-v2.tex   % full, one parameter (resolution)
 %   latexmk -pdf -interaction=nonstopmode slides-v3.tex   % full, two parameters (+ segment threshold)
-%   latexmk -pdf -interaction=nonstopmode slides-final.tex % final = version 3
 % Compiling slides.tex directly gives version 3.
-% Figures: new ones in figures/, the rest are read from ../week05-presentation/figures/.
 % Clean auxiliary files afterwards:  latexmk -c
 \providecommand{\slidesversion}{3}
 \newcommand{\vfull}[1]{\ifnum\slidesversion>1 #1\fi}
@@ -22,7 +20,7 @@
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 
-\graphicspath{{figures/}{../week05-presentation/figures/}}
+\graphicspath{{figures/}}
 
 % ---------- Colors ----------
 \definecolor{accent}{HTML}{E0245E}      % pinky red
@@ -76,12 +74,10 @@
 \newcommand{\img}[4]{%
   \IfFileExists{figures/#1}%
     {\includegraphics[width=#2,height=#3,keepaspectratio]{#1}}%
-    {\IfFileExists{../week05-presentation/figures/#1}%
-      {\includegraphics[width=#2,height=#3,keepaspectratio]{#1}}%
-      {\begin{tikzpicture}
-         \node[draw=line,fill=black!4,minimum width=#2,minimum height=#3,
-               inner sep=0pt,align=center,font=\tiny\color{muted}] {#4};
-       \end{tikzpicture}}}%
+    {\begin{tikzpicture}
+       \node[draw=line,fill=black!4,minimum width=#2,minimum height=#3,
+             inner sep=0pt,align=center,font=\tiny\color{muted}] {#4};
+     \end{tikzpicture}}%
 }
 
 % TikZ styles shared by the diagrams
@@ -230,7 +226,8 @@
   \renewcommand{\arraystretch}{1.4}
   \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
     \toprule
-    Input  & A single video or a corpus of videos (user-uploaded or our preloaded corpus) \\
+    Input  & Lecture material: a video, a slide deck (PDF/PPTX), or a set of images (photos, screenshots); \newline
+             one item or a whole corpus (user-uploaded or our preloaded corpus) \\
            & A prompt in everyday words, e.g.\ \emph{``the part where the instructor explains how to take a derivative''} \\
     Output & A ranked list of timestamps pointing to the most relevant moments \\
     Scope  & Current: English prompts + English video content.\quad Future: Vietnamese \\
@@ -685,135 +682,9 @@
   \glyph{64}{64$\times$64 px}\hspace{1.5em}
   \glyph{16}{16$\times$16 px}\hspace{1.5em}
   \glyph{8}{8$\times$8 px}
+  \ifnum\slidesversion>2\source{A second parameter we tuned (segment threshold $t$): Appendix E.}\fi
 \end{frame}
 
-% =====================================================
-% SECOND PARAMETER (version 3 only)
-% =====================================================
-\ifnum\slidesversion>2
-\begin{frame}{Parameter 2: segment threshold $t$ \textperiodcentered{} What it is}
-  \begin{itemize}\small
-    \item We cut each video into \alert{segments}, one per slide: the system guesses \alert{when the page turns}.
-    \item $t$ = \alert{how big a change} between two frames counts as a page turn (the detector's \textbf{sensitivity}).
-  \end{itemize}
-  \vspace{0.5em}
-  \centering
-  \begin{tikzpicture}[x=0.72cm,y=0.75cm]
-    \foreach \row/\lab/\col in {0/{real page turns}/ink,1/{too sensitive (low $t$)}/accent,
-                                2/{balanced}/good,3/{too stubborn (high $t$)}/muted} {
-      \node[anchor=east,font=\scriptsize,color=\col] at (-0.15,-\row) {\lab};
-      \draw[line,thick] (0,-\row) -- (11,-\row);
-    }
-    \foreach \x in {1.5,4.2,6.0,9.1} \draw[ink,very thick] (\x,0.25) -- (\x,-0.25);
-    \foreach \x in {0.6,1.5,2.1,2.8,3.3,4.2,4.9,5.3,6.0,6.7,7.4,8.0,8.6,9.1,9.8,10.4}
-      \draw[accent,very thick] (\x,-0.75) -- (\x,-1.25);
-    \foreach \x in {1.5,4.2,6.0,9.1} \draw[good,very thick] (\x,-1.75) -- (\x,-2.25);
-    \foreach \x in {6.0} \draw[muted,very thick] (\x,-2.75) -- (\x,-3.25);
-    \node[font=\tiny,color=accent,anchor=west,text width=2.4cm] at (11.15,-1) {a mouse move or a hand wave: ``new slide!''};
-    \node[font=\tiny,color=good,anchor=west,text width=2.4cm] at (11.15,-2) {matches the real turns};
-    \node[font=\tiny,color=muted,anchor=west,text width=2.4cm] at (11.15,-3) {real page turns are missed};
-    \draw[->,muted] (0,-3.7) -- (11,-3.7) node[right,font=\tiny] {time};
-  \end{tikzpicture}
-\end{frame}
-
-% =====================================================
-\begin{frame}{Parameter 2 \textperiodcentered{} What the score tells us}
-  \begin{columns}[T]
-    \begin{column}{0.55\textwidth}
-      \centering
-      \begin{tikzpicture}
-        \begin{axis}[width=\textwidth,height=5.0cm,xmin=0,xmax=29,ymin=0,ymax=1.05,
-            xlabel={threshold $t$},ylabel={F1 (page turns found)},
-            xtick={2,4,6,8,10,15,20,27},tick label style={font=\scriptsize},label style={font=\scriptsize},
-            axis lines=left,ymajorgrids,grid style={line}]
-          \addplot[accent,thick,mark=*,mark size=1.6pt] coordinates
-            {(2,0.28) (4,0.46) (6,0.86) (8,0.91) (10,0.91) (15,0.85) (20,0.68) (27,0.43)};
-          \node[font=\tiny,anchor=west] at (axis cs:2.3,0.24) {LPM's suggestion};
-          \node[font=\tiny,anchor=south] at (axis cs:8,0.94) {\textbf{our choice}};
-          \node[font=\tiny,anchor=east] at (axis cs:26.6,0.40) {library default};
-        \end{axis}
-      \end{tikzpicture}
-    \end{column}
-    \begin{column}{0.43\textwidth}
-      \small
-      \textbf{F1} $\approx$ share of page turns guessed right, punishing both \alert{extra cuts} and \alert{missed turns}.
-      \par\vspace{0.5em}
-      \renewcommand{\arraystretch}{1.25}
-      \begin{tabular}{@{}l l@{}}
-        $t=2$  & 5 of 6 cuts are wrong \\
-        $t=8$  & \textbf{about 9 of 10 right} \\
-        $t=27$ & misses 7 of 10 real turns \\
-      \end{tabular}
-      \par\vspace{0.6em}
-      \textbf{So:} both ready-made values are wrong; the good value only shows up when we \alert{measure}.
-    \end{column}
-  \end{columns}
-  \source{5 LPM slide lectures (3.6 h) with page turns marked by humans; a cut counts as right within $\pm$3 s. Measured on every frame.}
-\end{frame}
-
-% =====================================================
-\begin{frame}{Parameter 2 \textperiodcentered{} Same $t$, opposite failures}
-  \small The same $t = 8$ on two screencasts (no human labels here, so we count segments):
-  \par\vspace{0.2em}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \centering
-      \img{cherno.jpg}{\textwidth}{2.7cm}{The Cherno}\par\vspace{0.1em}
-      \footnotesize The Cherno, \emph{Smart Pointers} (12 min)\par
-      {\Large\bfseries\color{accent} 688} segments\par
-      {\scriptsize\color{accent} too sensitive: gestures look like page turns}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \centering
-      \img{corey_mid.jpg}{\textwidth}{2.7cm}{Corey Schafer}\par\vspace{0.1em}
-      \footnotesize Corey Schafer, \emph{Functions} (22 min)\par
-      {\Large\bfseries\color{muted} 3} segments\par
-      {\scriptsize\color{muted} too stubborn: typing is too small a change}
-    \end{column}
-  \end{columns}
-  \par\vspace{0.5em}\raggedright\small
-  \textbf{So:} the best $t$ \alert{depends on the video type}; for some types no $t$ works $\Rightarrow$ change the rule
-  (e.g.\ cut at spoken sentences).
-  \source{Our corpus, 2 frames/s. Corey Schafer: code editor only, no camera.}
-\end{frame}
-
-% =====================================================
-\begin{frame}{How we tune both parameters}
-  \small Same loop: \stepname{try values} $\rightarrow$ \stepname{measure} $\rightarrow$ \stepname{choose} $\rightarrow$ \stepname{check on new data}.
-  \par\vspace{0.6em}
-  \renewcommand{\arraystretch}{1.35}
-  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X X@{}}
-    \toprule
-    & \textbf{1. Input resolution} & \textbf{2. Segment threshold $t$} \\
-    \midrule
-    Values tried  & 240p, 480p, 720p, 1080p, original & 2, 4, 6, 8, 10, 15, 20, 27 \\
-    Known answers & 49 slides with ground-truth text & page turns marked by humans (LPM) \\
-    Choose by     & accuracy, then time               & F1, then time \\
-    Check on      & new slide types (handwriting, code) & unseen videos + a few hand-labelled screencasts \\
-    Result        & \textbf{one value for all: 720p}    & \textbf{one value per video type} \\
-    \bottomrule
-  \end{tabularx}
-\end{frame}
-
-% =====================================================
-\begin{frame}{Two parameters, two lessons}
-  \small
-  \renewcommand{\arraystretch}{1.3}
-  \begin{tabularx}{\textwidth}{@{}l X X@{}}
-    \toprule
-    & \textbf{1. Input resolution} & \textbf{2. Segment threshold $t$} \\
-    \midrule
-    What we saw  & a \alert{trade-off}: speed vs.\ accuracy & the best value \alert{moves} with the video type \\
-    The optimum  & \textbf{stable} across the slides we tested & \textbf{different} for slides, animation, screencasts \\
-    Decision     & one general rule (720p) & choose per video type, or change the rule \\
-    \bottomrule
-  \end{tabularx}
-  \par\vspace{0.6em}
-  \begin{block}{Takeaway}
-    Some parameters have one good value; others only have a good value \emph{for a given situation}. Measuring tells us which kind we have.
-  \end{block}
-\end{frame}
-\fi
 
 % =====================================================
 {\setbeamertemplate{footline}{}
@@ -924,5 +795,94 @@
    (segments of 0.1 s existed). Applying it raises F1 on the LPM slides from 0.80 to 0.89 (0.91 with 5 s).}
   \fi
 \end{frame}}
+
+% Second parameter, moved out of the main deck (version 3 only)
+\ifnum\slidesversion>2
+\begin{frame}{Appendix E \textperiodcentered{} Second parameter: segment threshold $t$}
+  \begin{itemize}\small
+    \item We cut each video into \alert{segments}, one per slide: the system guesses \alert{when the page turns}.
+    \item $t$ = \alert{how big a change} between two frames counts as a page turn (the detector's \textbf{sensitivity}).
+  \end{itemize}
+  \vspace{0.5em}
+  \centering
+  \begin{tikzpicture}[x=0.72cm,y=0.75cm]
+    \foreach \row/\lab/\col in {0/{real page turns}/ink,1/{too sensitive (low $t$)}/accent,
+                                2/{balanced}/good,3/{too stubborn (high $t$)}/muted} {
+      \node[anchor=east,font=\scriptsize,color=\col] at (-0.15,-\row) {\lab};
+      \draw[line,thick] (0,-\row) -- (11,-\row);
+    }
+    \foreach \x in {1.5,4.2,6.0,9.1} \draw[ink,very thick] (\x,0.25) -- (\x,-0.25);
+    \foreach \x in {0.6,1.5,2.1,2.8,3.3,4.2,4.9,5.3,6.0,6.7,7.4,8.0,8.6,9.1,9.8,10.4}
+      \draw[accent,very thick] (\x,-0.75) -- (\x,-1.25);
+    \foreach \x in {1.5,4.2,6.0,9.1} \draw[good,very thick] (\x,-1.75) -- (\x,-2.25);
+    \foreach \x in {6.0} \draw[muted,very thick] (\x,-2.75) -- (\x,-3.25);
+    \node[font=\tiny,color=accent,anchor=west,text width=2.4cm] at (11.15,-1) {a mouse move or a hand wave: ``new slide!''};
+    \node[font=\tiny,color=good,anchor=west,text width=2.4cm] at (11.15,-2) {matches the real turns};
+    \node[font=\tiny,color=muted,anchor=west,text width=2.4cm] at (11.15,-3) {real page turns are missed};
+    \draw[->,muted] (0,-3.7) -- (11,-3.7) node[right,font=\tiny] {time};
+  \end{tikzpicture}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Appendix E \textperiodcentered{} What the score tells us}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=\textwidth,height=5.0cm,xmin=0,xmax=29,ymin=0,ymax=1.05,
+            xlabel={threshold $t$},ylabel={F1 (page turns found)},
+            xtick={2,4,6,8,10,15,20,27},tick label style={font=\scriptsize},label style={font=\scriptsize},
+            axis lines=left,ymajorgrids,grid style={line}]
+          \addplot[accent,thick,mark=*,mark size=1.6pt] coordinates
+            {(2,0.28) (4,0.46) (6,0.86) (8,0.91) (10,0.91) (15,0.85) (20,0.68) (27,0.43)};
+          \node[font=\tiny,anchor=west] at (axis cs:2.3,0.24) {LPM's suggestion};
+          \node[font=\tiny,anchor=south] at (axis cs:8,0.94) {\textbf{our choice}};
+          \node[font=\tiny,anchor=east] at (axis cs:26.6,0.40) {library default};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \small
+      \textbf{F1} $\approx$ share of page turns guessed right, punishing both \alert{extra cuts} and \alert{missed turns}.
+      \par\vspace{0.5em}
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabular}{@{}l l@{}}
+        $t=2$  & 5 of 6 cuts are wrong \\
+        $t=8$  & \textbf{about 9 of 10 right} \\
+        $t=27$ & misses 7 of 10 real turns \\
+      \end{tabular}
+      \par\vspace{0.6em}
+      \textbf{So:} both ready-made values are wrong; the good value only shows up when we \alert{measure}.
+    \end{column}
+  \end{columns}
+  \source{5 LPM slide lectures (3.6 h) with page turns marked by humans; a cut counts as right within $\pm$3 s. Measured on every frame.}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Appendix E \textperiodcentered{} Same $t$, opposite failures}
+  \small The same $t = 8$ on two screencasts (no human labels here, so we count segments):
+  \par\vspace{0.2em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \img{cherno.jpg}{\textwidth}{2.7cm}{The Cherno}\par\vspace{0.1em}
+      \footnotesize The Cherno, \emph{Smart Pointers} (12 min)\par
+      {\Large\bfseries\color{accent} 688} segments\par
+      {\scriptsize\color{accent} too sensitive: gestures look like page turns}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \img{corey_mid.jpg}{\textwidth}{2.7cm}{Corey Schafer}\par\vspace{0.1em}
+      \footnotesize Corey Schafer, \emph{Functions} (22 min)\par
+      {\Large\bfseries\color{muted} 3} segments\par
+      {\scriptsize\color{muted} too stubborn: typing is too small a change}
+    \end{column}
+  \end{columns}
+  \par\vspace{0.5em}\raggedright\small
+  \textbf{So:} the best $t$ \alert{depends on the video type}; for some types no $t$ works $\Rightarrow$ change the rule
+  (e.g.\ cut at spoken sentences).
+  \source{Our corpus, 2 frames/s. Corey Schafer: code editor only, no camera.}
+\end{frame}
+\fi
 
 \end{document}
