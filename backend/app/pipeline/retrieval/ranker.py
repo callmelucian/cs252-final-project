@@ -1,0 +1,75 @@
+"""
+Abstract base class and default implementation for Module 9: Multimodal Score Fusion & Candidate Ranker.
+"""
+from abc import ABC, abstractmethod
+from typing import List, Dict, Set
+from app.pipeline.base import BasePipelineStage
+from app.schemas.pipeline import ScoredCandidate, CandidateRecord, QuerySchema, SearchModality
+
+
+class BaseScoreFusionRanker(BasePipelineStage, ABC):
+    """Contract: lexical_scores, dense_scores, query_schema -> List[CandidateRecord]."""
+
+    @property
+    def name(self) -> str:
+        return "score_fusion_ranker"
+
+    @abstractmethod
+    async def process(
+        self,
+        lexical_scores: List[ScoredCandidate],
+        dense_scores: List[ScoredCandidate],
+        query_schema: QuerySchema,
+        min_confidence: float = 0.40,
+        max_results: int = 5,
+    ) -> List[CandidateRecord]:
+        pass
+
+
+class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
+    """
+    Multimodal fusion engine.
+    Fuses lexical BM25 and dense vector similarities, normalizes confidence [0.0, 1.0],
+    and records contributing modalities.
+    """
+
+    async def process(
+        self,
+        lexical_scores: List[ScoredCandidate],
+        dense_scores: List[ScoredCandidate],
+        query_schema: QuerySchema,
+        min_confidence: float = 0.40,
+        max_results: int = 5,
+    ) -> List[CandidateRecord]:
+        aggregated_scores: Dict[str, float] = {}
+        modalities_map: Dict[str, Set[SearchModality]] = {}
+
+        for item in lexical_scores:
+            aggregated_scores[item.segment_id] = aggregated_scores.get(item.segment_id, 0.0) + float(item.score)
+            modalities_map.setdefault(item.segment_id, set()).add(SearchModality.OCR)
+
+        for item in dense_scores:
+            norm_sim = max(0.0, float(item.score))
+            aggregated_scores[item.segment_id] = aggregated_scores.get(item.segment_id, 0.0) + (norm_sim * 2.0)
+            modalities_map.setdefault(item.segment_id, set()).add(SearchModality.VISUAL)
+
+        if not aggregated_scores:
+            return []
+
+        max_score = max(aggregated_scores.values()) if aggregated_scores else 1.0
+        sorted_ids = sorted(aggregated_scores.keys(), key=lambda s: aggregated_scores[s], reverse=True)
+
+        candidates: List[CandidateRecord] = []
+        for seg_id in sorted_ids[:max_results]:
+            raw_score = aggregated_scores[seg_id]
+            conf = min(0.99, max(0.40, raw_score / max_score if max_score > 0 else 0.5))
+            if conf >= min_confidence:
+                candidates.append(
+                    CandidateRecord(
+                        segment_id=seg_id,
+                        confidence=round(conf, 4),
+                        matched_modalities=list(modalities_map.get(seg_id, {SearchModality.OCR})),
+                    )
+                )
+
+        return candidates
