@@ -1,0 +1,387 @@
+% Compile (run inside this slides/ folder):
+%   latexmk -pdf -interaction=nonstopmode slides.tex
+% Clean auxiliary files afterwards:
+%   latexmk -c
+\documentclass[aspectratio=169,11pt,t]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+
+\graphicspath{{../Failure cases/}}
+
+% ---------- Colors ----------
+\definecolor{accent}{HTML}{E0245E}      % pinky red
+\definecolor{accentlight}{HTML}{FCE4EC}
+\definecolor{ink}{HTML}{2B2B2B}
+\definecolor{muted}{HTML}{7A7A7A}
+
+% ---------- Theme ----------
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{fg=ink,bg=accentlight}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\huge}
+\setbeamertemplate{itemize items}{\color{accent}\textbullet}
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{blocks}[rounded]
+
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.5em}%
+  \usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par
+  \vspace*{-0.2em}{\color{accent}\rule{2.2cm}{2pt}}\par\vspace*{0.3em}
+}
+
+\setbeamertemplate{footline}{%
+  \hfill{\color{muted}\scriptsize Prompt-Guided Navigation in Lecture Videos\quad
+  \color{accent}\bfseries\insertframenumber}\hspace*{1.2em}\vspace*{0.8em}%
+}
+
+\newcommand{\stepname}[1]{\textcolor{accent}{\textbf{#1}}}
+\newcommand{\bad}[1]{{\color{accent}\bfseries #1}}
+
+% ---------- Title ----------
+\title{Prompt-Guided Navigation\\in Lecture Videos}
+\subtitle{Project proposal}
+\author{CS252 Computational Thinking \textperiodcentered{} Group 05}
+\date{October 2026}
+
+\setbeamertemplate{title page}{%
+  \vfill
+  {\color{accent}\rule{\textwidth}{3pt}}\par\vspace{1em}
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \vspace{0.6em}
+  {\large\color{muted}\insertsubtitle\par}
+  \vspace{1.5em}
+  {\normalsize\insertauthor\par}
+  {\small\color{muted}\insertdate\par}
+  \vfill
+}
+
+\begin{document}
+
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \titlepage
+\end{frame}}
+
+% =====================================================
+\begin{frame}{The problem}
+  \begin{itemize}
+    \item Students look for \alert{one specific piece of information} in a long lecture video.
+    \item Without a tool: scrub through frames, or listen until the right sentence comes up.
+    \item Worse: repeat this across a \alert{whole corpus} of course videos.
+    \item What students remember is often \alert{shown}, not said: a slide title, a chart, a diagram, a code snippet.
+    \item Prompt-based tools exist, but they have \alert{clear limits} on lecture videos.
+  \end{itemize}
+  \vspace{1em}
+  \begin{block}{Goal}
+    Type a prompt to search in a video corpus, our application will navigate to the right moment.
+    % Type a prompt, jump straight to the right moment.
+  \end{block}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Existing tools}
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \textbf{\color{accent}Ask Gemini (YouTube)}
+      \begin{itemize}\small
+        \item Chat panel next to some YouTube videos
+        \item Frames at $\sim$1\,fps + audio + metadata into one multimodal model
+        \item Model \emph{writes} the answer, timestamp included
+        \item Agentic video understanding since 1 Sept 2026
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \textbf{\color{accent}Twelve Labs Search}
+      \begin{itemize}\small
+        \item Upload videos into an index, query with text
+        \item Each clip gets a \textbf{512-d} embedding per modality: visual, audio, transcription
+        \item Query $\to$ nearest clips in a vector database
+        \item Returns ranked clips with start/end times
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \textbf{\color{accent}LECTURE4ALL}
+      \begin{itemize}\small
+        \item Built \emph{for lecture videos} (ACL 2025 demo)
+        \item Vector database over a university lecture platform
+        \item Returns timestamps for a free-text query
+        \item Still a research demo: no usable product, no quality benchmark
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{1.2em}
+  \centering\small\color{muted}
+  Gemini and Twelve Labs are \textbf{general-purpose}; the lecture-specific tool is \textbf{not mature}.
+\end{frame}
+
+% =====================================================
+\begin{frame}{Ask Gemini \textperiodcentered{} Fail 1: on-screen text ignored}
+  \small Prompt: \emph{``At which exact moment did the phrase `I do not want to pet it' appear?''}
+  \par\vspace{0.4em}
+  \centering
+  \includegraphics[width=0.66\textwidth]{YouTube Ask Gemini/fail-01.jpeg}
+  \par\vspace{0.3em}
+  \small The phrase is on screen in large text. Gemini: \bad{``does not appear anywhere in this video.''}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Ask Gemini \textperiodcentered{} Fail 2: the wrong bar graph}
+  \small Prompt: \emph{``\ldots a bar graph describing VGG with 19 layers, compared with 6 other models''}
+  \par\vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{YouTube Ask Gemini/fail-02.jpeg}\par
+      \footnotesize Gemini: \bad{1:03:07} (17-model accuracy chart)
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{YouTube Ask Gemini/expected-02.jpeg}\par
+      \footnotesize Expected: \textbf{12:54, 15:30, 47:24}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Ask Gemini \textperiodcentered{} Fail 3: shapes confused}
+  \small Prompt: \emph{``At which moment did the lecturer show a blue triangle with certain DL tasks?''}
+  \par\vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{YouTube Ask Gemini/fail-03.jpeg}\par
+      \footnotesize Gemini: \bad{8:25} (nested rounded rectangles)
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{YouTube Ask Gemini/expected-03.jpeg}\par
+      \footnotesize Expected: \textbf{12:39} (pyramid of DL tasks)
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Ask Gemini \textperiodcentered{} Not available everywhere}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{YouTube Ask Gemini/not-integrated-with-gemini-04.jpeg}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \item No \emph{Ask} button on many videos
+        \item Cannot be used on videos the user uploads
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Twelve Labs \textperiodcentered{} Fail 1: right answer, wrong rank}
+  \small Same CS231n video and prompt as Gemini Fail 2; all modalities, lexical + semantic.
+  \par\vspace{0.4em}
+  \centering
+  \includegraphics[width=0.74\textwidth]{Twelve Labs Search/fail-01.jpeg}
+  \par\vspace{0.3em}
+  \small Rank 1 is the VGGNet architecture slide (no bar graph). Correct slide at ranks \bad{2, 5, 9, 25}.
+\end{frame}
+
+% =====================================================
+\begin{frame}{Twelve Labs \textperiodcentered{} Fail 2: no deep reasoning}
+  \small Prompt: \emph{``\ldots the key geometrical reason why LLMs can learn many more features than their embedding dimension''}
+  \par\vspace{0.4em}
+  \centering
+  \includegraphics[width=0.74\textwidth]{Twelve Labs Search/fail-02.jpeg}
+  \par\vspace{0.3em}
+  \small Returns frames that only \emph{look} related (MLP visuals). \bad{None of the top 10} is correct.
+\end{frame}
+
+% =====================================================
+\begin{frame}{What we learned}
+  \begin{itemize}
+    \item \textbf{Availability.} Ask Gemini only works on some YouTube videos, not on our uploads.
+    \item \textbf{Design.} Gemini and Twelve Labs target \alert{general-purpose} video retrieval.
+    \item \textbf{Visual cues.} Gemini fails on on-screen text, specific charts and shapes.
+    \item \textbf{Reasoning.} Twelve Labs ranks by embedding similarity, so look-alikes beat the right answer.
+    \item \textbf{Maturity.} LECTURE4ALL is lecture-specific but only a research demo.
+  \end{itemize}
+  \vspace{0.6em}
+  \begin{block}{Our direction}
+    Exploit the structure of lecture videos to give \textbf{accurate prompt-guided navigation on user-uploaded videos}.
+  \end{block}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Problem definition}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Input   & A single video or a folder/corpus of videos, plus a natural-language prompt \\
+    Output  & A ranked list of timestamps pointing to the most relevant moments \\
+    Scope   & English prompts on videos with English content \\
+    Success & The returned timestamp falls inside the moment the prompt describes \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Decomposition}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{accent}View 1: Search strategy}
+      \begin{itemize}\small
+        \item OCR, ASR
+        \item Graph / diagram understanding
+        \item Figure visual search, semantic search
+        \item Deep knowledge reasoning
+      \end{itemize}
+      \vspace{0.5em}
+      \textbf{\color{accent}View 4: Project pipeline}
+      \par\small Planning $\to$ data $\to$ research $\to$ offline processing $\to$ app $\to$ improvements
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{accent}View 2: Video categories}
+      \begin{itemize}\small
+        \item Chem / bio slides: figures + text + speech
+        \item CS slides: code, network figures, graphs
+        \item Animation-heavy
+        \item Screencast / live coding
+      \end{itemize}
+      \vspace{0.5em}
+      \textbf{\color{accent}View 3: Prompt categories}
+      \par\small Speech-anchored, visual-anchored, on-screen text, \alert{compound}, temporal, missing information
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Pattern recognition}
+  \begin{enumerate}
+    \item \textbf{Piecewise constant.} Frames barely change within a slide $\Rightarrow$ index $\sim$50 slides/hour, not 3{,}600 frames.
+    \item \textbf{Speech follows the slide.} A speech match and a visual match on the same slide reinforce each other.
+    \item \textbf{Modalities complement.} Many figures have no text; many slide terms are never spoken.
+    \item \textbf{Prompts share a schema.} Topic + optional on-screen text, visual constraint, temporal constraint.
+    \item \textbf{Slides repeat.} The VGG graph appears 3 times $\Rightarrow$ group near-duplicates.
+  \end{enumerate}
+\end{frame}
+
+% =====================================================
+\begin{frame}[fragile]{Abstraction}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Real world} & \textbf{Our model} & \textbf{Left out} \\
+    \midrule
+    Video        & Ordered segments \texttt{[start, end]}, one per slide & Frames inside a segment \\
+    Slide image  & Keyframe + OCR text + figures (type, text, colors)  & Fonts, logos \\
+    Speech       & ASR words with timestamps                            & Tone, filler words \\
+    Prompt       & \texttt{\{topic, on\_screen\_text, figure\_type, visual\_attrs, temporal\}} & Phrasing, typos \\
+    Answer       & \texttt{(video, timestamp, reason, confidence)}      & Exact frame \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Algorithm design \textperiodcentered{} Offline (once per video)}
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Step} & \textbf{What happens} & \textbf{Output} \\
+    \midrule
+    \stepname{1. Sample}     & Take about 1 frame per second & Frames \\
+    \stepname{2. Split}      & Cut where consecutive frames differ a lot (slide change) & Segments \\
+    \stepname{3. Transcribe} & ASR on the audio, keeping each word's time & Timed words \\
+    \stepname{4. Describe}   & Keyframe $\to$ OCR, figures (type, text, colors); attach spoken words & Segment records \\
+    \stepname{5. Embed}      & Slide text, speech and keyframe $\to$ vectors & Embeddings \\
+    \stepname{6. Index}      & Store in a keyword index and a vector index & Searchable index \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Algorithm design \textperiodcentered{} Online (per prompt)}
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Step} & \textbf{What happens} & \textbf{Output} \\
+    \midrule
+    \stepname{1. Parse}        & Prompt $\to$ schema (topic, on-screen text, figure type, visual attrs, temporal) & Structured query \\
+    \stepname{2. Filter}       & Drop segments that break a hard constraint (no bar chart, quoted text absent) & Candidates \\
+    \stepname{3. Score}        & Speech, slide-text and visual match, combined & Score per segment \\
+    \stepname{4. Rank \& group} & Sort, merge near-duplicate slides, apply ``the second time\ldots'' & Ranked list \\
+    \stepname{5. Verify}       & Optional: a vision-language model checks the top few & Confirmed candidates \\
+    \stepname{6. Answer}       & Top results as (video, timestamp, reason), or ``not found'' & Final answer \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Solutions}
+  \begin{columns}[T]
+    \begin{column}{0.40\textwidth}
+      \textbf{\color{accent}Baselines}
+      \begin{itemize}\small
+        \item \textbf{Twelve Labs Search} (main)
+        \item YouTube Ask Gemini
+        \item Simple OCR + keyword matching
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \textbf{\color{accent}Offline: preprocessing}
+      \begin{itemize}\small
+        \item Fully preprocessed lecture corpus
+        \item Uploads: basic pipeline now, heavier one on user consent
+      \end{itemize}
+      \textbf{\color{accent}Online: multi-method search}
+      \begin{itemize}\small
+        \item \textbf{OCR/ASR search}: keyword + semantic over slide text and speech
+        \item \textbf{Visual search}: embedded graphs/diagrams, light VLM
+        \item \textbf{Compound search}: split prompt, route, combine per segment
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Evaluation: two phases}
+  \textbf{\color{accent}Phase 1: benchmark} {\small(during development: baselines and each improvement)}\par
+  \vspace{0.3em}
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Corpus       & Lecture videos across all video categories (LPM, CS231n, MIT 6.S191, 3Blue1Brown, \ldots) \\
+    Queries      & 20 for initial testing, $\sim$200 for benchmarking, balanced across prompt categories \\
+    Ground truth & Hand-labelled timestamp spans \\
+    Metrics      & Hit@1 / Hit@5, MRR, correct ``not found'' rate, latency \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.6em}
+  \begin{block}{Phase 2: real users (after development)}
+    Users try the app on their own lectures and prompts, and judge whether each result lands on the right moment and how easy the tool is to use. Their feedback drives further improvements.
+  \end{block}
+\end{frame}
+
+% =====================================================
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \centering
+  {\color{accent}\rule{0.5\textwidth}{3pt}}\par\vspace{1em}
+  {\Huge\bfseries\color{accent} Thank you}\par\vspace{0.6em}
+  {\large\color{muted} Questions \& feedback}
+\end{frame}}
+
+\end{document}
