@@ -259,16 +259,34 @@ You can instantiate `PipelineOrchestrator` with your custom stage implementation
 ```python
 from app.pipeline import PipelineOrchestrator
 from my_custom_asr import FasterWhisperEngine
-from my_custom_ocr import PPStructureV3Engine
+from app.pipeline.ingestion.ocr import PPStructureV3OCREngine
+from app.pipeline.ingestion.figures import PPStructureV3FigureDetector
 
 orchestrator = PipelineOrchestrator(
     asr=FasterWhisperEngine(),
-    ocr=PPStructureV3Engine(),
+    ocr=PPStructureV3OCREngine(),
+    figures=PPStructureV3FigureDetector(),
 )
 
 # Run offline ingestion
 await orchestrator.run_ingestion_pipeline(video_id="vid_demo", job_id="job_001")
 ```
+
+### Environment Configuration & Real Model Flags
+
+The default orchestrator dynamically selects stage implementations based on environment variables:
+
+| Variable | Default | Allowed Values | Description |
+|---|---|---|---|
+| `USE_REAL_OCR` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches `ocr` and `figures` stages to use real PaddleOCR `PP-StructureV3` models. |
+| `OCR_DEVICE` | `cpu` | `cpu`, `cuda`, `gpu` | Computation device for PaddleOCR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
+| `OCR_FORMULA_MODEL` | `S` | `S`, `M`, `L` | Formula recognition model variant (`PP-FormulaNet_plus-S/M/L`). `S` is fastest; `L` is most accurate. |
+
+#### Shared Model Singleton (Zero-Redundancy Pipeline)
+`PPStructureV3OCREngine` (Module 3) and `PPStructureV3FigureDetector` (Module 4) share the underlying `_PPStructureV3Singleton` instance in memory:
+1. `ocr.process(keyframe)` runs layout and formula extraction on the image, caching the parsed raw output.
+2. `figures.process(keyframe)` immediately reuses the cached prediction for that keyframe, extracting detected charts, diagrams, and tables at **0 ms duplicate inference cost**.
+
 
 
 ---

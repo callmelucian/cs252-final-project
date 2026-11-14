@@ -19,6 +19,12 @@ rank_bm25>=0.2.2
 opencv-python-headless>=4.10.0.84
 pillow>=10.4.0
 easyocr>=1.7.1
+# Production OCR & Formula Engine (PP-StructureV3):
+# Requires Python <= 3.12 for PaddlePaddle prebuilt wheels.
+# On Windows CPU, paddlepaddle==3.2.2 is recommended (3.3.x has oneDNN issues).
+# Install with: pip install paddlepaddle==3.2.2 paddleocr[doc-parser]>=3.7.0
+# paddlepaddle>=3.0.0,<=3.2.2
+# paddleocr>=3.7.0
 
 # Audio & Speech-to-Text
 openai-whisper>=20231117

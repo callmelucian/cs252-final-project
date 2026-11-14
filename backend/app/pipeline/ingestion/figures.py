@@ -1,14 +1,19 @@
 """
 Abstract base class and default implementation for Module 4: Figure & Chart Detector / De-Renderer.
+Includes DefaultFigureDetector (mock baseline) and PPStructureV3FigureDetector (production).
 """
+from __future__ import annotations
+
+import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Union, List
+from typing import List, Optional, Union
 import numpy as np
 
 from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import FigureRecord, FigureType
 
+logger = logging.getLogger(__name__)
 
 MOCK_FIGURES_PER_INDEX = {
     1: [],
@@ -69,8 +74,8 @@ class BaseFigureDetector(BasePipelineStage, ABC):
 
 class DefaultFigureDetector(BaseFigureDetector):
     """
-    Default graphical figure & chart detector.
-    Teammates can swap this with ChartGemma / LayoutLM / YOLOv8.
+    Default graphical figure & chart detector (mock baseline).
+    Teammates can swap this with ChartGemma / LayoutLM / PPStructureV3.
     """
 
     async def process(
@@ -79,3 +84,33 @@ class DefaultFigureDetector(BaseFigureDetector):
         slide_index: int = 1,
     ) -> List[FigureRecord]:
         return MOCK_FIGURES_PER_INDEX.get(slide_index, [])
+
+
+class PPStructureV3FigureDetector(BaseFigureDetector):
+    """
+    Production layout & figure detector leveraging PP-StructureV3.
+    Reuses the shared model singleton and inference cache from PPStructureV3OCREngine
+    to extract chart, diagram, and table regions with 0 duplicate inference latency.
+    """
+
+    def __init__(
+        self,
+        formula_model: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> None:
+        self.formula_model = formula_model
+        self.device = device
+
+    async def process(
+        self,
+        keyframe_image: Union[str, Path, np.ndarray],
+        slide_index: int = 1,
+    ) -> List[FigureRecord]:
+        from app.pipeline.ingestion.ocr import _PPStructureV3Singleton
+
+        result = _PPStructureV3Singleton.process_keyframe(
+            image=keyframe_image,
+            formula_model=self.formula_model,
+            device=self.device,
+        )
+        return result.get("figures", [])

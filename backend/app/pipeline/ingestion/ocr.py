@@ -1,14 +1,39 @@
 """
-Abstract base class and default implementation for Module 3: OCR & Formula Engine.
+Abstract base class and implementations for Module 3: OCR & Formula Engine.
+Includes DefaultOCREngine (mock/baseline) and PPStructureV3OCREngine (production PaddleOCR).
 """
+from __future__ import annotations
+
+import logging
+import os
+import re
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Union, List
+from typing import Any, Dict, List, Optional, Tuple, Union
+
 import numpy as np
 
 from app.pipeline.base import BasePipelineStage
-from app.schemas.pipeline import OCRResultRecord, OCRBlockRecord
+from app.schemas.pipeline import FigureRecord, FigureType, OCRBlockRecord, OCRResultRecord
 
+logger = logging.getLogger(__name__)
+
+# Matches $$...$$, \[...\], $...$ and \(...\) (display math first)
+_MATH_RE = re.compile(
+    r"\$\$(.+?)\$\$|\\\[(.+?)\\\]|\$(.+?)\$|\\\((.+?)\\\)", re.S
+)
+
+LAYOUT_TO_FIGURE_TYPE = {
+    "chart": FigureType.CHART,
+    "table": FigureType.TABLE,
+    "image": FigureType.IMAGE,
+    "figure": FigureType.IMAGE,
+    "diagram": FigureType.DIAGRAM,
+    "flowchart": FigureType.DIAGRAM,
+    "equation": FigureType.EQUATION,
+    "formula": FigureType.EQUATION,
+    "code": FigureType.CODE,
+}
 
 MOCK_OCR_PER_INDEX = {
     1: {
@@ -57,6 +82,226 @@ MOCK_OCR_PER_INDEX = {
 }
 
 
+def split_math_markdown(md: str) -> Tuple[str, List[str]]:
+    """
+    Split PP-StructureV3 Markdown into plain text and extracted LaTeX formulas.
+    Strips HTML tags, table placeholders, and Markdown headers while preserving clean text.
+    """
+    formulas: List[str] = []
+
+    def _grab(m: re.Match) -> str:
+        extracted = next((g for g in m.groups() if g is not None), "")
+        cleaned = extracted.strip()
+        if cleaned:
+            formulas.append(cleaned)
+        return " "
+
+    text = _MATH_RE.sub(_grab, md or "")
+    text = re.sub(r"<[^>]+>", " ", text)                       # HTML tags
+    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.M)  # Markdown headers
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n\s*\n+", "\n", text).strip()
+    return text, formulas
+
+
+def resolve_ocr_device(requested_device: Optional[str] = None) -> str:
+    """
+    Resolves computation device for PaddleOCR.
+    Defaults to OCR_DEVICE environment variable or 'cpu'.
+    Gracefully falls back to 'cpu' if 'gpu'/'cuda' is requested but unavailable.
+    """
+    dev = (requested_device or os.getenv("OCR_DEVICE", "cpu")).strip().lower()
+    if dev in ("gpu", "cuda"):
+        try:
+            import paddle
+            if hasattr(paddle, "device") and paddle.device.is_compiled_with_cuda():
+                return "gpu"
+            logger.warning("CUDA/GPU requested for OCR but Paddle is not compiled with CUDA. Falling back to CPU.")
+            return "cpu"
+        except Exception as e:
+            logger.warning("Could not verify Paddle CUDA capability (%s). Falling back to CPU.", e)
+            return "cpu"
+    return "cpu"
+
+
+class _PPStructureV3Singleton:
+    """
+    Shared model singleton for PPStructureV3 to avoid duplicate model loading in memory
+    and avoid re-running inference on the same keyframe image between OCR and Figure stages.
+    """
+    _engine: Any = None
+    _loaded_formula_model: Optional[str] = None
+    _loaded_device: Optional[str] = None
+    _cached_key: Optional[str] = None
+    _cached_result: Optional[Dict[str, Any]] = None
+
+    @classmethod
+    def get_engine(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
+        target_model = (formula_model or os.getenv("OCR_FORMULA_MODEL", "S")).strip().upper()
+        target_device = resolve_ocr_device(device)
+
+        if (
+            cls._engine is None
+            or cls._loaded_formula_model != target_model
+            or cls._loaded_device != target_device
+        ):
+            try:
+                from paddleocr import PPStructureV3
+            except ImportError as exc:
+                raise ImportError(
+                    "paddleocr is required for real OCR/Layout processing. "
+                    "Install with: pip install paddlepaddle paddleocr>=3.7.0"
+                ) from exc
+
+            logger.info("Initializing PPStructureV3 (formula=%s, device=%s)...", target_model, target_device)
+            cls._engine = PPStructureV3(
+                text_detection_model_name="PP-OCRv6_small_det",
+                text_recognition_model_name="PP-OCRv6_small_rec",
+                formula_recognition_model_name=f"PP-FormulaNet_plus-{target_model}",
+                use_doc_orientation_classify=False,
+                use_doc_unwarping=False,
+                use_textline_orientation=False,
+                use_seal_recognition=False,
+                use_chart_recognition=False,
+                device=target_device,
+            )
+            cls._loaded_formula_model = target_model
+            cls._loaded_device = target_device
+            cls._cached_key = None
+            cls._cached_result = None
+
+        return cls._engine
+
+    @classmethod
+    def process_keyframe(
+        cls,
+        image: Union[str, Path, np.ndarray],
+        formula_model: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Executes prediction on a keyframe with caching for identical images across stages.
+        Returns a dictionary containing 'full_text', 'blocks', and 'figures'.
+        """
+        if isinstance(image, (str, Path)):
+            cache_key = str(Path(image).resolve())
+        elif isinstance(image, np.ndarray):
+            cache_key = f"ndarray_{id(image)}_{image.shape}"
+        else:
+            cache_key = str(image)
+
+        if cls._cached_key == cache_key and cls._cached_result is not None:
+            return cls._cached_result
+
+        engine = cls.get_engine(formula_model=formula_model, device=device)
+
+        width, height = 1920, 1080
+        if isinstance(image, np.ndarray):
+            height, width = image.shape[:2]
+        elif isinstance(image, (str, Path)) and Path(image).exists():
+            try:
+                from PIL import Image as PILImage
+                with PILImage.open(image) as im:
+                    width, height = im.size
+            except Exception:
+                pass
+
+        img_input = str(image) if isinstance(image, (str, Path)) else image
+        raw_res = engine.predict(img_input)[0]
+
+        raw_md = getattr(raw_res, "markdown", "")
+        if isinstance(raw_md, dict):
+            raw_md = raw_md.get("markdown_texts", "")
+        full_text, formulas = split_math_markdown(str(raw_md or ""))
+
+        blocks: List[OCRBlockRecord] = []
+        figures: List[FigureRecord] = []
+
+        res_dict = getattr(raw_res, "json", {})
+        if isinstance(res_dict, dict):
+            layout_data = res_dict.get("res") or res_dict
+            boxes = (
+                layout_data.get("boxes")
+                or layout_data.get("layout_dets")
+                or layout_data.get("parsing_res")
+            )
+            if isinstance(boxes, list):
+                for item in boxes:
+                    if not isinstance(item, dict):
+                        continue
+                    label = str(item.get("label") or item.get("category_name", "text")).lower()
+                    score = float(item.get("score") or item.get("confidence", 1.0))
+                    score = max(0.0, min(1.0, score))
+
+                    coord = item.get("coordinate") or item.get("bbox") or item.get("box")
+                    if isinstance(coord, (list, tuple)) and len(coord) == 4:
+                        x1 = max(0.0, min(1.0, float(coord[0]) / max(1, width)))
+                        y1 = max(0.0, min(1.0, float(coord[1]) / max(1, height)))
+                        x2 = max(0.0, min(1.0, float(coord[2]) / max(1, width)))
+                        y2 = max(0.0, min(1.0, float(coord[3]) / max(1, height)))
+                        norm_bbox = [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)]
+                    else:
+                        norm_bbox = [0.0, 0.0, 1.0, 1.0]
+
+                    if label in ("chart", "table", "image", "figure", "diagram", "flowchart"):
+                        fig_type = LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER)
+                        figures.append(
+                            FigureRecord(
+                                type=fig_type,
+                                bbox=norm_bbox,
+                                confidence=score,
+                                dominant_colors=[],
+                                table_data=None,
+                            )
+                        )
+                    else:
+                        is_formula = label in ("formula", "equation")
+                        txt = str(item.get("text") or item.get("transcription") or "").strip()
+                        if txt:
+                            blocks.append(
+                                OCRBlockRecord(
+                                    text=txt,
+                                    bbox=norm_bbox,
+                                    confidence=score,
+                                    is_formula=is_formula,
+                                    latex=txt if is_formula else None,
+                                )
+                            )
+
+        # Fallback to page-level blocks if per-line layout boxes were absent
+        if not blocks:
+            if full_text:
+                blocks.append(
+                    OCRBlockRecord(
+                        text=full_text,
+                        bbox=[0.0, 0.0, 1.0, 1.0],
+                        confidence=1.0,
+                        is_formula=False,
+                    )
+                )
+            for f in formulas:
+                blocks.append(
+                    OCRBlockRecord(
+                        text=f,
+                        bbox=[0.0, 0.0, 1.0, 1.0],
+                        confidence=1.0,
+                        is_formula=True,
+                        latex=f,
+                    )
+                )
+
+        parsed_output = {
+            "full_text": full_text,
+            "formulas": formulas,
+            "blocks": blocks,
+            "figures": figures,
+            "markdown": str(raw_md or ""),
+        }
+        cls._cached_key = cache_key
+        cls._cached_result = parsed_output
+        return parsed_output
+
+
 class BaseOCREngine(BasePipelineStage, ABC):
     """Contract: keyframe_image -> OCRResultRecord."""
 
@@ -75,8 +320,8 @@ class BaseOCREngine(BasePipelineStage, ABC):
 
 class DefaultOCREngine(BaseOCREngine):
     """
-    Default OCR & LaTeX formula engine.
-    Teammates can swap this with PaddleOCR / PPStructureV3 / EasyOCR.
+    Default OCR & LaTeX formula engine (mock baseline).
+    Teammates can swap this with PPStructureV3OCREngine or EasyOCR.
     """
 
     async def process(
@@ -88,4 +333,34 @@ class DefaultOCREngine(BaseOCREngine):
         return OCRResultRecord(
             full_text=data["full_text"],
             blocks=data["blocks"],
+        )
+
+
+class PPStructureV3OCREngine(BaseOCREngine):
+    """
+    Production OCR & LaTeX formula recognition engine powered by PaddleOCR PP-StructureV3.
+    Shares model instance and cached inferences with PPStructureV3FigureDetector.
+    """
+
+    def __init__(
+        self,
+        formula_model: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> None:
+        self.formula_model = formula_model
+        self.device = device
+
+    async def process(
+        self,
+        keyframe_image: Union[str, Path, np.ndarray],
+        slide_index: int = 1,
+    ) -> OCRResultRecord:
+        result = _PPStructureV3Singleton.process_keyframe(
+            image=keyframe_image,
+            formula_model=self.formula_model,
+            device=self.device,
+        )
+        return OCRResultRecord(
+            full_text=result["full_text"],
+            blocks=result["blocks"],
         )

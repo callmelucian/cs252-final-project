@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from typing import List, Optional, Callable, Dict, Any
 import numpy as np
@@ -38,6 +39,22 @@ from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankF
 from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier
 
 
+def get_default_ocr_stage() -> BaseOCREngine:
+    """Instantiate OCR stage based on USE_REAL_OCR env flag."""
+    if os.getenv("USE_REAL_OCR", "0").lower() in ("1", "true", "yes"):
+        from app.pipeline.ingestion.ocr import PPStructureV3OCREngine
+        return PPStructureV3OCREngine()
+    return DefaultOCREngine()
+
+
+def get_default_figures_stage() -> BaseFigureDetector:
+    """Instantiate Figure detector stage based on USE_REAL_OCR env flag."""
+    if os.getenv("USE_REAL_OCR", "0").lower() in ("1", "true", "yes"):
+        from app.pipeline.ingestion.figures import PPStructureV3FigureDetector
+        return PPStructureV3FigureDetector()
+    return DefaultFigureDetector()
+
+
 class PipelineOrchestrator:
     """
     Central orchestrator coordinating offline video ingestion and online query retrieval.
@@ -63,8 +80,8 @@ class PipelineOrchestrator:
         # Initialize pluggable ingestion stages
         self.segmenter = segmenter or DefaultVisualSegmenter()
         self.asr = asr or DefaultASREngine()
-        self.ocr = ocr or DefaultOCREngine()
-        self.figures = figures or DefaultFigureDetector()
+        self.ocr = ocr or get_default_ocr_stage()
+        self.figures = figures or get_default_figures_stage()
         self.embedder = embedder or DefaultDenseEmbedder()
 
         # Initialize pluggable retrieval stages
