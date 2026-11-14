@@ -8,3 +8,5 @@
 
 
 
+
+– Gemini. Gemini 3.8 Flash, Google, Antigravity Agentic Assistant, accessed 11:01 on November 14, 2026, prompt: “I want to integrate the OCR in the ./src folder, which is from another member branch, into the pipeline. Plan the process. / Option B / Read from env, but add fallback to CPU / Proceed”, used to integrate the PP-StructureV3 OCR and LaTeX formula engine into the modular pipeline; AI designed and implemented PPStructureV3OCREngine and PPStructureV3FigureDetector with a shared zero-redundancy model singleton and inference cache, added Markdown math formula splitting and normalized bounding box parsing, wired dynamic stage selection via USE_REAL_OCR and OCR_DEVICE/OCR_FORMULA_MODEL environment flags with CPU fallback, documented parameters in docs/pipeline-integration-guide.md, and added test_ocr_engine.py with 6 unit tests (40 total tests passing), student reviewed.
