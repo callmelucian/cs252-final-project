@@ -19,6 +19,9 @@ rank_bm25>=0.2.2
 opencv-python-headless>=4.10.0.84
 pillow>=10.4.0
 easyocr>=1.7.1
+# Production Slide Segmenter (PySceneDetect ContentDetector - ndhuy module):
+# Install with: pip install scenedetect[opencv]>=0.6.2
+# scenedetect[opencv]>=0.6.2
 # Production OCR & Formula Engine (PP-StructureV3):
 # Requires Python <= 3.12 for PaddlePaddle prebuilt wheels.
 # On Windows CPU, paddlepaddle==3.2.2 is recommended (3.3.x has oneDNN issues).
@@ -28,6 +31,10 @@ easyocr>=1.7.1
 
 # Audio & Speech-to-Text
 openai-whisper>=20231117
+# Production ASR Engine (faster-whisper):
+# Decodes audio/video files directly via PyAV; does NOT require external ffmpeg CLI.
+# Install with: pip install faster-whisper>=1.0.0
+# faster-whisper>=1.0.0
 
 # Numerical, ML & Embeddings
 numpy>=1.26.0

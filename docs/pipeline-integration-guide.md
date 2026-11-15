@@ -258,12 +258,14 @@ You can instantiate `PipelineOrchestrator` with your custom stage implementation
 
 ```python
 from app.pipeline import PipelineOrchestrator
-from my_custom_asr import FasterWhisperEngine
+from app.pipeline.ingestion.segmenter import PySceneDetectVisualSegmenter
+from app.pipeline.ingestion.asr import FasterWhisperASREngine
 from app.pipeline.ingestion.ocr import PPStructureV3OCREngine
 from app.pipeline.ingestion.figures import PPStructureV3FigureDetector
 
 orchestrator = PipelineOrchestrator(
-    asr=FasterWhisperEngine(),
+    segmenter=PySceneDetectVisualSegmenter(),
+    asr=FasterWhisperASREngine(),
     ocr=PPStructureV3OCREngine(),
     figures=PPStructureV3FigureDetector(),
 )
@@ -278,9 +280,18 @@ The default orchestrator dynamically selects stage implementations based on envi
 
 | Variable | Default | Allowed Values | Description |
 |---|---|---|---|
+| `USE_REAL_SEGMENTER` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches visual segmentation from default mock to `PySceneDetectVisualSegmenter` (ndhuy PySceneDetect ContentDetector). |
+| `SEGMENTER_THRESHOLD` | `8.0` | Positive float | Scene change threshold for PySceneDetect ContentDetector (higher = fewer cuts). |
+| `USE_REAL_ASR` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches ASR from default mock to `FasterWhisperASREngine` (faster-whisper CTranslate2). |
+| `ASR_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` | Whisper model size variant. |
+| `ASR_DEVICE` | `cpu` | `cpu`, `cuda`, `gpu` | Computation device for ASR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
+| `ASR_LANGUAGE` | `en` | `en`, `vi`, `auto`, etc. | Transcription language for speech recognition. Defaults to `"en"`. Set to `"auto"` for automatic language detection. |
 | `USE_REAL_OCR` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches `ocr` and `figures` stages to use real PaddleOCR `PP-StructureV3` models. |
 | `OCR_DEVICE` | `cpu` | `cpu`, `cuda`, `gpu` | Computation device for PaddleOCR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
 | `OCR_FORMULA_MODEL` | `S` | `S`, `M`, `L` | Formula recognition model variant (`PP-FormulaNet_plus-S/M/L`). `S` is fastest; `L` is most accurate. |
+
+#### External Tool Dependencies
+- **No external FFmpeg CLI required**: Unlike classic OpenAI Whisper, `FasterWhisperASREngine` uses PyAV (bundled with `faster-whisper`) to decode audio from video containers (`.mp4`, `.mkv`, etc.) directly in memory. Keyframe extraction is handled natively via OpenCV (`cv2.VideoCapture`). No external system binaries need to be installed.
 
 #### Shared Model Singleton (Zero-Redundancy Pipeline)
 `PPStructureV3OCREngine` (Module 3) and `PPStructureV3FigureDetector` (Module 4) share the underlying `_PPStructureV3Singleton` instance in memory:
