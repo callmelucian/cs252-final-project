@@ -39,6 +39,22 @@ from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankF
 from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier
 
 
+def get_default_segmenter_stage() -> BaseVisualSegmenter:
+    """Instantiate Segmenter based on USE_REAL_SEGMENTER env flag."""
+    if os.getenv("USE_REAL_SEGMENTER", "0").lower() in ("1", "true", "yes"):
+        from app.pipeline.ingestion.segmenter import PySceneDetectVisualSegmenter
+        return PySceneDetectVisualSegmenter()
+    return DefaultVisualSegmenter()
+
+
+def get_default_asr_stage() -> BaseASREngine:
+    """Instantiate ASR stage based on USE_REAL_ASR env flag."""
+    if os.getenv("USE_REAL_ASR", "0").lower() in ("1", "true", "yes"):
+        from app.pipeline.ingestion.asr import FasterWhisperASREngine
+        return FasterWhisperASREngine()
+    return DefaultASREngine()
+
+
 def get_default_ocr_stage() -> BaseOCREngine:
     """Instantiate OCR stage based on USE_REAL_OCR env flag."""
     if os.getenv("USE_REAL_OCR", "0").lower() in ("1", "true", "yes"):
@@ -78,8 +94,8 @@ class PipelineOrchestrator:
         verifier: Optional[BaseVLMVerifier] = None,
     ):
         # Initialize pluggable ingestion stages
-        self.segmenter = segmenter or DefaultVisualSegmenter()
-        self.asr = asr or DefaultASREngine()
+        self.segmenter = segmenter or get_default_segmenter_stage()
+        self.asr = asr or get_default_asr_stage()
         self.ocr = ocr or get_default_ocr_stage()
         self.figures = figures or get_default_figures_stage()
         self.embedder = embedder or DefaultDenseEmbedder()
