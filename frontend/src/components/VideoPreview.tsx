@@ -5,6 +5,7 @@ import playBadgeSvg from '../assets/play-badge.svg';
 import playControlSvg from '../assets/play-control.svg';
 import pauseControlSvg from '../assets/pause-control.svg';
 import volumeSvg from '../assets/volume.svg';
+import volumeMutedSvg from '../assets/volume-muted.svg';
 
 export interface VideoPreviewProps {
   video: VideoItem;
@@ -29,7 +30,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const [totalSeconds, setTotalSeconds] = useState<number>(video?.durationSecs || 768);
   const [currentSeconds, setCurrentSeconds] = useState<number>(initialSeekSeconds);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const prevVolumeRef = useRef<number>(1);
   const [activeCardIndex, setActiveCardIndex] = useState<number | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
 
@@ -51,6 +54,14 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
       setVideoSrc('');
     }
   }, [video?.file, video?.id, video?.status]);
+
+  // Keep volume and mute state synchronized with the HTML5 video element
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.volume = isMuted ? 0 : volume;
+      videoRef.current.muted = isMuted;
+    }
+  }, [videoSrc, volume, isMuted]);
 
   // Synchronize state when switching video or seek point
   useEffect(() => {
@@ -146,13 +157,50 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     onToast(`Jumped to [${ts}]`);
   };
 
+  const isEffectivelyMuted = isMuted || volume === 0;
+
   const handleVolumeToggle = () => {
-    const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
-    if (videoRef.current) {
-      videoRef.current.muted = nextMuted;
+    if (isEffectivelyMuted) {
+      // Unmute: restore previous non-zero volume
+      const restoredVol = prevVolumeRef.current > 0 ? prevVolumeRef.current : 1;
+      setIsMuted(false);
+      setVolume(restoredVol);
+      if (videoRef.current) {
+        videoRef.current.muted = false;
+        videoRef.current.volume = restoredVol;
+      }
+      onToast(`Unmuted (${Math.round(restoredVol * 100)}%)`);
+    } else {
+      // Mute: save current volume
+      prevVolumeRef.current = volume;
+      setIsMuted(true);
+      if (videoRef.current) {
+        videoRef.current.muted = true;
+      }
+      onToast('Muted');
     }
-    onToast(nextMuted ? 'Muted' : 'Unmuted');
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newVol = parseFloat(e.target.value);
+    setVolume(newVol);
+    if (videoRef.current) {
+      videoRef.current.volume = newVol;
+    }
+    if (newVol === 0) {
+      setIsMuted(true);
+      if (videoRef.current) {
+        videoRef.current.muted = true;
+      }
+    } else {
+      prevVolumeRef.current = newVol;
+      if (isMuted) {
+        setIsMuted(false);
+        if (videoRef.current) {
+          videoRef.current.muted = false;
+        }
+      }
+    }
   };
 
   const handleTimeUpdate = () => {
@@ -317,23 +365,46 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                     />
                   </button>
 
-                  {/* Volume Button */}
-                  <button
-                    type="button"
-                    className="playback-action-btn volume-toggle-btn"
-                    data-node-id="35:40"
-                    title="Toggle Volume"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleVolumeToggle();
-                    }}
-                  >
-                    <img
-                      src={volumeSvg}
-                      style={{ width: '18px', height: '18px' }}
-                      alt="Volume"
-                    />
-                  </button>
+                  {/* Volume Control Group */}
+                  <div className="volume-control-group" data-node-id="35:40">
+                    <button
+                      type="button"
+                      className="playback-action-btn volume-toggle-btn"
+                      title={isEffectivelyMuted ? 'Unmute' : 'Mute'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleVolumeToggle();
+                      }}
+                    >
+                      <img
+                        src={isEffectivelyMuted ? volumeMutedSvg : volumeSvg}
+                        style={{ width: '18px', height: '18px' }}
+                        alt={isEffectivelyMuted ? 'Muted' : 'Volume'}
+                      />
+                    </button>
+
+                    <div className="volume-slider-wrapper">
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.01"
+                        value={isEffectivelyMuted ? 0 : volume}
+                        onChange={handleVolumeChange}
+                        className="volume-slider"
+                        aria-label="Volume slider"
+                        title={`Volume: ${Math.round((isEffectivelyMuted ? 0 : volume) * 100)}%`}
+                        style={{
+                          background: `linear-gradient(to right, #ffffff 0%, #ffffff ${
+                            (isEffectivelyMuted ? 0 : volume) * 100
+                          }%, rgba(255, 255, 255, 0.2) ${
+                            (isEffectivelyMuted ? 0 : volume) * 100
+                          }%, rgba(255, 255, 255, 0.2) 100%)`,
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Right Meta */}

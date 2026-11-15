@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Hide panel">
+<rect x="0.5" y="0.5" width="39" height="39" rx="9.5" fill="#2E2E2E"/>
+<rect x="0.5" y="0.5" width="39" height="39" rx="9.5" stroke="#474747"/>
+<path id="Chevron left" d="M23 14L17 20L23 26" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#F2F2F2"/>
+</g>
+</svg>

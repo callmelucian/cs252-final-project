@@ -1,0 +1,224 @@
+import React, { useState, useEffect, useRef } from 'react';
+import type { SearchHitItem } from '../types';
+import searchIconSvg from '../assets/search-icon.svg';
+
+export interface VideoSearchLayoutProps {
+  isSidebarCollapsed: boolean;
+  results: SearchHitItem[];
+  query: string;
+  onSearch: (query: string) => void;
+  onSelectResult: (hit: SearchHitItem) => void;
+}
+
+function formatDuration(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
+  isSidebarCollapsed,
+  results,
+  query,
+  onSearch,
+  onSelectResult,
+}) => {
+  const [inputValue, setInputValue] = useState(query || '');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const adjustTextareaHeight = () => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      const scrollHeight = textareaRef.current.scrollHeight;
+      const newHeight = Math.min(Math.max(scrollHeight, 24), 100);
+      textareaRef.current.style.height = `${newHeight}px`;
+    }
+  };
+
+  useEffect(() => {
+    setInputValue(query || '');
+    adjustTextareaHeight();
+  }, [query]);
+
+  const handleSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = inputValue.trim();
+    if (trimmed) {
+      onSearch(trimmed);
+    }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInputValue(e.target.value);
+    adjustTextareaHeight();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
+  return (
+    <div
+      className={`video-search-layout ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}
+      data-node-id="7:8"
+      data-name="Video Search Layout"
+    >
+      <div className="search-content-column">
+        {/* Search Heading */}
+        <div className="search-heading" data-node-id="91:226">
+          <div className="search-heading-text">
+            <h2 className="search-title" data-node-id="91:227">
+              Search your videos
+            </h2>
+            <p className="search-subtitle" data-node-id="91:228">
+              Find the exact moment across your uploaded lectures.
+            </p>
+          </div>
+          <span className="search-preview-badge" data-node-id="91:229">
+            RESULTS PREVIEW
+          </span>
+        </div>
+
+        {/* Results Container */}
+        <div className="ranked-video-results" data-node-id="91:230">
+          {/* Result Count & Sorting (Only visible when results exist or after a search) */}
+          {results.length > 0 ? (
+            <div className="results-meta-row" data-node-id="91:231">
+              <span className="results-count" data-node-id="91:232">
+                {results.length} matching {results.length === 1 ? 'video' : 'videos'}
+              </span>
+              <span className="results-sorting" data-node-id="91:233">
+                Confidence: high to low ↓
+              </span>
+            </div>
+          ) : query ? (
+            <div className="results-meta-row" data-node-id="91:231">
+              <span className="results-count" data-node-id="91:232">
+                0 matching videos
+              </span>
+            </div>
+          ) : null}
+
+          {/* Cards List */}
+          <div className="search-cards-list">
+            {results.length === 0 ? (
+              query ? (
+                <div className="empty-search-state">
+                  <p className="empty-search-title">No matching moments found</p>
+                  <p className="empty-search-desc">
+                    No lecture segments matched "{query}". Try searching with different keywords.
+                  </p>
+                </div>
+              ) : (
+                <div className="empty-search-state">
+                  <p className="empty-search-title">Search across your lectures</p>
+                  <p className="empty-search-desc">
+                    Find exact moments by concept, slide title, equation, or spoken topic.
+                  </p>
+                </div>
+              )
+            ) : (
+              results.map((hit, idx) => {
+                const rankNum = (idx + 1).toString().padStart(2, '0');
+                const matchedTime = formatDuration(hit.timestamp);
+
+                return (
+                  <div
+                    key={`${hit.videoId}-${hit.segmentId}-${idx}`}
+                    className="search-result-card"
+                    data-node-id={idx === 0 ? '91:234' : idx === 1 ? '91:255' : '91:274'}
+                    onClick={() => onSelectResult(hit)}
+                  >
+                    {/* Thumbnail Frame */}
+                    <div className="result-thumbnail-box" data-node-id="91:235">
+                      {hit.keyframeThumbnailUrl ? (
+                        <img
+                          src={hit.keyframeThumbnailUrl}
+                          className="result-thumbnail-img"
+                          alt={hit.videoTitle}
+                        />
+                      ) : (
+                        <div className="result-thumbnail-fallback">
+                          <span>{hit.videoTitle}</span>
+                        </div>
+                      )}
+
+                      {/* Index Badge */}
+                      <span className="thumbnail-index-badge">{rankNum}</span>
+
+                      {/* Matched Frame Timestamp Badge */}
+                      <span className="thumbnail-timestamp-badge">{matchedTime}</span>
+                    </div>
+
+                    {/* Card Information */}
+                    <div className="result-info-box">
+                      {/* Title & Confidence Row */}
+                      <div className="result-title-row">
+                        <h3 className="result-video-title">{hit.videoTitle}</h3>
+                        <div className="confidence-pill">
+                          {Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100)}% confidence
+                        </div>
+                      </div>
+
+                      {/* Meta duration & match time */}
+                      <p className="result-time-meta">
+                        {hit.endTimestamp
+                          ? `${formatDuration(hit.endTimestamp - hit.timestamp)} duration`
+                          : '12:48 duration'}{' '}
+                        · Matched frame {matchedTime}
+                      </p>
+
+                      {/* Reason Description */}
+                      <p className="result-reason-text">{hit.reason}</p>
+
+                      {/* Evidence Tags */}
+                      <div className="evidence-tags-row">
+                        {hit.matchedModalities?.map((modality) => {
+                          const label =
+                            modality === 'visual'
+                              ? 'Visual'
+                              : modality === 'ocr'
+                              ? 'OCR'
+                              : 'Audio';
+                          return (
+                            <span key={modality} className="evidence-pill">
+                              {label}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Video Search Bar */}
+        <form
+          className="video-search-bar"
+          data-node-id="7:9"
+          onSubmit={handleSubmit}
+        >
+          <img src={searchIconSvg} className="search-bar-icon" alt="" />
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            className="search-bar-input"
+            placeholder="What do you want to do?"
+            value={inputValue}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+          />
+          <button type="submit" className="search-bar-button">
+            Search
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};

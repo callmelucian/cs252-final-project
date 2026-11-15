@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import type { VideoItem, ChatMessage, ActiveScreen, TimestampEntry } from './types';
-import { INITIAL_VIDEOS, INITIAL_MESSAGES } from './data';
+import type { VideoItem, ActiveScreen, TimestampEntry, SearchHitItem } from './types';
+import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { VideoList } from './components/VideoList';
-import { ChatStream } from './components/ChatStream';
+import { VideoSearchLayout } from './components/VideoSearchLayout';
 import { VideoPreview } from './components/VideoPreview';
 import { videoApi, type BackendSegmentSummary } from './services/api';
 
@@ -11,16 +11,6 @@ function formatSecondsToTimeString(totalSecs: number): string {
   const mins = Math.floor(totalSecs / 60);
   const secs = Math.floor(totalSecs % 60);
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-}
-
-function parseTimestampToSeconds(ts: string): number {
-  const parts = ts.split(':');
-  if (parts.length === 2) {
-    const m = parseInt(parts[0], 10) || 0;
-    const s = parseInt(parts[1], 10) || 0;
-    return m * 60 + s;
-  }
-  return 0;
 }
 
 function mapBackendSegmentsToEntries(segments: BackendSegmentSummary[]): TimestampEntry[] {
@@ -37,12 +27,16 @@ function mapBackendSegmentsToEntries(segments: BackendSegmentSummary[]): Timesta
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('input');
   const [videos, setVideos] = useState<VideoItem[]>(INITIAL_VIDEOS);
-  const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [selectedVideo, setSelectedVideo] = useState<VideoItem | null>(
     videos.length > 0 ? videos[0] : null
   );
   const [initialSeekSeconds, setInitialSeekSeconds] = useState<number>(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Collapsible Sidebar & Search Layout States
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [searchResults, setSearchResults] = useState<SearchHitItem[]>(INITIAL_SEARCH_HITS);
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -64,14 +58,12 @@ export const App: React.FC = () => {
             duration: formatSecondsToTimeString(item.duration),
             durationSecs: item.duration,
             status: item.status,
-            selected: false,
+            selected: true,
             entries: [],
           }));
 
-          // Default selection to first ready video
           const firstReady = loadedVideos.find((v) => v.status !== 'processing');
           if (firstReady) {
-            firstReady.selected = true;
             setSelectedVideo(firstReady);
           } else if (loadedVideos.length > 0) {
             setSelectedVideo(loadedVideos[0]);
@@ -109,7 +101,6 @@ export const App: React.FC = () => {
 
     let targetVideo = video;
 
-    // Touchpoint C: If video segments are not yet loaded, fetch them from backend
     if (!video.entries || video.entries.length === 0) {
       try {
         const details = await videoApi.getVideoDetails(video.id);
@@ -152,7 +143,7 @@ export const App: React.FC = () => {
     try {
       await videoApi.deleteVideo(video.id);
     } catch (e) {
-      // Local deletion even if backend is offline
+      // Local deletion fallback
     }
     setVideos((prev) => prev.filter((v) => v.id !== video.id));
     if (selectedVideo?.id === video.id) {
@@ -179,7 +170,6 @@ export const App: React.FC = () => {
     const cleanName = file.name.replace(/\.[^/.]+$/, '');
     const localId = `upload-${Date.now()}`;
 
-    // Compute duration locally for instant fallback
     const tempVideo = document.createElement('video');
     tempVideo.preload = 'metadata';
     tempVideo.src = URL.createObjectURL(file);
@@ -206,7 +196,7 @@ export const App: React.FC = () => {
       title: cleanName,
       duration: initialDurationStr,
       file,
-      selected: false,
+      selected: true,
       status: 'processing',
       entries: [],
     };
@@ -214,7 +204,6 @@ export const App: React.FC = () => {
     setVideos((prev) => [newVideo, ...prev]);
     showToast(`Uploading: ${cleanName}`);
 
-    // Call backend upload endpoint (Touchpoint A)
     try {
       const uploadRes = await videoApi.uploadVideo(file, cleanName, 'basic');
       const assignedId = uploadRes.video_id || localId;
@@ -232,7 +221,6 @@ export const App: React.FC = () => {
       }
       showToast(`Uploaded to server. Indexing initiated...`);
 
-      // Poll background job status until completed
       if (jobId) {
         const intervalId = window.setInterval(async () => {
           try {
@@ -240,7 +228,6 @@ export const App: React.FC = () => {
             if (statusRes.status === 'completed') {
               window.clearInterval(intervalId);
 
-              // Immediately fetch generated slide segments and details from backend
               let fetchedEntries: TimestampEntry[] = [];
               let durationSecs = initialSecs;
               let durationStr = initialDurationStr;
@@ -294,39 +281,39 @@ export const App: React.FC = () => {
               showToast(`Indexing failed for: ${cleanName}`);
             }
           } catch (e) {
-            // Wait for next poll tick
+            // Keep polling
           }
         }, 2000);
       }
     } catch (err) {
       console.warn('Backend upload failed or offline. Retaining local video mode:', err);
-      // Mark as ready in local session if backend unreachable
       setVideos((prev) =>
         prev.map((v) => (v.id === localId ? { ...v, status: 'ready', selected: true } : v))
       );
     }
   };
 
-  // Chat Stream Callbacks (Touchpoint B)
-  const handleSendMessage = async (text: string) => {
-    const userMsg: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      sender: 'user',
-      text,
-    };
-    setMessages((prev) => [...prev, userMsg]);
+  // Search Engine Callbacks
+  const handleSearch = async (queryText: string) => {
+    setSearchQuery(queryText);
+
+    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    if (readyVideos.length === 0) {
+      showToast('⚠️ No indexed lectures available yet. Please upload a video first.');
+      setSearchResults([]);
+      return;
+    }
 
     const targetVideo =
       (selectedVideo && selectedVideo.status !== 'processing' ? selectedVideo : null) ||
-      videos.find((v) => v.selected && v.status !== 'processing') ||
-      videos.find((v) => v.status !== 'processing') ||
-      null;
+      readyVideos.find((v) => v.selected) ||
+      readyVideos[0];
 
-    const targetVideoId = targetVideo ? targetVideo.id : 'vid_9f8a2c1b';
+    const targetVideoId = targetVideo.id;
 
     try {
-      const searchRes = await videoApi.search(text, targetVideoId, 'video', 5, 0.4);
-      const mappedHits = searchRes.hits.map((h) => ({
+      const searchRes = await videoApi.search(queryText, targetVideoId, 'video', 5, 0.4);
+      const mappedHits: SearchHitItem[] = searchRes.hits.map((h) => ({
         hitRank: h.hit_rank,
         videoId: h.video_id,
         videoTitle: h.video_title,
@@ -343,70 +330,58 @@ export const App: React.FC = () => {
         },
       }));
 
-      const summaryText =
-        mappedHits.length > 0
-          ? `Found ${mappedHits.length} relevant moment${mappedHits.length > 1 ? 's' : ''} in the lecture:`
-          : 'No confident matching moment found for this query.';
-
-      const aiMsg: ChatMessage = {
-        id: `msg-${Date.now() + 1}`,
-        sender: 'assistant',
-        text: summaryText,
-        hits: mappedHits,
-      };
-
-      setMessages((prev) => [...prev, aiMsg]);
-
-      // Highlight / populate search hits in preview cards for this video
-      if (mappedHits.length > 0 && targetVideo) {
-        const hitEntries = mappedHits.map((h) => ({
-          id: h.segmentId,
-          timestamp: formatSecondsToTimeString(h.timestamp),
-          seconds: h.timestamp,
-          confidence: Math.round(h.confidence * 100),
-          text: h.reason,
-          thumbnailUrl: h.keyframeThumbnailUrl,
-        }));
-
-        setVideos((prev) =>
-          prev.map((v) => (v.id === targetVideo.id ? { ...v, entries: hitEntries } : v))
-        );
-        if (selectedVideo?.id === targetVideo.id) {
-          setSelectedVideo((prev) => (prev ? { ...prev, entries: hitEntries } : null));
-        }
-      }
+      setSearchResults(mappedHits);
+      showToast(`Search completed: ${mappedHits.length} matching moments found.`);
     } catch (err) {
-      console.warn('Backend search unavailable. Using fallback response:', err);
-      setTimeout(() => {
-        const aiMsg: ChatMessage = {
-          id: `msg-${Date.now() + 1}`,
-          sender: 'assistant',
-          text: `Analyzing your query...\n\n⏱ [02:44 - 06:12] - Relevant discussion found with 91% confidence.\n\nYou can click the timestamp above to jump directly to this section in the video player.`,
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-      }, 700);
+      console.warn('Backend search unavailable. Filtering local hits:', err);
+      // Filter or update mock hits based on query keywords
+      const lower = queryText.toLowerCase();
+      const filtered = INITIAL_SEARCH_HITS.filter(
+        (hit) =>
+          hit.videoTitle.toLowerCase().includes(lower) ||
+          hit.reason.toLowerCase().includes(lower) ||
+          lower.includes('how') ||
+          lower.includes('prove') ||
+          lower.includes('statement') ||
+          lower.includes('logic') ||
+          lower.includes('number') ||
+          lower.includes('lecture')
+      );
+      setSearchResults(filtered.length > 0 ? filtered : INITIAL_SEARCH_HITS);
+      showToast(`Search preview: ${filtered.length > 0 ? filtered.length : INITIAL_SEARCH_HITS.length} matching moments.`);
     }
   };
 
-  const handleTimestampClick = (range: string, hitSeconds?: number) => {
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
-    if (!selectedVideo && readyVideos.length === 0) {
-      showToast('Please upload or select an indexed lecture video first');
-      return;
-    }
-    const targetVid = (selectedVideo && selectedVideo.status !== 'processing') ? selectedVideo : readyVideos[0];
-    if (targetVid) {
-      setSelectedVideo(targetVid);
+  const handleSelectSearchResult = (hit: SearchHitItem) => {
+    // Locate the video in the videos list
+    let target = videos.find((v) => v.id === hit.videoId || v.title === hit.videoTitle);
+
+    if (!target) {
+      // If video is from mock results, construct a preview item
+      target = {
+        id: hit.videoId,
+        title: hit.videoTitle,
+        duration: '12:48',
+        durationSecs: 768,
+        selected: true,
+        entries: [
+          {
+            id: hit.segmentId,
+            timestamp: formatSecondsToTimeString(hit.timestamp),
+            seconds: hit.timestamp,
+            confidence: Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100),
+            text: hit.reason,
+            thumbnailUrl: hit.keyframeThumbnailUrl,
+          },
+        ],
+      };
+      setVideos((prev) => [target!, ...prev]);
     }
 
-    const secs =
-      typeof hitSeconds === 'number'
-        ? hitSeconds
-        : parseTimestampToSeconds(range.split('-')[0].trim());
-
-    setInitialSeekSeconds(secs);
+    setSelectedVideo(target);
+    setInitialSeekSeconds(hit.timestamp);
     setActiveScreen('preview');
-    showToast(`Seeking to [${formatSecondsToTimeString(secs)}] in Video Preview`);
+    showToast(`Jumped to [${formatSecondsToTimeString(hit.timestamp)}]: ${hit.videoTitle}`);
   };
 
   return (
@@ -429,16 +404,20 @@ export const App: React.FC = () => {
           <div className="layout-content">
             <VideoList
               videos={videos}
+              isCollapsed={isSidebarCollapsed}
+              onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
               onSelectVideo={handleSelectVideo}
               onToggleCheck={handleToggleCheck}
               onDeleteVideo={handleDeleteVideo}
               onToggleSelectAll={handleToggleSelectAll}
               onUploadVideo={handleUploadVideo}
             />
-            <ChatStream
-              messages={messages}
-              onSendMessage={handleSendMessage}
-              onTimestampClick={handleTimestampClick}
+            <VideoSearchLayout
+              isSidebarCollapsed={isSidebarCollapsed}
+              results={searchResults}
+              query={searchQuery}
+              onSearch={handleSearch}
+              onSelectResult={handleSelectSearchResult}
             />
           </div>
         </div>
