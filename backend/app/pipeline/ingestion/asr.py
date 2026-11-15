@@ -1,14 +1,20 @@
 """
-Abstract base class and default implementation for Module 2: Automated Speech Recognition (ASR) Engine.
+Abstract base class and implementations for Module 2: Automated Speech Recognition (ASR) Engine.
+Includes DefaultASREngine (mock baseline) and FasterWhisperASREngine (production faster-whisper).
 """
+from __future__ import annotations
+
+import logging
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Optional, List, Union
+from typing import Any, List, Optional, Union
 import numpy as np
 
 from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import ASRResultRecord, TimedWordRecord
 
+logger = logging.getLogger(__name__)
 
 MOCK_SPEECH_DATA = [
     {
@@ -88,6 +94,26 @@ MOCK_SPEECH_DATA = [
 ]
 
 
+def resolve_asr_device(requested: Optional[str] = None) -> str:
+    """
+    Resolve computation device for faster-whisper.
+    Defaults to ASR_DEVICE env var or 'cpu'.
+    Gracefully falls back to 'cpu' if 'cuda'/'gpu' is requested but unavailable.
+    """
+    dev = (requested or os.getenv("ASR_DEVICE", "cpu")).strip().lower()
+    if dev in ("gpu", "cuda"):
+        try:
+            import torch
+            if torch.cuda.is_available():
+                return "cuda"
+            logger.warning("CUDA/GPU requested for ASR but torch.cuda is not available. Falling back to CPU.")
+            return "cpu"
+        except ImportError:
+            logger.warning("torch not found to verify CUDA. Falling back to CPU for ASR.")
+            return "cpu"
+    return "cpu"
+
+
 class BaseASREngine(BasePipelineStage, ABC):
     """Contract: audio_input, language -> ASRResultRecord."""
 
@@ -106,8 +132,8 @@ class BaseASREngine(BasePipelineStage, ABC):
 
 class DefaultASREngine(BaseASREngine):
     """
-    Default speech-to-text engine.
-    Teammates can swap this with Faster-Whisper, PhoWhisper, or Whisper.cpp.
+    Default speech-to-text engine (mock baseline).
+    Teammates can swap this with FasterWhisperASREngine or Whisper.cpp.
     """
 
     async def process(
@@ -115,7 +141,6 @@ class DefaultASREngine(BaseASREngine):
         audio_input: Union[str, Path, np.ndarray],
         language: Optional[str] = None,
     ) -> ASRResultRecord:
-        # Aggregate full transcripts and timed words
         all_words: List[TimedWordRecord] = []
         transcript_parts: List[str] = []
 
@@ -134,4 +159,91 @@ class DefaultASREngine(BaseASREngine):
         return ASRResultRecord(
             full_transcript=" ".join(transcript_parts),
             words=all_words,
+        )
+
+
+class FasterWhisperASREngine(BaseASREngine):
+    """
+    Production ASR engine powered by faster-whisper (CTranslate2).
+    Extracts speech transcripts with word-level timestamps.
+    Supports both audio files (.wav, .mp3) and video files (.mp4, .mkv) directly
+    via PyAV's built-in audio decoders without requiring external ffmpeg CLI binaries.
+    """
+
+    def __init__(
+        self,
+        model_size: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> None:
+        self._model_size = (model_size or os.getenv("ASR_MODEL", "small")).strip()
+        self._device = resolve_asr_device(device)
+        self._model: Any = None
+
+    def _ensure_model(self) -> None:
+        if self._model is not None:
+            return
+        try:
+            from faster_whisper import WhisperModel
+        except ImportError as exc:
+            raise ImportError(
+                "faster-whisper is required for real ASR processing. "
+                "Install with: pip install faster-whisper>=1.0.0"
+            ) from exc
+
+        compute_type = "float16" if self._device == "cuda" else "int8"
+        logger.info(
+            "Initializing faster-whisper (model=%s, device=%s, compute=%s)...",
+            self._model_size,
+            self._device,
+            compute_type,
+        )
+        self._model = WhisperModel(
+            self._model_size,
+            device=self._device,
+            compute_type=compute_type,
+        )
+
+    async def process(
+        self,
+        audio_input: Union[str, Path, np.ndarray],
+        language: Optional[str] = None,
+    ) -> ASRResultRecord:
+        self._ensure_model()
+
+        audio_target = str(audio_input) if isinstance(audio_input, (str, Path)) else audio_input
+
+        # Default to "en" as requested, allowing override via parameter or env var
+        target_lang = language or os.getenv("ASR_LANGUAGE", "en")
+        if target_lang.lower() in ("auto", "none", ""):
+            target_lang = None
+
+        segments_iter, info = self._model.transcribe(
+            audio_target,
+            word_timestamps=True,
+            language=target_lang,
+        )
+
+        words: List[TimedWordRecord] = []
+        text_parts: List[str] = []
+
+        for segment in segments_iter:
+            txt = segment.text.strip()
+            if txt:
+                text_parts.append(txt)
+            if segment.words:
+                for w in segment.words:
+                    token = w.word.strip()
+                    if token:
+                        words.append(
+                            TimedWordRecord(
+                                word=token,
+                                start=round(float(w.start), 2),
+                                end=round(float(w.end), 2),
+                                confidence=round(float(w.probability), 3) if w.probability else 1.0,
+                            )
+                        )
+
+        return ASRResultRecord(
+            full_transcript=" ".join(text_parts),
+            words=words,
         )
