@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_032",
+  "text": "HOMOGENEOUS LINEAR SYSTEMS\n3\n5\n0\n3\n5\n3\n5\n-3\n-2\n4\n0\n0\n3\n0\n0\n0\n3\n0\n0\n6\n1\n0\n0\n-9\n0\n0\n0\n0\n0\n0\nSince x3 is a free variable, Ax = 0 has nontrivial\n–\nsolutions (one for each choice of x3.)\nContinue the row reduction of [A 0] to reduced\n■\nechelon form:\n4\n4\n1\n0\n0\nX\n3\n3\n0\n0\n0\nx2 = 0\n0\n0\n0\n0\n0= 0\n© 2016 Pearson Education, Inc.\nSlide 1.5-4",
+  "formulas": [],
+  "raw": "HOMOGENEOUS LINEAR SYSTEMS\n3\n5\n0\n3\n5\n3\n5\n-3\n-2\n4\n0\n0\n3\n0\n0\n0\n3\n0\n0\n6\n1\n0\n0\n-9\n0\n0\n0\n0\n0\n0\nSince x3 is a free variable, Ax = 0 has nontrivial\n–\nsolutions (one for each choice of x3.)\nContinue the row reduction of [A 0] to reduced\n■\nechelon form:\n4\n4\n1\n0\n0\nX\n3\n3\n0\n0\n0\nx2 = 0\n0\n0\n0\n0\n0= 0\n© 2016 Pearson Education, Inc.\nSlide 1.5-4",
+  "seconds": 5.642
+}

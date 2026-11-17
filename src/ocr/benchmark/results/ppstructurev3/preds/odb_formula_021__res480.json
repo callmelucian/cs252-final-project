@@ -1,0 +1,13 @@
+{
+  "id": "odb_formula_021__res480",
+  "text": "Cramer's Rule for Linear Systems of Three Equations \n\n(5)\n\n \n\nis \n\n(6)\n\n \n\n \n\nwith the determinant D of the system given by (4) and \n\n \n\nNote that   are obtained by replacing Columns 1, 2,3, respectively, by the column of the right sides of (5).",
+  "formulas": [
+    "\\begin{aligned}{a_{_{11}}x_{_1}+a_{_{12}}x_{_2}+a_{_{13}}x_{_3}}&{{}=b_{_1}}\\\\ {a_{_{21}}x_{_1}+a_{_{22}}x_{_2}+a_{_{23}}x_{_3}}&{{}=b_{_2}}\\\\ {a_{_{31}}x_{_1}+a_{_{32}}x_{_2}+a_{_{33}}x_{_3}}&{{}=b_{_3}}\\\\ \\end{aligned}",
+    "x_{_1}=\\frac{D_{_1}}{D},\\ x_{_2}=\\frac{D_{_2}}{D},\\ x_{_3}=\\frac{D_{_3}}{D}",
+    "(D\\neq0)",
+    "D_{_}=\\left|\\begin{matrix}{b_{_1}}&{a_{_12}}&{a_{_13}}\\\\ {b_{_2}}&{a_{_22}}&{a_{_23}}\\\\ {b_{_3}}&{a_{_3}}&{a_{_33}}\\\\ \\end{matrix}\\right|,\\quad D\\_{_2}=\\left|\\begin{matrix}{a_{_11}}&{b_{_1}}&{a_{_13}}\\\\ {a_{_{21}}}&{b_{_2}}&{a_{_22}}\\\\ \\end{matrix}\\right|,\\quad D_{_3}=\\left|\\begin{matrix}{a_{_11}}&{a_{_12}}&{b_{_1}}\\\\ {a_{_{21}}}&{b_{_3}}&{a_{_{33}}}\\\\ \\end{matrix}\\right|,\\quad D_{_3}=\\left|\\begin{matrix}{a_{_11}}&{a_{_12}}&{b_{_1}}\\\\ {a_{_21}}&{a_{_2}}&{b_{_2}}\\\\ {end}|\\\\right",
+    "D_{1},D_{2},D_{3}"
+  ],
+  "raw": "Cramer's Rule for Linear Systems of Three Equations \n\n(5)\n\n$$\\begin{aligned}{a_{_{11}}x_{_1}+a_{_{12}}x_{_2}+a_{_{13}}x_{_3}}&{{}=b_{_1}}\\\\ {a_{_{21}}x_{_1}+a_{_{22}}x_{_2}+a_{_{23}}x_{_3}}&{{}=b_{_2}}\\\\ {a_{_{31}}x_{_1}+a_{_{32}}x_{_2}+a_{_{33}}x_{_3}}&{{}=b_{_3}}\\\\ \\end{aligned}$$\n\nis \n\n(6)\n\n$$x_{_1}=\\frac{D_{_1}}{D},\\ x_{_2}=\\frac{D_{_2}}{D},\\ x_{_3}=\\frac{D_{_3}}{D}$$\n\n$$(D\\neq0)$$\n\nwith the determinant D of the system given by (4) and \n\n$$D_{_}=\\left|\\begin{matrix}{b_{_1}}&{a_{_12}}&{a_{_13}}\\\\ {b_{_2}}&{a_{_22}}&{a_{_23}}\\\\ {b_{_3}}&{a_{_3}}&{a_{_33}}\\\\ \\end{matrix}\\right|,\\quad D\\_{_2}=\\left|\\begin{matrix}{a_{_11}}&{b_{_1}}&{a_{_13}}\\\\ {a_{_{21}}}&{b_{_2}}&{a_{_22}}\\\\ \\end{matrix}\\right|,\\quad D_{_3}=\\left|\\begin{matrix}{a_{_11}}&{a_{_12}}&{b_{_1}}\\\\ {a_{_{21}}}&{b_{_3}}&{a_{_{33}}}\\\\ \\end{matrix}\\right|,\\quad D_{_3}=\\left|\\begin{matrix}{a_{_11}}&{a_{_12}}&{b_{_1}}\\\\ {a_{_21}}&{a_{_2}}&{b_{_2}}\\\\ {end}|\\\\right $$\n\nNote that $D_{1},D_{2},D_{3}$ are obtained by replacing Columns 1, 2,3, respectively, by the column of the right sides of (5).",
+  "seconds": 18.017
+}

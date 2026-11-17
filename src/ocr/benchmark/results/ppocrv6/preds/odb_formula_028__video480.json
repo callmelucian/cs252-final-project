@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_028__video480",
+  "text": "Example: Symbol Table\nName\nType\nOffset\nScope\ninGlobal\nint\n0\nglobal\ninLocal\nint\n0\nmain\noutLocalA\nint\n-1\nmain\noutLocalB\nint\n-2\nmain\n12-28",
+  "formulas": [],
+  "raw": "Example: Symbol Table\nName\nType\nOffset\nScope\ninGlobal\nint\n0\nglobal\ninLocal\nint\n0\nmain\noutLocalA\nint\n-1\nmain\noutLocalB\nint\n-2\nmain\n12-28",
+  "seconds": 1.298
+}

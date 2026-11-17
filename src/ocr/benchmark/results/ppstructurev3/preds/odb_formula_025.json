@@ -1,0 +1,15 @@
+{
+  "id": "odb_formula_025",
+  "text": "(continued 3)\n\nSUMMARY OF CHAPTER 7Linear Algebra: Matrices, Vectors,Determinants. Linear Systems \n\nThe transpose   of a matrix   rows become columns and conversely (Sec. 7.2). Here, A need not be square. If it is and   then A is called symmetric; if   it is called skew-symmetric.\n\nFor a product,  \n\nA main application of matrices concerns linear systems of equations \n\n(2)  (Sec. 7.3)(m equations in n unknowns   A and b given).",
+  "formulas": [
+    "\\mathbf{A}^{\\top}",
+    "\\mathbf{A}=[a_{j k}]\\mathrm{~}s\\mathbf{A}^{\\top}=[a_{j k}];",
+    "\\mathbf{A}=\\mathbf{A}^{\\top},",
+    "\\mathbf{A}=-\\mathbf{A}^{\\top},",
+    "(\\mathbf{A}\\mathbf{B})^{\\top}=\\mathbf{B}^{\\top}\\mathbf{A}^{\\top}(\\operatorname{S e c.}7.2)",
+    "\\mathbf{A}\\mathbf{x}=\\mathbf{b}",
+    "x_{1},\\ldots,x_{n}"
+  ],
+  "raw": "(continued 3)\n\nSUMMARY OF CHAPTER 7Linear Algebra: Matrices, Vectors,Determinants. Linear Systems \n\nThe transpose $\\mathbf{A}^{\\top}$ of a matrix $\\mathbf{A}=[a_{j k}]\\mathrm{~}s\\mathbf{A}^{\\top}=[a_{j k}];$ rows become columns and conversely (Sec. 7.2). Here, A need not be square. If it is and $\\mathbf{A}=\\mathbf{A}^{\\top},$ then A is called symmetric; if $\\mathbf{A}=-\\mathbf{A}^{\\top},$ it is called skew-symmetric.\n\nFor a product,$(\\mathbf{A}\\mathbf{B})^{\\top}=\\mathbf{B}^{\\top}\\mathbf{A}^{\\top}(\\operatorname{S e c.}7.2)$ \n\nA main application of matrices concerns linear systems of equations \n\n(2)$\\mathbf{A}\\mathbf{x}=\\mathbf{b}$ (Sec. 7.3)(m equations in n unknowns $x_{1},\\ldots,x_{n}$ A and b given).",
+  "seconds": 30.151
+}

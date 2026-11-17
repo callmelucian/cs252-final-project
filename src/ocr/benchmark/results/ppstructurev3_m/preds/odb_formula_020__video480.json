@@ -1,0 +1,11 @@
+{
+  "id": "odb_formula_020__video480",
+  "text": "Generally, this is what we coulddo:\n\n \n\nActualarea under the   \n\nwhich is written as   \n\n( but evaluating this limit is incredibly complicated)",
+  "formulas": [
+    "{\\underbrace{\\mathsf{A r e a\\;o f\\;1\\;r e c t a n g l e}\\approx f({\\pmb x})\\times{\\pmb h}}}_{\\displaystyle f({\\pmb x})}\\quad{\\underbrace{\\quad\\pmb{h}\\quad}_{\\displaystyle f({\\pmb x})\\times{\\pmb h}}}",
+    "\\mathrm{curve}=\\lim_{h\\to0}f(x)\\times h",
+    "\\int f(x)dx"
+  ],
+  "raw": "Generally, this is what we coulddo:\n\n$${\\underbrace{\\mathsf{A r e a\\;o f\\;1\\;r e c t a n g l e}\\approx f({\\pmb x})\\times{\\pmb h}}}_{\\displaystyle f({\\pmb x})}\\quad{\\underbrace{\\quad\\pmb{h}\\quad}_{\\displaystyle f({\\pmb x})\\times{\\pmb h}}}$$\n\nActualarea under the $\\mathrm{curve}=\\lim_{h\\to0}f(x)\\times h$ \n\nwhich is written as $\\int f(x)dx$ \n\n( but evaluating this limit is incredibly complicated)",
+  "seconds": 32.569
+}

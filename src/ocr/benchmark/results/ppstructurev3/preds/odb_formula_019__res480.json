@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_019__res480",
+  "text": "Example 1: Determine if the following homogeneous system has a nontrivial solution. Then describe the \n\n \n\nSolution: Let A be the matrix of coefficients of the system and row reduce the augmented matrix   to echelon form:",
+  "formulas": [
+    "\\begin{aligned}{3x_{_1}+5x_{_2}-4x_{_3}=&{{}0}}\\\\ {-3x_{_1}-2x_{_2}+4x_{_3}}&{{}=0}\\\\ {6x_{_1}+x_{_2}-8x_{_3}=0}\\\\ \\end{aligned}",
+    "\\left[A\\beginbeginmatrix}}{{}&{0}\\\\ \\end{matrix}\\right]}\\\\ \\end{matrix}"
+  ],
+  "raw": "Example 1: Determine if the following homogeneous system has a nontrivial solution. Then describe the \n\n$$\\begin{aligned}{3x_{_1}+5x_{_2}-4x_{_3}=&{{}0}}\\\\ {-3x_{_1}-2x_{_2}+4x_{_3}}&{{}=0}\\\\ {6x_{_1}+x_{_2}-8x_{_3}=0}\\\\ \\end{aligned}$$\n\nSolution: Let A be the matrix of coefficients of the system and row reduce the augmented matrix $\\left[A\\beginbeginmatrix}}{{}&{0}\\\\ \\end{matrix}\\right]}\\\\ \\end{matrix}$ to echelon form:",
+  "seconds": 7.517
+}

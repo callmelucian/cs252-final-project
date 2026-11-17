@@ -290,7 +290,7 @@
 % =====================================================
 \begin{frame}{Pattern recognition \& algorithm design (1)}
   \begin{itemize}\small
-    \item \textbf{Pattern.} A query can be answered from different sources (chapters, transcript, slide PDF, speech, on-screen text, visuals), and each source has a \alert{different cost}.
+    \item \textbf{Pattern.} A query usually can be answered from different input sources (chapters, transcript, slide PDF, speech, on-screen text, visuals), and each source has a \alert{different cost}.
     \item \textbf{Algorithm.} Start with the cheapest available source; \alert{stop as soon as confidence $\geq \tau$}, otherwise move to the next one.
   \end{itemize}
   \vspace{0.6em}
@@ -320,7 +320,7 @@
 % =====================================================
 \begin{frame}{Pattern recognition \& algorithm design (2)}
   \begin{itemize}\small
-    \item \textbf{Pattern.} Text on slides comes in types: titles \& paragraphs, math formulas, tables.
+    \item \textbf{Pattern.} Text on slides almost always comes in types: titles \& paragraphs, math formulas, tables.
     \item \textbf{Algorithm.} Route each type to a \alert{specialised PaddleOCR model}.
   \end{itemize}
   \vspace{0.3em}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_015__video480",
+  "text": "7.9 Vector Spaces, Inner Product\nSpaces, Linear Transformations Optional\nLinear Transformations (continued)\nIf A in (11) is square, n x n, then (11) maps R\" into R\". If this\nA is nonsingular, so that A-¹ exists (see Sec. 7.8), then\nmultiplication of (11) by A-1 from the left and use of\nA⁻¹A = I gives the inverse transformation\n(14)\nx = A-¹ y.\nIt maps every y = y onto that x, which by (11) is mapped\nonto yo. The inverse of a linear transformation is itself linear,\nbecause it is given by a matrix, as (14) shows.\nSection 7.9 p136\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "formulas": [],
+  "raw": "7.9 Vector Spaces, Inner Product\nSpaces, Linear Transformations Optional\nLinear Transformations (continued)\nIf A in (11) is square, n x n, then (11) maps R\" into R\". If this\nA is nonsingular, so that A-¹ exists (see Sec. 7.8), then\nmultiplication of (11) by A-1 from the left and use of\nA⁻¹A = I gives the inverse transformation\n(14)\nx = A-¹ y.\nIt maps every y = y onto that x, which by (11) is mapped\nonto yo. The inverse of a linear transformation is itself linear,\nbecause it is given by a matrix, as (14) shows.\nSection 7.9 p136\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "seconds": 2.073
+}

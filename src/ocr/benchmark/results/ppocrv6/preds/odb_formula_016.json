@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_016",
+  "text": "HOMOGENEOUS LINEAR SYSTEMS\n4\nSolve for the basic variables x1 and x2 to obtain x1 =\n3\nx2 = 0, with x3 free.\nAs a vector, the general solution of Ax = 0 has the form\ngiven below.\nX.\n3\n3\n3\n0\n=x3\n0\n0\nx =\nx2\n= x3V, where v =\nx3\nx3\n© 2016 Pearson Education, Inc.\nSlide 1.5- 5",
+  "formulas": [],
+  "raw": "HOMOGENEOUS LINEAR SYSTEMS\n4\nSolve for the basic variables x1 and x2 to obtain x1 =\n3\nx2 = 0, with x3 free.\nAs a vector, the general solution of Ax = 0 has the form\ngiven below.\nX.\n3\n3\n3\n0\n=x3\n0\n0\nx =\nx2\n= x3V, where v =\nx3\nx3\n© 2016 Pearson Education, Inc.\nSlide 1.5- 5",
+  "seconds": 3.97
+}

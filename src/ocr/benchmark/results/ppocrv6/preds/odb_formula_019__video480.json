@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_019__video480",
+  "text": "HOMOGENEOUS LINEAR SYSTEMS\nExample 1: Determine if the following homogeneous\nsystem has a nontrivial solution. Then describe the\nsolution set.\n3x1 +5x2 −4x3 = 0\n−3x1 −2x2 + 4x3 = 0\n6x1 + x2 −8x3 = 0\nSolution: Let A be the matrix of coefficients of the\nsystem and row reduce the augmented matrix [A 0]\nto echelon form:\n© 2016 Pearson Education, Inc.\nSlide 1.5-3",
+  "formulas": [],
+  "raw": "HOMOGENEOUS LINEAR SYSTEMS\nExample 1: Determine if the following homogeneous\nsystem has a nontrivial solution. Then describe the\nsolution set.\n3x1 +5x2 −4x3 = 0\n−3x1 −2x2 + 4x3 = 0\n6x1 + x2 −8x3 = 0\nSolution: Let A be the matrix of coefficients of the\nsystem and row reduce the augmented matrix [A 0]\nto echelon form:\n© 2016 Pearson Education, Inc.\nSlide 1.5-3",
+  "seconds": 1.354
+}

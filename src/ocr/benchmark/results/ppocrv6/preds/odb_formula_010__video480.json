@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_010__video480",
+  "text": "What is a digital image?\nMathematical definition of color image:\nA 2D (color) digital image is a 2D function defined on a 2D domain\n(usually rectangular domain):\nf := (fR, fG, fB) : Ω → R3\nfR. fc. fB are the intensity/brightness/grey level corresponding to R,\nG and B respectively ;\nCombination of R, G, B forms the full spectrum of color!\nWE WILL FOCUS ON: Grayscale image!",
+  "formulas": [],
+  "raw": "What is a digital image?\nMathematical definition of color image:\nA 2D (color) digital image is a 2D function defined on a 2D domain\n(usually rectangular domain):\nf := (fR, fG, fB) : Ω → R3\nfR. fc. fB are the intensity/brightness/grey level corresponding to R,\nG and B respectively ;\nCombination of R, G, B forms the full spectrum of color!\nWE WILL FOCUS ON: Grayscale image!",
+  "seconds": 1.478
+}

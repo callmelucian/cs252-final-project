@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_029__video480",
+  "text": "x1\n-2x2\n+x3\n= 0\n[1\n-2\n1\n0\n2x2\n-8x3\n= 8\n0\n2\n-8\n8\n-3x2+13x3\n= -9\nl₀\n-3\n13\n-9]\nChanging the coefficient of x2from2to1.\n• The purpose of this step is to simplify the calculation in the next\nsteps.\n• To do it, we multiply the 2ndequation by ½.\nx1\n-2x2\n+x3\n= 0\n[1\n-2\n1\n0\nx2\n-4x3\n=4\n0\n1\n-4\n4\n-3x2\n+13x3\n=-9\nlo\n-3\n13\n-9]",
+  "formulas": [],
+  "raw": "x1\n-2x2\n+x3\n= 0\n[1\n-2\n1\n0\n2x2\n-8x3\n= 8\n0\n2\n-8\n8\n-3x2+13x3\n= -9\nl₀\n-3\n13\n-9]\nChanging the coefficient of x2from2to1.\n• The purpose of this step is to simplify the calculation in the next\nsteps.\n• To do it, we multiply the 2ndequation by ½.\nx1\n-2x2\n+x3\n= 0\n[1\n-2\n1\n0\nx2\n-4x3\n=4\n0\n1\n-4\n4\n-3x2\n+13x3\n=-9\nlo\n-3\n13\n-9]",
+  "seconds": 2.653
+}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_028__res240",
+  "text": "Example: Symbol Table \n\n\n      Name  Type  Offset  Scope    inGlobal  int  0  global    inLocal  int  0  main    outLocalA  int  -1  main    outLocalB  int  -2  main      \n",
+  "formulas": [],
+  "raw": "## Example: Symbol Table \n\n\n<div style=\"text-align: center;\"><html><body><table border=\"1\"><tr><td>Name</td><td>Type</td><td>Offset</td><td>Scope</td></tr><tr><td>inGlobal</td><td>int</td><td>0</td><td>global</td></tr><tr><td>inLocal</td><td>int</td><td>0</td><td>main</td></tr><tr><td>outLocalA</td><td>int</td><td>-1</td><td>main</td></tr><tr><td>outLocalB</td><td>int</td><td>-2</td><td>main</td></tr></table></body></html></div>\n",
+  "seconds": 10.957
+}

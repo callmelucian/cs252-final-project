@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_017__video480",
+  "text": "Example 1 – Solution\ncont'd\nFurtherapplications of the Product Rule give\nf′″(x)=(x+3)exf(4)(x)=(x+4)ex\nIn fact, each successive differentiation adds another term\nex, so\nf(n)(x) = (x + n)ex\n12",
+  "formulas": [],
+  "raw": "Example 1 – Solution\ncont'd\nFurtherapplications of the Product Rule give\nf′″(x)=(x+3)exf(4)(x)=(x+4)ex\nIn fact, each successive differentiation adds another term\nex, so\nf(n)(x) = (x + n)ex\n12",
+  "seconds": 1.061
+}

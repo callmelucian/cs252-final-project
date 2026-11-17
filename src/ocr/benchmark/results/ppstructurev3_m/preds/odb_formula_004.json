@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_004",
+  "text": "Gradients \n\n• del C (or grad C)\n\n \n\n• Diffusion (Fick's 1st Law):\n\n ",
+  "formulas": [
+    "\\nabla C=\\mathbf{i}{\\frac{\\partial C}{\\partial x}}+\\mathbf{j}{\\frac{\\partial C}{\\partial y}}",
+    "\\mathbf{J}=-D\\nabla C"
+  ],
+  "raw": "## Gradients \n\n• del C (or grad C)\n\n$$\\nabla C=\\mathbf{i}{\\frac{\\partial C}{\\partial x}}+\\mathbf{j}{\\frac{\\partial C}{\\partial y}}$$\n\n• Diffusion (Fick's 1st Law):\n\n$$\\mathbf{J}=-D\\nabla C $$",
+  "seconds": 20.412
+}

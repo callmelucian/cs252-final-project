@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_013__res1080",
+  "text": "Derivative of a line \n\n\n\n  \n\n• slope m and y axis intercept b \n\n• derivative of   with respect to x:\n\n  \n\n• Because b is a constant -- think of it as   \n\nderivative is   \n\n• For a straight line,  \n\n  , or because   \n\n  \n\n",
+  "formulas": [
+    "y=m x+b",
+    "y=a x^{n}+b",
+    "d y/d x=a n\\ x^{(n-1)}",
+    "b x^{o-i s s}",
+    "0b x^{-1}=0",
+    "a=m\\mathsf{a n d}n=\\mathcal{I}\\mathsf{s o}",
+    "\\mathsf{d}y/\\mathsf{d}x mathsf{=}m\\;{\\ }1^{{\\ }}\\chi^{(0)}",
+    "X^{0}=1",
+    "d y/d x=m"
+  ],
+  "raw": "# Derivative of a line \n\n\n\n$y=m x+b$ \n\n• slope m and y axis intercept b \n\n• derivative of $y=a x^{n}+b$ with respect to x:\n\n$d y/d x=a n\\ x^{(n-1)}$ \n\n• Because b is a constant -- think of it as $b x^{o-i s s}$ \n\nderivative is $0b x^{-1}=0$ \n\n• For a straight line,$a=m\\mathsf{a n d}n=\\mathcal{I}\\mathsf{s o}$ \n\n$\\mathsf{d}y/\\mathsf{d}x mathsf{=}m\\;{\\ }1^{{\\ }}\\chi^{(0)}$ , or because $X^{0}=1$ \n\n$d y/d x=m$ \n\n",
+  "seconds": 14.445
+}

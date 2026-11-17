@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_022",
+  "text": "Example 1\n(a) If f(x) = xex, find f'(x).\n(b) Find the nth derivative, f(n)(x).\nSolution:\n(a) By the Product Rule, we have\nd\nf'(x) =\ndx\n(xex)\nd\n(ex) + ex\n- (x)\n= x\ndx\n= xex + ex · 1 = (x + 1)ex\n10",
+  "formulas": [],
+  "raw": "Example 1\n(a) If f(x) = xex, find f'(x).\n(b) Find the nth derivative, f(n)(x).\nSolution:\n(a) By the Product Rule, we have\nd\nf'(x) =\ndx\n(xex)\nd\n(ex) + ex\n- (x)\n= x\ndx\n= xex + ex · 1 = (x + 1)ex\n10",
+  "seconds": 3.614
+}

@@ -1,0 +1,9 @@
+{
+  "id": "odb_formula_011__video480",
+  "text": "EXAMPLE9\n\nUpper and Lower Triangular Matrices \n\n \n\nUpper triangular \n\nLowertriangular ",
+  "formulas": [
+    "\\begin{bmatrix}1&3\\\\ &2\\end{bmatrix},\\quad\\begin{bmatrix}1&4&2\\\\ &3&2\\\\ &&6\\end{bmatrix},\\quad\\begin{bmatrix}2&&\\\\ 8&-1&\\\\ 7&6&8\\end{bmatrix},\\quad\\begin{bmatrix}3&&\\\\ 9&-3&&\\\\ 1&0&2&\\\\ 1&9&3&6\\end{bmatrix}"
+  ],
+  "raw": "## EXAMPLE9\n\nUpper and Lower Triangular Matrices \n\n$$\\begin{bmatrix}1&3\\\\ &2\\end{bmatrix},\\quad\\begin{bmatrix}1&4&2\\\\ &3&2\\\\ &&6\\end{bmatrix},\\quad\\begin{bmatrix}2&&\\\\ 8&-1&\\\\ 7&6&8\\end{bmatrix},\\quad\\begin{bmatrix}3&&\\\\ 9&-3&&\\\\ 1&0&2&\\\\ 1&9&3&6\\end{bmatrix}$$\n\nUpper triangular \n\nLowertriangular ",
+  "seconds": 15.927
+}

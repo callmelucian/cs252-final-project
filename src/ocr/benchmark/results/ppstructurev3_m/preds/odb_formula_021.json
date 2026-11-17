@@ -1,0 +1,13 @@
+{
+  "id": "odb_formula_021",
+  "text": "Cramer's Rule for Linear Systems of Three Equations \n\n(5)\n\n \n\nis \n\n(6)\n\n \n\n(D≠0)\n\nwith the determinant D of the system given by (4) and \n\n \n\nNote that   are obtained by replacing Columns 1, 2,  respectively, by the column of the right sides of (5).",
+  "formulas": [
+    "\\begin{aligned}a_{_{11}}x_{_1}+a_{_{12}}x_{_2}+a_{_{13}}x_{_3}&=b_{_1},\\\\a_{_{21}}x_{_1}+a_{_{22}}x_{_2}+a_{_{23}}x_{_3}&=b_{_2},\\\\a_{_{31}}x_{_1}+a_{_{32}}x_{_2}+a_{_{33}}x_{_3}&=b_{_3},\\end{aligned}",
+    "x_{1}=\\frac{D_{1}}{D},\\quad x_{2}=\\frac{D_{2}}{D},\\quad x_{3}=\\frac{D_{3}}{D}",
+    "D_{_1}=\\left|\\begin{matrix}b_{_1}&a_{_{12}}&a_{_{13}}\\\\ b_{_2}&a_{_{22}}&a_{_{23}}\\\\ b_{_3}&a_{_{32}}&a_{_{33}}\\end{matrix}\\right|,\\quad D_{_2}=\\left|\\begin{matrix}a_{_{11}}&b_{_1}&a_{_{13}}\\\\ a_{_{21}}&b_{_2}&a_{_{23}}\\\\ a_{_{31}}&b_{_3}&a_{_{33}}\\end{matrix}\\right|,\\quad D_{_3}=\\left|\\begin{matrix}a_{_{11}}&a_{_{12}}&b_{_1}\\\\ a_{_{21}}&a_{_{22}}&b_{_2}\\\\ a_{_{31}}&a_{_{32}}&b_{_3}\\end{matrix}\\right|",
+    "D_{1},D_{2},D_{3}",
+    "3,"
+  ],
+  "raw": "## Cramer's Rule for Linear Systems of Three Equations \n\n(5)\n\n$$\\begin{aligned}a_{_{11}}x_{_1}+a_{_{12}}x_{_2}+a_{_{13}}x_{_3}&=b_{_1},\\\\a_{_{21}}x_{_1}+a_{_{22}}x_{_2}+a_{_{23}}x_{_3}&=b_{_2},\\\\a_{_{31}}x_{_1}+a_{_{32}}x_{_2}+a_{_{33}}x_{_3}&=b_{_3},\\end{aligned}$$\n\nis \n\n(6)\n\n$$x_{1}=\\frac{D_{1}}{D},\\quad x_{2}=\\frac{D_{2}}{D},\\quad x_{3}=\\frac{D_{3}}{D}$$\n\n(D≠0)\n\nwith the determinant D of the system given by (4) and \n\n$$D_{_1}=\\left|\\begin{matrix}b_{_1}&a_{_{12}}&a_{_{13}}\\\\ b_{_2}&a_{_{22}}&a_{_{23}}\\\\ b_{_3}&a_{_{32}}&a_{_{33}}\\end{matrix}\\right|,\\quad D_{_2}=\\left|\\begin{matrix}a_{_{11}}&b_{_1}&a_{_{13}}\\\\ a_{_{21}}&b_{_2}&a_{_{23}}\\\\ a_{_{31}}&b_{_3}&a_{_{33}}\\end{matrix}\\right|,\\quad D_{_3}=\\left|\\begin{matrix}a_{_{11}}&a_{_{12}}&b_{_1}\\\\ a_{_{21}}&a_{_{22}}&b_{_2}\\\\ a_{_{31}}&a_{_{32}}&b_{_3}\\end{matrix}\\right|$$\n\nNote that $D_{1},D_{2},D_{3}$ are obtained by replacing Columns 1, 2,$3,$ respectively, by the column of the right sides of (5).",
+  "seconds": 67.829
+}

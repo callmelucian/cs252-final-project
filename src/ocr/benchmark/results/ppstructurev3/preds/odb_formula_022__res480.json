@@ -1,0 +1,14 @@
+{
+  "id": "odb_formula_022__res480",
+  "text": "Example 1\n\n(a) If   , find   \n\n(b) Find the nth derivative,  \n\nSolution:\n\n(a) By the Product Rule, we have \n\n \n\n \n\n ",
+  "formulas": [
+    "f(x)=X e^{x}",
+    "f^{\\prime}(x)",
+    "f(n)(x)",
+    "f^{\\prime}(x)=\\frac{d}{d x}\\left(x e^{x}\\right)",
+    "=x\\frac{\\mathop{}{d}}{\\mathop{}{d}x}\\left(e^{x}\\right)+e^{x}\\frac{\\mathop{}{d}}{\\mathop{}{d}x}\\left(x\\right)",
+    "=x e^{x}+e^{x}\\ 1=(x+1)e^{x}"
+  ],
+  "raw": "# Example 1\n\n(a) If $f(x)=X e^{x}$ , find $f^{\\prime}(x)$ \n\n(b) Find the nth derivative,$f(n)(x)$ \n\nSolution:\n\n(a) By the Product Rule, we have \n\n$$f^{\\prime}(x)=\\frac{d}{d x}\\left(x e^{x}\\right)$$\n\n$$=x\\frac{\\mathop{}{d}}{\\mathop{}{d}x}\\left(e^{x}\\right)+e^{x}\\frac{\\mathop{}{d}}{\\mathop{}{d}x}\\left(x\\right)$$\n\n$$=x e^{x}+e^{x}\\ 1=(x+1)e^{x}$$",
+  "seconds": 9.203
+}

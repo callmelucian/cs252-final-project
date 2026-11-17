@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_033__video480",
+  "text": "The Quotient Rule\nso\nΔu\nΔv\nd\n∆(u/v)\nt\nΔ.x\nΔx\nlim\nlim\nI\ndr→+0\nΔx\ndz→0\nv(v + Δv)\nAs ∆x → 0, ∆v → 0 also, because v = g(x) is differentiable\nand therefore continuous.\nThus, using the Limit Laws, we get\n∆u\nΔv\ndu\ndv\nv lim\n- u lim\nd\nv\n− u\nΔ1→0 Δx\nΔr→0\nΔx\ndx\ndx\n=\ndx\nv lim (ν + ∆v)\nv2\nΔr→0\n15",
+  "formulas": [],
+  "raw": "The Quotient Rule\nso\nΔu\nΔv\nd\n∆(u/v)\nt\nΔ.x\nΔx\nlim\nlim\nI\ndr→+0\nΔx\ndz→0\nv(v + Δv)\nAs ∆x → 0, ∆v → 0 also, because v = g(x) is differentiable\nand therefore continuous.\nThus, using the Limit Laws, we get\n∆u\nΔv\ndu\ndv\nv lim\n- u lim\nd\nv\n− u\nΔ1→0 Δx\nΔr→0\nΔx\ndx\ndx\n=\ndx\nv lim (ν + ∆v)\nv2\nΔr→0\n15",
+  "seconds": 2.091
+}

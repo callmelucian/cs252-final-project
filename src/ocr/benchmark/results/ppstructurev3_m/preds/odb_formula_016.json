@@ -1,0 +1,16 @@
+{
+  "id": "odb_formula_016",
+  "text": "Solve for the basic variables   and   to obtain     , with   free.\n\n\n\n一  a vector, the general solution of   has the form given below.\n\n\n\n ",
+  "formulas": [
+    "x_{1}",
+    "x_{2}",
+    "x_{_{1}}=\\frac{4}{3}x_{_{3}}",
+    "x_{_2}=0",
+    "x_{3}",
+    "\\mathrm{A s}",
+    "A\\mathbf{x}=0",
+    "\\mathbf{X}={\\left[\\begin{array}{l}{x_{_1}}\\\\ {x_{_2}}\\\\ {x_{_3}}\\end{array}\\right]}={\\left[\\begin{array}{l}{4}\\\\ {3}\\\\ {0}\\\\ {x_{_3}}\\end{array}\\right]}=x_{_3}{\\left[\\begin{array}{l}{4}\\\\ {3}\\\\ {0}\\\\ {1}\\end{array}\\right]}=x_{_3}\\mathbf{v},{\\mathrm{w h e r e~}}\\mathbf{v}={\\left[\\begin{array}{l}{4}\\\\ {3}\\\\ {0}\\\\ {1}\\end{array}\\right]}"
+  ],
+  "raw": "Solve for the basic variables $x_{1}$ and $x_{2}$ to obtain $x_{_{1}}=\\frac{4}{3}x_{_{3}}$ $x_{_2}=0$ , with $x_{3}$ free.\n\n\n\n一$\\mathrm{A s}$ a vector, the general solution of $A\\mathbf{x}=0$ has the form given below.\n\n\n\n$$\\mathbf{X}={\\left[\\begin{array}{l}{x_{_1}}\\\\ {x_{_2}}\\\\ {x_{_3}}\\end{array}\\right]}={\\left[\\begin{array}{l}{4}\\\\ {3}\\\\ {0}\\\\ {x_{_3}}\\end{array}\\right]}=x_{_3}{\\left[\\begin{array}{l}{4}\\\\ {3}\\\\ {0}\\\\ {1}\\end{array}\\right]}=x_{_3}\\mathbf{v},{\\mathrm{w h e r e~}}\\mathbf{v}={\\left[\\begin{array}{l}{4}\\\\ {3}\\\\ {0}\\\\ {1}\\end{array}\\right]}$$",
+  "seconds": 142.679
+}

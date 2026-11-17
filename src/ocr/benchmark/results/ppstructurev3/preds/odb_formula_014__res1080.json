@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_014__res1080",
+  "text": "Determinant of a Matrix \n\nUsed for inversion If det   , then A has no inverse \n\n \n\nhttp://www.euclideanspace.com/maths/algebra/matrix/functio ns/inverse/threeD/index.htm \n\n\n\nRensselaer Polytechnic Institute \n\nShivkumar Kalyanaraman ",
+  "formulas": [
+    "((\\mathbf{A})=0",
+    "\\begin{aligned}{A=}&{{}\\left[\\begin{matrix}{a}&{b}\\\\ {c}&{d}\\\\ \\end{matrix}\\right]\\quad\\operatorname*{d e t}(A)=a d-b c}\\\\ {A^{-1}=}&{{}\\frac{1}{a d-b c}\\left[\\begin{matrix}{d}&{-b}\\\\ {-c}&{a}\\\\ \\end{matrix}\\right]}\\\\ \\end{aligned}"
+  ],
+  "raw": "# Determinant of a Matrix \n\nUsed for inversion If det $((\\mathbf{A})=0$ , then A has no inverse \n\n$$\\begin{aligned}{A=}&{{}\\left[\\begin{matrix}{a}&{b}\\\\ {c}&{d}\\\\ \\end{matrix}\\right]\\quad\\operatorname*{d e t}(A)=a d-b c}\\\\ {A^{-1}=}&{{}\\frac{1}{a d-b c}\\left[\\begin{matrix}{d}&{-b}\\\\ {-c}&{a}\\\\ \\end{matrix}\\right]}\\\\ \\end{aligned}$$\n\nhttp://www.euclideanspace.com/maths/algebra/matrix/functio ns/inverse/threeD/index.htm \n\n\n\nRensselaer Polytechnic Institute \n\nShivkumar Kalyanaraman ",
+  "seconds": 9.701
+}

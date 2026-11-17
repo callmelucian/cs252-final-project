@@ -1,0 +1,11 @@
+{
+  "id": "odb_formula_034__res1080",
+  "text": "Parallel processing of products on the computer is facilitated by a variant of (3) for computing   which is used by standard algorithms (such as in Lapack). In this method, A is used as given, B is taken in terms of its column vectors, and the product is computed columnwise; thus,(5)  Columns of B are then assigned to different processors (individually or several to each processor), which simultaneously compute the columns of the product matrix   , etc.\n\n",
+  "formulas": [
+    "\\mathbf{C}=\\mathbf{A}}\\mathbf{B},",
+    "\\mathbf{A B}=\\mathbf{A}[\\mathbf{b}_{1}\\mathbf{~Phi}_{2}\\mathbf{~\\ldots~}\\mathbf{b}_{p}]=[\\mathbf{A b}_{1}\\mathbf{~A b}_{2}\\mathbf{~\\ldots~A b}_{p}].",
+    "\\mathbf{A b}_{1},\\mathbf{A b}_{2},"
+  ],
+  "raw": "Parallel processing of products on the computer is facilitated by a variant of (3) for computing $\\mathbf{C}=\\mathbf{A}}\\mathbf{B},$ which is used by standard algorithms (such as in Lapack). In this method, A is used as given, B is taken in terms of its column vectors, and the product is computed columnwise; thus,(5)$\\mathbf{A B}=\\mathbf{A}[\\mathbf{b}_{1}\\mathbf{~Phi}_{2}\\mathbf{~\\ldots~}\\mathbf{b}_{p}]=[\\mathbf{A b}_{1}\\mathbf{~A b}_{2}\\mathbf{~\\ldots~A b}_{p}].$ Columns of B are then assigned to different processors (individually or several to each processor), which simultaneously compute the columns of the product matrix $\\mathbf{A b}_{1},\\mathbf{A b}_{2},$ , etc.\n\n",
+  "seconds": 9.936
+}

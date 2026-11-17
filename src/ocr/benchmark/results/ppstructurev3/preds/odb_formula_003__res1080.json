@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_003__res1080",
+  "text": "Projection: Using Inner Products (I)\n\n   \n\n\nProjection of x along the direction a   \n\nRensselaer Polytechnic Institute \n\n \n\nShivkumar Kalyanaraman ",
+  "formulas": [
+    "(\\left\\|\\mathbf{a}\\right\\|=1)",
+    "\\boxed{\\begin{aligned}{}&{{}\\mathbf{p}=\\mathbf{a}\\ left((\\\\boldsymbol{{a}}^{\\mathrm{T}}\\mathbf{x}\\right)}\\\\ {}&{{}\\left\\|\\boldsymbol{a}\\right\\|=\\boldsymbol{a}^{\\mathrm{T}}\\boldsymbol{a}=1}\\\\ \\end{aligned}}"
+  ],
+  "raw": "# Projection: Using Inner Products (I)\n\n<div style=\"text-align: center;\"><img src=\"imgs/img_in_image_box_362_243_995_683.jpg\" alt=\"Image\" width=\"43%\" /></div>\n\n\nProjection of x along the direction a $(\\left\\|\\mathbf{a}\\right\\|=1)$ \n\nRensselaer Polytechnic Institute \n\n$$\\boxed{\\begin{aligned}{}&{{}\\mathbf{p}=\\mathbf{a}\\ left((\\\\boldsymbol{{a}}^{\\mathrm{T}}\\mathbf{x}\\right)}\\\\ {}&{{}\\left\\|\\boldsymbol{a}\\right\\|=\\boldsymbol{a}^{\\mathrm{T}}\\boldsymbol{a}=1}\\\\ \\end{aligned}}$$\n\nShivkumar Kalyanaraman ",
+  "seconds": 7.167
+}

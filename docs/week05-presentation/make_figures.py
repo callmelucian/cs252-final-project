@@ -5,7 +5,6 @@ Needs Pillow and the OCR benchmark images in
 ../../cs252-final-project/src/ocr/benchmark/data/images
 """
 import os
-import shutil
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -52,7 +51,9 @@ for sub, name in [("YouTube Ask Gemini", "fail-01.jpeg"),
                   ("Twelve Labs Search", "fail-01.jpeg"),
                   ("Twelve Labs Search", "fail-02.jpeg")]:
     tag = "gemini" if "Gemini" in sub else "twelvelabs"
-    shutil.copy(FAIL / sub / name, OUT / f"{tag}-{name}")
+    im = Image.open(FAIL / sub / name).convert("RGB")
+    im.thumbnail((1280, 1280), Image.LANCZOS)   # ~400 ppi on the slide; keeps PDF < 2 MB
+    im.save(OUT / f"{tag}-{name}", quality=82, optimize=True)
 
 # ---------- Slides 2-3: lecture frames from the benchmark set ----------
 # Letterboxed to 16:9 on black so they read as video frames.
@@ -62,14 +63,17 @@ LECTURE = {
                 "odb_formula_011", "odb_formula_018", "odb_formula_020",
                 "odb_text_037", "odb_text_042", "odb_text_047"],
 }
+# Sized for how big they appear: "popular" ~4.4 cm wide, "lecture" thumbs 1.45 cm.
+SIZE = {"popular": (800, 450), "lecture": (480, 270)}
 (OUT / "motivation").mkdir(exist_ok=True)
 for prefix, ids in LECTURE.items():
+    fw, fh = SIZE[prefix]
     for i, pid in enumerate(ids, 1):
         im = Image.open(BENCH / f"{pid}.png").convert("RGB")
-        im.thumbnail((1280, 720))
-        frame = Image.new("RGB", (1280, 720), "black")
-        frame.paste(im, ((1280 - im.width) // 2, (720 - im.height) // 2))
-        frame.save(OUT / "motivation" / f"{prefix}-{i}.jpg", quality=88)
+        im.thumbnail((fw, fh), Image.LANCZOS)
+        frame = Image.new("RGB", (fw, fh), "black")
+        frame.paste(im, ((fw - im.width) // 2, (fh - im.height) // 2))
+        frame.save(OUT / "motivation" / f"{prefix}-{i}.jpg", quality=82, optimize=True)
 
 # ---------- Slide 3: general-purpose photos (Unsplash, gathered by hand) ----------
 # Center-cropped to 16:9 and shrunk so the PDF stays small.
@@ -81,6 +85,7 @@ for i, src in enumerate(sorted(GENERAL.glob("*.jpg")), 1):
     ch = min(h, round(w * 9 / 16))
     cw = round(ch * 16 / 9)
     im = im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch))
-    im.resize((640, 360), Image.LANCZOS).save(OUT / "motivation" / f"general-{i}.jpg", quality=85)
+    im.resize((480, 270), Image.LANCZOS).save(OUT / "motivation" / f"general-{i}.jpg",
+                                              quality=82, optimize=True)
 
 print("done ->", OUT)

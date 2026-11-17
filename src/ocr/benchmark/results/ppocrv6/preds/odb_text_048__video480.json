@@ -1,0 +1,7 @@
+{
+  "id": "odb_text_048__video480",
+  "text": "• What is a Component?\n• OMG Unified Modeling Language Specification\n[OMG01] defines a component as\n\"... a modular, deployable, and replaceable part of a system\nthat encapsulates implementation and exposes a set of\ninterfaces.\"\nOO view: a component contains a set of collaborating\nclasses\nConventional view: a component contains processing\nlogic, the internal data structures that are required to\nimplement the processing logic, and an interface that\nenables the component to be invoked and data to be\npassed to it.",
+  "formulas": [],
+  "raw": "• What is a Component?\n• OMG Unified Modeling Language Specification\n[OMG01] defines a component as\n\"... a modular, deployable, and replaceable part of a system\nthat encapsulates implementation and exposes a set of\ninterfaces.\"\nOO view: a component contains a set of collaborating\nclasses\nConventional view: a component contains processing\nlogic, the internal data structures that are required to\nimplement the processing logic, and an interface that\nenables the component to be invoked and data to be\npassed to it.",
+  "seconds": 2.002
+}

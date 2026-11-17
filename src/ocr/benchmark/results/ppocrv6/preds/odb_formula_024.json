@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_024",
+  "text": "7.3 Linear Systems of Equations. Gauss Elimination\nMatrix Form of the Linear System (1). (continued)\nWe assume that the coefficients ak are not all zero, so that A\nis not a zero matrix. Note that x has n components, whereas\nb has m components. The matrix\na11\nÃ =\n am1\nis called the augmented matrix of the system (1). The\ndashed vertical line could be omitted, as we shall do later.\nIt is merely a reminder that the last column of Ã did not\ncome from matrix A but came from vector b. Thus, we\naugmented the matrix A.\nSection 7.3 p35\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "formulas": [],
+  "raw": "7.3 Linear Systems of Equations. Gauss Elimination\nMatrix Form of the Linear System (1). (continued)\nWe assume that the coefficients ak are not all zero, so that A\nis not a zero matrix. Note that x has n components, whereas\nb has m components. The matrix\na11\nÃ =\n_am1\nis called the augmented matrix of the system (1). The\ndashed vertical line could be omitted, as we shall do later.\nIt is merely a reminder that the last column of Ã did not\ncome from matrix A but came from vector b. Thus, we\naugmented the matrix A.\nSection 7.3 p35\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "seconds": 4.531
+}

@@ -1,0 +1,12 @@
+{
+  "id": "odb_formula_035__res720",
+  "text": "Solution: Row operations on   produce \n\n \n\n Thus   , and   is free.",
+  "formulas": [
+    "\\left[A\\beginbeginarray}}{l}{\\text arraycled{}\\\\ \\end array}{\\right}",
+    "\\left[\\begin{array}{r r r r}{3}&{5}&{-4}&{7}\\\\ {-3}&{-2}&{4}&{-1}\\\\ {6}&{1}&{-8}&{-4}\\\\ \\end{array}\\right]\\sim\\left[\\begin{matrix}{1}&{0}&{-\\frac{4}{3}}&{-1}\\\\ {0}&{1}&{0}&{2}\\\\ {0}&{0}&{0}&{0}\\\\ \\end{matrix}\\right],\\quad\\begin{array}{r}{x_{1}-\\frac{4}{3}x_{3}=-1}\\\\ {0}\\\\ {0}&{0}&{0}\\\\ \\end{array}",
+    "x_{_1}=-1+\\frac{4}{3}x_{_3},x_{_2}=2.",
+    "x_{3}"
+  ],
+  "raw": "Solution: Row operations on $\\left[A\\beginbeginarray}}{l}{\\text arraycled{}\\\\ \\end array}{\\right}$ produce \n\n$$\\left[\\begin{array}{r r r r}{3}&{5}&{-4}&{7}\\\\ {-3}&{-2}&{4}&{-1}\\\\ {6}&{1}&{-8}&{-4}\\\\ \\end{array}\\right]\\sim\\left[\\begin{matrix}{1}&{0}&{-\\frac{4}{3}}&{-1}\\\\ {0}&{1}&{0}&{2}\\\\ {0}&{0}&{0}&{0}\\\\ \\end{matrix}\\right],\\quad\\begin{array}{r}{x_{1}-\\frac{4}{3}x_{3}=-1}\\\\ {0}\\\\ {0}&{0}&{0}\\\\ \\end{array}$$\n\n Thus $x_{_1}=-1+\\frac{4}{3}x_{_3},x_{_2}=2.$ , and $x_{3}$ is free.",
+  "seconds": 11.162
+}

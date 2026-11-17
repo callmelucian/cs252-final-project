@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_004",
+  "text": "Gradients\n• del C (or grad C)\n∂c\n.∂c\n∇C=i+\n∂x\n∂y\n• Diffusion (Fick's 1st Law):\nJ=-DVC",
+  "formulas": [],
+  "raw": "Gradients\n• del C (or grad C)\n∂c\n.∂c\n∇C=i+\n∂x\n∂y\n• Diffusion (Fick's 1st Law):\nJ=-DVC",
+  "seconds": 2.67
+}

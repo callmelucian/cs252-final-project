@@ -1,0 +1,13 @@
+{
+  "id": "odb_formula_022__video480",
+  "text": "Example 1\n\n(a)  \n\n(b) Find the nth derivative,  \n\nSolution:\n\n(a) By the Product Rule, we have \n\n \n\n \n\n ",
+  "formulas": [
+    "f(x)=x\\Theta^x,\\mathrm{~find~}f'(x)",
+    "f^{(n)}(x)",
+    "f^{\\prime}(x)=\\frac{d}{dx}\\left(xe^{x}\\right)",
+    "x\\frac{d}{dx}\\left(e^{x}\\right)+e^{x}\\frac{d}{dx}\\left(x\\right)",
+    "=xe^{x}+e^{x}\\cdot1=(x+1)e^{x}"
+  ],
+  "raw": "# Example 1\n\n(a)$f(x)=x\\Theta^x,\\mathrm{~find~}f'(x)$ \n\n(b) Find the nth derivative,$f^{(n)}(x)$ \n\nSolution:\n\n(a) By the Product Rule, we have \n\n$$f^{\\prime}(x)=\\frac{d}{dx}\\left(xe^{x}\\right)$$\n\n$$x\\frac{d}{dx}\\left(e^{x}\\right)+e^{x}\\frac{d}{dx}\\left(x\\right)$$\n\n$$=xe^{x}+e^{x}\\cdot1=(x+1)e^{x}$$",
+  "seconds": 18.458
+}

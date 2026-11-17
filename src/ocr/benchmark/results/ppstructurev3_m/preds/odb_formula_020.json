@@ -1,0 +1,11 @@
+{
+  "id": "odb_formula_020",
+  "text": "Generally, this is what we could do:\n\n \n\nActual area under the   \n\nwhich is written as   \n\n( but evaluating this limit is incredibly complicated)",
+  "formulas": [
+    "{\\frac{\\boxed{\\begin{array}{c}{{\\mathsf{A r e a~o f~1~r e c t a n g l e}}\\approx f(x)\\times h}\\\\ {f(x)}\\end{array}}}{\\boxed{\\begin{array}{c}{{\\boxed{\\begin{array}{c}{{\\mathsf{A}}}\\\\ {{\\boxed{\\begin{array}{c}{{\\mathsf{A}}}\\\\ {{\\mathsf{A}}}\\\\ \\end{array}}}\\\\ {{\\begin{array}{c}{{\\mathsf{A}}}\\\\ {{\\mathsf{A}}}\\\\ \\end{array}}}\\\\ \\end{array}}}}}}}}",
+    "{\\mathsf{c u r v e}}={\\mathsf{l i m}}\\sum_{{\\mathsf{h}}\\to0}f({\\mathsf{x}})\\times{\\mathsf{h}}",
+    "\\int f(x)d x"
+  ],
+  "raw": "Generally, this is what we could do:\n\n$${\\frac{\\boxed{\\begin{array}{c}{{\\mathsf{A r e a~o f~1~r e c t a n g l e}}\\approx f(x)\\times h}\\\\ {f(x)}\\end{array}}}{\\boxed{\\begin{array}{c}{{\\boxed{\\begin{array}{c}{{\\mathsf{A}}}\\\\ {{\\boxed{\\begin{array}{c}{{\\mathsf{A}}}\\\\ {{\\mathsf{A}}}\\\\ \\end{array}}}\\\\ {{\\begin{array}{c}{{\\mathsf{A}}}\\\\ {{\\mathsf{A}}}\\\\ \\end{array}}}\\\\ \\end{array}}}}}}}}$$\n\nActual area under the ${\\mathsf{c u r v e}}={\\mathsf{l i m}}\\sum_{{\\mathsf{h}}\\to0}f({\\mathsf{x}})\\times{\\mathsf{h}}$ \n\nwhich is written as $\\int f(x)d x$ \n\n( but evaluating this limit is incredibly complicated)",
+  "seconds": 40.906
+}

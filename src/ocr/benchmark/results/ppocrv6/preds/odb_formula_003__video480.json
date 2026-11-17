@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_003__video480",
+  "text": "Projection: Using Inner Products (I)\nx2\nx\nxTa\na\n0\nx1\nProjection of x along the direction a (  al = 1).\np = a (aTx)\n a  = aτa = 1\nRensselaer Polytechnic Institute\nShivkumar Kalyanaraman\n7\nGoogle: \"shiv rpi\"",
+  "formulas": [],
+  "raw": "Projection: Using Inner Products (I)\nx2\nx\nxTa\na\n0\nx1\nProjection of x along the direction a ( |al = 1).\np = a (aTx)\n||a|| = aτa = 1\nRensselaer Polytechnic Institute\nShivkumar Kalyanaraman\n7\nGoogle: \"shiv rpi\"",
+  "seconds": 1.196
+}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_013__video480",
+  "text": "Derivative ofa line\n• y = mx + b\n• slope m and y axis intercept b\n• derivative of y = axⁿ + b with respect to x:\n• dy/dx = a n x(n-1)\n• Because b is a constant -- think of it as bx⁰ -- its\nderivative is0bx-1 = 0\n• For a straight line, a = m and n = 1 so\n•dy/dx = m 1 x(0), or because x0 = 1,\n• dy/dx = m",
+  "formulas": [],
+  "raw": "Derivative ofa line\n• y = mx + b\n• slope m and y axis intercept b\n• derivative of y = axⁿ + b with respect to x:\n• dy/dx = a n x(n-1)\n• Because b is a constant -- think of it as bx⁰ -- its\nderivative is0bx-1 = 0\n• For a straight line, a = m and n = 1 so\n•dy/dx = m 1 x(0), or because x0 = 1,\n• dy/dx = m",
+  "seconds": 1.36
+}

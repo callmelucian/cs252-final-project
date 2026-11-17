@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_012__res720",
+  "text": "Matrix representation of system of linear equations \n\n \n\nThe augmented matrix is   ",
+  "formulas": [
+    "\\begin{array}{l}{G i v e n\\;a\\;s y s t e r n\\;o f\\;l i n e a r\\;e q u a t i o n s\\left\\{\\begin{matrix}{x_{1}-2x_{2}+x_{3}=0}\\\\ {2x_{2}-8x_{3}=8}\\\\ {-4x_{1}+5x_{2}+9x_{3}=-9}\\\\ \\end{matrix}\\right.}\\\\ {T h e\\;c o o f f i c i e n t\\;m n a r i x\\;i s\\;\\ [left[\\begin{matrix}{1}&{-2}&{1}\\\\ {0}&{2}&{-8}\\\\ {-4}&{5}&{9}\\\\ \\end{matrix}\\right]}\\\\ \\end{array}",
+    "S\\left[\\begin{matrix}{1}&{-2}&{1}&{0}\\\\ {0}&{2}&{-8}&{8}\\\\ {-4}&{5}&{9}&{-9}\\\\ \\end{matrix}\\right]"
+  ],
+  "raw": "Matrix representation of system of linear equations \n\n$$\\begin{array}{l}{G i v e n\\;a\\;s y s t e r n\\;o f\\;l i n e a r\\;e q u a t i o n s\\left\\{\\begin{matrix}{x_{1}-2x_{2}+x_{3}=0}\\\\ {2x_{2}-8x_{3}=8}\\\\ {-4x_{1}+5x_{2}+9x_{3}=-9}\\\\ \\end{matrix}\\right.}\\\\ {T h e\\;c o o f f i c i e n t\\;m n a r i x\\;i s\\;\\ [left[\\begin{matrix}{1}&{-2}&{1}\\\\ {0}&{2}&{-8}\\\\ {-4}&{5}&{9}\\\\ \\end{matrix}\\right]}\\\\ \\end{array}$$\n\nThe augmented matrix is $S\\left[\\begin{matrix}{1}&{-2}&{1}&{0}\\\\ {0}&{2}&{-8}&{8}\\\\ {-4}&{5}&{9}&{-9}\\\\ \\end{matrix}\\right]$ ",
+  "seconds": 10.73
+}

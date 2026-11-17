@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_031",
+  "text": "System of linear equations \n\nA collection of one or more equations involving the same variables.Example:\n\n \n\nHence it is a system of equations involving the variables   ",
+  "formulas": [
+    "The system of lineal \\begin{aligned}{}&{{}\\Gamma\\;\\mathsf{e q u a t i o n s}\\left\\{\\begin{matrix}{2x_{1}+3x_{2}+4x_{3}=5}\\\\ {5x_{3}+6x_{4}=7}\\\\ \\end{matrix}\\right.}\\\\ {}&{{}\\left\\{\\begin{matrix}{2x_{1}+3x_{2}+4x_{3}+0x_{4}=5}\\\\ {0x_{1}+0x_{2}+5x_{3}+6x_{4}=7}\\\\ \\end{matrix}\\right.}\\\\ \\end{aligned}",
+    "x_{1},x_{2},x_{3},x_{4}"
+  ],
+  "raw": "# System of linear equations \n\nA collection of one or more equations involving the same variables.Example:\n\n$$The system of lineal \\begin{aligned}{}&{{}\\Gamma\\;\\mathsf{e q u a t i o n s}\\left\\{\\begin{matrix}{2x_{1}+3x_{2}+4x_{3}=5}\\\\ {5x_{3}+6x_{4}=7}\\\\ \\end{matrix}\\right.}\\\\ {}&{{}\\left\\{\\begin{matrix}{2x_{1}+3x_{2}+4x_{3}+0x_{4}=5}\\\\ {0x_{1}+0x_{2}+5x_{3}+6x_{4}=7}\\\\ \\end{matrix}\\right.}\\\\ \\end{aligned}$$\n\nHence it is a system of equations involving the variables $x_{1},x_{2},x_{3},x_{4}$ ",
+  "seconds": 30.092
+}

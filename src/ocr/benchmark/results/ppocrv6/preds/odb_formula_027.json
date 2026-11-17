@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_027",
+  "text": "eg if y = f(x) = 3x² and a = 2 and b = 4\nthen Area A =∫ 3x2 dx\n2\n= [x] 42\n60 Ty\n50\n40\n30\n=[4]-[2]\n20\n10\n= 64-8\n-4\n-2\n2\n4\n= 56 units²",
+  "formulas": [],
+  "raw": "eg if y = f(x) = 3x² and a = 2 and b = 4\nthen Area A =∫ 3x2 dx\n2\n= [x] 42\n60 Ty\n50\n40\n30\n=[4]-[2]\n20\n10\n= 64-8\n-4\n-2\n2\n4\n= 56 units²",
+  "seconds": 3.809
+}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_006",
+  "text": "7.2 Matrix Multiplication\nIf all the diagonal entries of a diagonal matrix S are equal,\nsay, c, we call S a scalar matrix because multiplication of any\nsquare matrix A of the same size by S has the same effect as\nthe multiplication by a scalar, that is,\n(12)\nAS = SA = cA.\nIn particular, a scalar matrix, whose entries on the main\ndiagonal are all 1, is called a unit matrix (or identity matrix)\nand is denoted by I or simply by I. For I, formula (12)\nbecomes\n(13)\nAI = IA = A.\nSection 7.2 p30\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "formulas": [],
+  "raw": "7.2 Matrix Multiplication\nIf all the diagonal entries of a diagonal matrix S are equal,\nsay, c, we call S a scalar matrix because multiplication of any\nsquare matrix A of the same size by S has the same effect as\nthe multiplication by a scalar, that is,\n(12)\nAS = SA = cA.\nIn particular, a scalar matrix, whose entries on the main\ndiagonal are all 1, is called a unit matrix (or identity matrix)\nand is denoted by I or simply by I. For I, formula (12)\nbecomes\n(13)\nAI = IA = A.\nSection 7.2 p30\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "seconds": 4.46
+}

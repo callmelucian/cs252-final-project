@@ -1,0 +1,13 @@
+{
+  "id": "odb_formula_026",
+  "text": "What is a digital image?\nMathematical definition:\n\nA 2D (grayscale) digital image is a 2D function defined on a 2D domain (usually rectangular domain):\n\n \n\n  is called the brightness/intensity/grey level;\n\n  is the spatial coordinates of the image.\n\nThus, a 2D digital image looks like this:\n\n \n\nEach element in the matrix is called pixel (picture element);\n\nUsually,  \n\nIMAGE PROCESSING IS RELATED TO LINEAR ALGEBRA!!",
+  "formulas": [
+    "f:\\Omega\\to\\mathbb{R}",
+    "f(x,y)",
+    "(x,y)",
+    "f(x,y)=\\left[\\begin{matrix}{f(1,1)}&{f(1,2)}&{\\dots}&{f(1,N)}\\\\ {f(2,1)}&{f(2,2)}&{\\dots}&{f(2,N)}\\\\ {\\vdots}&{\\vdots}&{}&{\\vdots}\\\\ {f(N,1)}&{f(N,2)}&{\\dots}&{f(N,N)}\\\\ \\end{matrix}\\right]",
+    "0\\leq f(x,y)\\leq G-1{\\mathrm{~\\bf~a n d~}}\\left(N=2^{n},G=2^{m}\\right)"
+  ],
+  "raw": "## What is a digital image?\n\n## Mathematical definition:\n\nA 2D (grayscale) digital image is a 2D function defined on a 2D domain (usually rectangular domain):\n\n$$f:\\Omega\\to\\mathbb{R}$$\n\n$f(x,y)$ is called the brightness/intensity/grey level;\n\n$(x,y)$ is the spatial coordinates of the image.\n\nThus, a 2D digital image looks like this:\n\n$$f(x,y)=\\left[\\begin{matrix}{f(1,1)}&{f(1,2)}&{\\dots}&{f(1,N)}\\\\ {f(2,1)}&{f(2,2)}&{\\dots}&{f(2,N)}\\\\ {\\vdots}&{\\vdots}&{}&{\\vdots}\\\\ {f(N,1)}&{f(N,2)}&{\\dots}&{f(N,N)}\\\\ \\end{matrix}\\right]$$\n\nEach element in the matrix is called pixel (picture element);\n\nUsually,$0\\leq f(x,y)\\leq G-1{\\mathrm{~\\bf~a n d~}}\\left(N=2^{n},G=2^{m}\\right)$ \n\nIMAGE PROCESSING IS RELATED TO LINEAR ALGEBRA!!",
+  "seconds": 65.034
+}

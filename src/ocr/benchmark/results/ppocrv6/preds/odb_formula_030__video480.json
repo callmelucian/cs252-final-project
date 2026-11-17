@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_030__video480",
+  "text": "After an lot of algebra,it would probably\ncome to an expression similar to this:\nArea= lim56(1 + 2h + 4h² + 8h³ + ...)\nas h→0\n= 56 units²\nUnfortunately, simplyfying the expression\ninto something like the above is extremely\ndifficult. (see pages 285 – 288 in my book)",
+  "formulas": [],
+  "raw": "After an lot of algebra,it would probably\ncome to an expression similar to this:\nArea= lim56(1 + 2h + 4h² + 8h³ + ...)\nas h→0\n= 56 units²\nUnfortunately, simplyfying the expression\ninto something like the above is extremely\ndifficult. (see pages 285 – 288 in my book)",
+  "seconds": 1.264
+}

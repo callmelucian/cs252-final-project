@@ -1,0 +1,9 @@
+{
+  "id": "odb_formula_001__res240",
+  "text": "Partial Derivatives \n\n   \n\n\n• Functions of more than one variable \n\n• Example:  ",
+  "formulas": [
+    "\\bar{C}(x,y)=x^{4}+y^{3}+x y"
+  ],
+  "raw": "## Partial Derivatives \n\n<div style=\"text-align: center;\"><img src=\"imgs/img_in_image_box_70_48_250_168.jpg\" alt=\"Image\" width=\"56%\" /></div>\n\n\n• Functions of more than one variable \n\n• Example:$\\bar{C}(x,y)=x^{4}+y^{3}+x y$ ",
+  "seconds": 7.58
+}

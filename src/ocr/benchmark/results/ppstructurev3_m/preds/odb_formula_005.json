@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_005",
+  "text": "Example 6 – Solution \n\nNote that   . But we are given that   , SO   and \n\n\n\n \n\nSince   , s is the antiderivative of v:\n\n \n\nThis gives   . We are given that   and the required position function is \n\n ",
+  "formulas": [
+    "v(0)=C",
+    "v(0)=-6",
+    "C=-6",
+    "v(t)=3t^{2}+4t-6",
+    "\\nu(t)=s^{\\prime}(t)",
+    "s(t)=3\\frac{t^{3}}{3}+4\\frac{t^{2}}{2}-6t+D=t^{3}+2t^{2}-6t+D",
+    "s(0)=D",
+    "s(0)=9,\\;\\mathrm{SO}\\;D=9",
+    "s(t)=t^{3}+2t^{2}-6t+9"
+  ],
+  "raw": "# Example 6 – Solution \n\nNote that $v(0)=C$ . But we are given that $v(0)=-6$ , SO $C=-6$ and \n\n\n\n$$v(t)=3t^{2}+4t-6$$\n\nSince $\\nu(t)=s^{\\prime}(t)$ , s is the antiderivative of v:\n\n$$s(t)=3\\frac{t^{3}}{3}+4\\frac{t^{2}}{2}-6t+D=t^{3}+2t^{2}-6t+D $$\n\nThis gives $s(0)=D$ . We are given that $s(0)=9,\\;\\mathrm{SO}\\;D=9$ and the required position function is \n\n$$s(t)=t^{3}+2t^{2}-6t+9$$",
+  "seconds": 46.064
+}

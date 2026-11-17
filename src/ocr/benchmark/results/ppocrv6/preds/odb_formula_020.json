@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_020",
+  "text": "Generally, this is what we could do:\nArea of 1 rectangle ≈ f(x) × h\nf(x)\nh\nArea of all the rectangles ≈ ∑f(x)× h\nActual area under the curve = lim ∑f(x)×h\nh→0\n( but evaluating this limit is incredibly complicated)",
+  "formulas": [],
+  "raw": "Generally, this is what we could do:\nArea of 1 rectangle ≈ f(x) × h\nf(x)\nh\nArea of all the rectangles ≈ ∑f(x)× h\nActual area under the curve = lim ∑f(x)×h\nh→0\n( but evaluating this limit is incredibly complicated)",
+  "seconds": 3.604
+}

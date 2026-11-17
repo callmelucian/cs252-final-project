@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_005__video480",
+  "text": "Example 6 – Solution\ncont'd\nNote that v(0) = C. But we are given that v(0) = -6, so\nC= -6 and\nv(t) = 3t² + 4t−6\nSince v(t) = s'(t), s is the antiderivative of v:\nt2\ns(t) = 3\n− 6t + D = t³ + 2t² − 6t + D\n3\n+4\n2\nThis gives s(0) = D. We are given that s(0) = 9, so D = 9\nand the required position function is\ns(t) = t³ + 2t² − 6t + 9\n18",
+  "formulas": [],
+  "raw": "Example 6 – Solution\ncont'd\nNote that v(0) = C. But we are given that v(0) = -6, so\nC= -6 and\nv(t) = 3t² + 4t−6\nSince v(t) = s'(t), s is the antiderivative of v:\nt2\ns(t) = 3\n− 6t + D = t³ + 2t² − 6t + D\n3\n+4\n2\nThis gives s(0) = D. We are given that s(0) = 9, so D = 9\nand the required position function is\ns(t) = t³ + 2t² − 6t + 9\n18",
+  "seconds": 1.45
+}

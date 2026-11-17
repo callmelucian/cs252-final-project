@@ -1,0 +1,11 @@
+{
+  "id": "odb_formula_024__res480",
+  "text": "Matrix Form of the Linear System (1). (continued)We assume that the coefficients   are not all zero, so that A is not a zero matrix. Note that x has n components, whereas b has m components. The matrix \n\n \n\nis called the augmented matrix of the system (1). The dashed vertical line could be omitted, as we shall do later.It is merely a reminder that the last column of   did not come from matrix A but came from vector b. Thus, we augmented the matrix A.\n\n",
+  "formulas": [
+    "a_{j k}",
+    "\\tilde{\\mathbf{A}}=\\left[\\begin{matrix}{a_{_{11}}}&{\\cdots}&{a_{_{1n}}\\frac array{{}}{{\\vdotsvdots}}}}{{{b vdots}}{{b}_{_{1}}}}\\\\ {{{cdot}}}&{{cdots}}&{{{\\cdot}}}\\\\ {{{\\cdot}}}&{{cdots}}&{{{\\vdots}}}\\\\ {{{\\cdot}}}&{{cdots}}&{{{\\vdots}}}\\\\ {{{a}_{_{m1}}}}&{{\\cdots}}&{{{a}_{_{m n}}}}\\\\ \\end{matrix}\\right].",
+    "\\tilde{\\bf A}"
+  ],
+  "raw": "Matrix Form of the Linear System (1). (continued)We assume that the coefficients $a_{j k}$ are not all zero, so that A is not a zero matrix. Note that x has n components, whereas b has m components. The matrix \n\n$$\\tilde{\\mathbf{A}}=\\left[\\begin{matrix}{a_{_{11}}}&{\\cdots}&{a_{_{1n}}\\frac array{{}}{{\\vdotsvdots}}}}{{{b vdots}}{{b}_{_{1}}}}\\\\ {{{cdot}}}&{{cdots}}&{{{\\cdot}}}\\\\ {{{\\cdot}}}&{{cdots}}&{{{\\vdots}}}\\\\ {{{\\cdot}}}&{{cdots}}&{{{\\vdots}}}\\\\ {{{a}_{_{m1}}}}&{{\\cdots}}&{{{a}_{_{m n}}}}\\\\ \\end{matrix}\\right].$$\n\nis called the augmented matrix of the system (1). The dashed vertical line could be omitted, as we shall do later.It is merely a reminder that the last column of $\\tilde{\\bf A}$ did not come from matrix A but came from vector b. Thus, we augmented the matrix A.\n\n",
+  "seconds": 10.955
+}

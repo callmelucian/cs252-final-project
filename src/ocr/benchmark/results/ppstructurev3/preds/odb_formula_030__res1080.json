@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_030__res1080",
+  "text": "After an lot of algebra, it would probably come to an expression similar to this:\n\n \n\n \n\nUnfortunately, simplyfying the expression into something like the above is extremely difficult. (see pages 285 – 288 in my book)",
+  "formulas": [
+    "A r r a=\\underset{a s a\\\\ h0}{\\underbrace*{I6\\ \\5{\\cal}\\ }}}({\\cal I}+2h+4h^{2}+8h^{3}+\\cdots)",
+    "=56\\ u n i t s^{2}"
+  ],
+  "raw": "After an lot of algebra, it would probably come to an expression similar to this:\n\n$$A r r a=\\underset{a s a\\\\ h0}{\\underbrace*{I6\\ \\5{\\cal}\\ }}}({\\cal I}+2h+4h^{2}+8h^{3}+\\cdots)$$\n\n$$=56\\ u n i t s^{2}$$\n\nUnfortunately, simplyfying the expression into something like the above is extremely difficult. (see pages 285 – 288 in my book)",
+  "seconds": 7.618
+}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_002",
+  "text": "The\nProduct Rule\nIf we divide by ∆x, we get\n∆(uv)\n∆v\n∆u\n∆v\n+ v\n+ ∆u\n∆x\n∆x\n∆x\n∆x\nIf we now let ∆x → 0, we get the derivative of uv:\nd\n∆(uv)\n∆v\n∆u\n∆v\n(uv) = lim\nlim\n+ v\n+ ∆u\nu\ndx\n∆x\n∆x\n∆x\n∆x\n∆x→0\n∆x→0\n∆v\n∆u\n∆v\n= u\nlim\n+ v lim\nlim\n∆u\nlim\n+\n∆x\n∆x\n∆x\n∆x→0\n∆x→0\n∆x→0\n∆x→0\ndv\ndu\ndv\n= u\n+ v\ndx\ndx\ndx\n7",
+  "formulas": [],
+  "raw": "The\nProduct Rule\nIf we divide by ∆x, we get\n∆(uv)\n∆v\n∆u\n∆v\n+ v\n+ ∆u\n∆x\n∆x\n∆x\n∆x\nIf we now let ∆x → 0, we get the derivative of uv:\nd\n∆(uv)\n∆v\n∆u\n∆v\n(uv) = lim\nlim\n+ v\n+ ∆u\nu\ndx\n∆x\n∆x\n∆x\n∆x\n∆x→0\n∆x→0\n∆v\n∆u\n∆v\n= u\nlim\n+ v lim\nlim\n∆u\nlim\n+\n∆x\n∆x\n∆x\n∆x→0\n∆x→0\n∆x→0\n∆x→0\ndv\ndu\ndv\n= u\n+ v\ndx\ndx\ndx\n7",
+  "seconds": 4.079
+}
