@@ -352,33 +352,84 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleSelectSearchResult = (hit: SearchHitItem) => {
+  const handleSelectSearchResult = async (hit: SearchHitItem) => {
     // Locate the video in the videos list
     let target = videos.find((v) => v.id === hit.videoId || v.title === hit.videoTitle);
 
-    if (!target) {
-      // If video is from mock results, construct a preview item
-      target = {
-        id: hit.videoId,
-        title: hit.videoTitle,
-        duration: '12:48',
-        durationSecs: 768,
-        selected: true,
-        entries: [
-          {
-            id: hit.segmentId,
-            timestamp: formatSecondsToTimeString(hit.timestamp),
-            seconds: hit.timestamp,
-            confidence: Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100),
-            text: hit.reason,
-            thumbnailUrl: hit.keyframeThumbnailUrl,
-          },
-        ],
-      };
-      setVideos((prev) => [target!, ...prev]);
+    const hitConfPct = Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100);
+
+    let entries = target?.entries ? [...target.entries] : [];
+
+    // If target has no entries yet, attempt to load them from backend
+    if (target && entries.length === 0) {
+      try {
+        const details = await videoApi.getVideoDetails(target.id);
+        entries = mapBackendSegmentsToEntries(details.segments || []);
+      } catch (err) {
+        console.warn('Could not fetch video segments from backend:', err);
+      }
     }
 
-    setSelectedVideo(target);
+    if (entries.length > 0) {
+      // Synchronize entries with matching search hits
+      entries = entries.map((entry) => {
+        // Direct match with the clicked search hit
+        if (entry.id === hit.segmentId || Math.abs(entry.seconds - hit.timestamp) < 2) {
+          return {
+            ...entry,
+            confidence: hitConfPct,
+            text: hit.reason || entry.text,
+          };
+        }
+        // Also sync any other hit for this video present in searchResults
+        const otherHit = searchResults.find(
+          (h) =>
+            h.videoId === hit.videoId &&
+            (h.segmentId === entry.id || Math.abs(h.timestamp - entry.seconds) < 2)
+        );
+        if (otherHit) {
+          const otherConf = Math.round(otherHit.confidence > 1 ? otherHit.confidence : otherHit.confidence * 100);
+          return {
+            ...entry,
+            confidence: otherConf,
+            text: otherHit.reason || entry.text,
+          };
+        }
+        return entry;
+      });
+    } else {
+      // Fallback: construct entry from search hit
+      entries = [
+        {
+          id: hit.segmentId,
+          timestamp: formatSecondsToTimeString(hit.timestamp),
+          seconds: hit.timestamp,
+          confidence: hitConfPct,
+          text: hit.reason,
+          thumbnailUrl: hit.keyframeThumbnailUrl,
+        },
+      ];
+    }
+
+    const updatedTarget: VideoItem = target
+      ? { ...target, entries }
+      : {
+          id: hit.videoId,
+          title: hit.videoTitle,
+          duration: '12:48',
+          durationSecs: 768,
+          selected: true,
+          entries,
+        };
+
+    setVideos((prev) => {
+      const exists = prev.some((v) => v.id === updatedTarget.id);
+      return exists
+        ? prev.map((v) => (v.id === updatedTarget.id ? updatedTarget : v))
+        : [updatedTarget, ...prev];
+    });
+
+    setSelectedVideo(updatedTarget);
     setInitialSeekSeconds(hit.timestamp);
     setActiveScreen('preview');
     showToast(`Jumped to [${formatSecondsToTimeString(hit.timestamp)}]: ${hit.videoTitle}`);

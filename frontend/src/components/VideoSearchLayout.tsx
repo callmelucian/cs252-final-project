@@ -135,11 +135,34 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                     {/* Thumbnail Frame */}
                     <div className="result-thumbnail-box" data-node-id="91:235">
                       {hit.keyframeThumbnailUrl ? (
-                        <img
-                          src={hit.keyframeThumbnailUrl}
-                          className="result-thumbnail-img"
-                          alt={hit.videoTitle}
-                        />
+                        <>
+                          <img
+                            src={hit.keyframeThumbnailUrl}
+                            className="result-thumbnail-img"
+                            alt={hit.videoTitle}
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              // Try index-based filename fallback (seg_001.jpg, seg_002.jpg, etc.)
+                              const slideIndex = Math.floor((hit.timestamp || 0) / 180) + 1;
+                              const indexFilename = `seg_${String(slideIndex).padStart(3, '0')}.jpg`;
+                              const indexUrl = `/api/v1/media/keyframes/${encodeURIComponent(hit.videoId)}/${indexFilename}`;
+
+                              if (!img.dataset.triedFallback && img.src !== indexUrl) {
+                                img.dataset.triedFallback = 'true';
+                                img.src = indexUrl;
+                              } else {
+                                img.style.display = 'none';
+                                const fallback = img.parentElement?.querySelector('.result-thumbnail-fallback');
+                                if (fallback) {
+                                  (fallback as HTMLElement).style.display = 'flex';
+                                }
+                              }
+                            }}
+                          />
+                          <div className="result-thumbnail-fallback" style={{ display: 'none' }}>
+                            <span>{hit.videoTitle}</span>
+                          </div>
+                        </>
                       ) : (
                         <div className="result-thumbnail-fallback">
                           <span>{hit.videoTitle}</span>

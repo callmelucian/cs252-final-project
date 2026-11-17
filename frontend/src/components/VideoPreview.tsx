@@ -27,8 +27,16 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   onBack,
   onToast,
 }) => {
-  const [totalSeconds, setTotalSeconds] = useState<number>(video?.durationSecs || 768);
-  const [currentSeconds, setCurrentSeconds] = useState<number>(initialSeekSeconds);
+  const entries = video?.entries || [];
+  const maxEntrySeconds = entries.reduce((max, e) => Math.max(max, e.seconds), 0);
+  const computedDuration = Math.max(
+    video?.durationSecs || 0,
+    maxEntrySeconds > 0 ? maxEntrySeconds + 180 : 0,
+    768
+  );
+
+  const [totalSeconds, setTotalSeconds] = useState<number>(computedDuration);
+  const [currentSeconds, setCurrentSeconds] = useState<number>(initialSeekSeconds || 0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
@@ -36,6 +44,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const [activeCardIndex, setActiveCardIndex] = useState<number | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
 
+  const pendingSeekRef = useRef<number | null>(initialSeekSeconds || 0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressTrackRef = useRef<HTMLDivElement>(null);
 
@@ -63,22 +72,46 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     }
   }, [videoSrc, volume, isMuted]);
 
+  const applyVideoSeek = (secs: number) => {
+    if (!videoRef.current) return;
+    try {
+      const vidDur = videoRef.current.duration;
+      if (!isNaN(vidDur) && vidDur > 0) {
+        // If physical video is shorter than the lecture timeline (e.g. test clip with mock segments),
+        // map proportionally so the video element does not seek past EOF and reset
+        if (vidDur < totalSeconds - 5) {
+          const ratio = Math.max(0, Math.min(1, secs / totalSeconds));
+          videoRef.current.currentTime = Math.min(Math.max(0, vidDur - 0.1), ratio * vidDur);
+        } else {
+          videoRef.current.currentTime = Math.min(vidDur, Math.max(0, secs));
+        }
+      } else {
+        videoRef.current.currentTime = Math.max(0, secs);
+      }
+    } catch (err) {
+      console.warn('Seek error:', err);
+    }
+  };
+
   // Synchronize state when switching video or seek point
   useEffect(() => {
-    if (video?.durationSecs) {
-      setTotalSeconds(video.durationSecs);
-    }
-    setCurrentSeconds(initialSeekSeconds || 0);
-    setIsPlaying(false);
-    setActiveCardIndex(null);
+    const maxSecs = (video?.entries || []).reduce((max, e) => Math.max(max, e.seconds), 0);
+    const dur = Math.max(video?.durationSecs || 0, maxSecs > 0 ? maxSecs + 180 : 0, 768);
+    setTotalSeconds(dur);
 
-    if (videoRef.current) {
-      try {
-        videoRef.current.currentTime = initialSeekSeconds || 0;
-        videoRef.current.pause();
-      } catch (err) {
-        console.warn('Could not set initial currentTime:', err);
-      }
+    const targetSeek = initialSeekSeconds || 0;
+    setCurrentSeconds(targetSeek);
+    setIsPlaying(false);
+    pendingSeekRef.current = targetSeek;
+
+    const initialIndex = (video?.entries || []).findIndex(
+      (e) => Math.abs(e.seconds - targetSeek) < 2
+    );
+    setActiveCardIndex(initialIndex !== -1 ? initialIndex : null);
+
+    if (videoRef.current && videoRef.current.readyState >= 1) {
+      applyVideoSeek(targetSeek);
+      pendingSeekRef.current = null;
     }
   }, [video, initialSeekSeconds]);
 
@@ -129,12 +162,13 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const seekTo = (secs: number) => {
     const clamped = Math.min(totalSeconds, Math.max(0, secs));
     setCurrentSeconds(clamped);
-    if (videoRef.current) {
-      try {
-        videoRef.current.currentTime = clamped;
-      } catch (err) {
-        console.warn('Seek error:', err);
-      }
+    applyVideoSeek(clamped);
+
+    const matchedIdx = (video?.entries || []).findIndex(
+      (e) => Math.abs(e.seconds - clamped) < 2
+    );
+    if (matchedIdx !== -1) {
+      setActiveCardIndex(matchedIdx);
     }
   };
 
@@ -205,21 +239,30 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
   const handleTimeUpdate = () => {
     if (videoRef.current) {
-      setCurrentSeconds(Math.floor(videoRef.current.currentTime));
+      const vidDur = videoRef.current.duration;
+      if (!isNaN(vidDur) && vidDur > 0 && vidDur < totalSeconds - 5) {
+        // Short test clip: map proportional video time back to lecture timeline
+        const ratio = videoRef.current.currentTime / vidDur;
+        const mappedSecs = Math.floor(ratio * totalSeconds);
+        setCurrentSeconds(mappedSecs);
+      } else {
+        setCurrentSeconds(Math.floor(videoRef.current.currentTime));
+      }
     }
   };
 
   const handleLoadedMetadata = () => {
     if (videoRef.current && videoRef.current.duration && !isNaN(videoRef.current.duration)) {
-      setTotalSeconds(Math.floor(videoRef.current.duration));
-      if (initialSeekSeconds > 0) {
-        try {
-          videoRef.current.currentTime = initialSeekSeconds;
-          setCurrentSeconds(initialSeekSeconds);
-        } catch (e) {
-          console.warn('Could not seek on loaded metadata:', e);
-        }
+      const vidDur = Math.floor(videoRef.current.duration);
+      if (vidDur > totalSeconds) {
+        setTotalSeconds(vidDur);
       }
+    }
+    const seekTarget = pendingSeekRef.current !== null ? pendingSeekRef.current : initialSeekSeconds;
+    if (seekTarget !== null && seekTarget >= 0) {
+      applyVideoSeek(seekTarget);
+      setCurrentSeconds(seekTarget);
+      pendingSeekRef.current = null;
     }
   };
 
@@ -227,8 +270,6 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     totalSeconds > 0
       ? Math.min(100, Math.max(0, (currentSeconds / totalSeconds) * 100))
       : 0;
-
-  const entries = video?.entries || [];
 
   return (
     <div className="desktop-video-preview" data-node-id="27:64" data-name="Desktop - Video Preview">
@@ -271,7 +312,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
               {video?.title || 'Lecture Video'}
             </h2>
             <p className="video-header-subtitle" data-node-id="35:16">
-              Preview playback • {video?.duration || formatTime(totalSeconds)} total duration
+              Preview playback • {formatTime(totalSeconds)} total duration
             </p>
           </div>
 
@@ -291,11 +332,16 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                   playsInline
                   onTimeUpdate={handleTimeUpdate}
                   onLoadedMetadata={handleLoadedMetadata}
+                  onCanPlay={() => {
+                    if (pendingSeekRef.current !== null) {
+                      applyVideoSeek(pendingSeekRef.current);
+                      pendingSeekRef.current = null;
+                    }
+                  }}
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
                   onEnded={() => {
                     setIsPlaying(false);
-                    setCurrentSeconds(0);
                   }}
                   onError={() => {
                     // Fall back cleanly to simulated playback if media file not on server disk
@@ -339,7 +385,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                 <div className="progress-timestamps" data-node-id="35:29">
                   <span data-node-id="35:30">{formatTime(currentSeconds)}</span>
                   <span data-node-id="35:31">
-                    {video?.duration || formatTime(totalSeconds)}
+                    {formatTime(totalSeconds)}
                   </span>
                 </div>
               </div>
@@ -460,7 +506,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                   <div className="card-header-row">
                     <span className="card-timestamp">{entry.timestamp}</span>
                     <div className="card-confidence-badge">
-                      Confidence {entry.confidence}%
+                      Confidence {Math.round(entry.confidence > 1 ? entry.confidence : entry.confidence * 100)}%
                     </div>
                   </div>
                   <p className="card-summary-text">{entry.text}</p>
