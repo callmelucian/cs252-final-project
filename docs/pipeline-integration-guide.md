@@ -302,7 +302,54 @@ The default orchestrator dynamically selects stage implementations based on envi
 
 ---
 
-## 6. Offline Pipeline Metadata Import / Export
+## 6. Testing Strategy & Test Structure
+
+The test suite is structured into three dedicated levels under `backend/tests/`:
+
+```
+backend/tests/
+├── unit/                       # Isolated stage & algorithm tests (mocked I/O)
+│   ├── test_pipeline_schemas.py
+│   ├── test_segmenter_engine.py
+│   ├── test_asr_engine.py
+│   ├── test_ocr_engine.py
+│   ├── test_embedder_engine.py
+│   ├── test_ranker_figure_boost.py
+│   ├── test_verifier_engine.py
+│   └── test_orchestrator.py
+├── integration/                # Service boundary and REST API integration tests
+│   ├── test_videos.py
+│   ├── test_metadata.py
+│   ├── test_corpora.py
+│   ├── test_jobs.py
+│   ├── test_media.py
+│   └── test_search.py
+├── e2e/                        # End-to-end multi-stage pipeline tests
+│   └── test_end_to_end_pipeline.py
+├── conftest.py                 # Shared test fixtures (FastAPI TestClient, test DB)
+└── pytest.ini                  # Root pytest configuration and marker definitions
+```
+
+### Running Tests by Category
+
+```bash
+# Run all tests (unit, integration, and e2e)
+pytest
+
+# Run only unit tests (fast, no DB or network required)
+pytest backend/tests/unit/
+
+# Run only API integration tests
+pytest backend/tests/integration/
+
+# Run only end-to-end pipeline tests
+pytest backend/tests/e2e/
+```
+
+---
+
+## 7. Offline Pipeline Metadata Import / Export
+
 
 
 If you process a video offline on a GPU cluster (e.g. Google Colab, Kaggle GPU, or private server), you can export the results directly to the canonical format:
