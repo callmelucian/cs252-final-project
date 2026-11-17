@@ -1,5 +1,10 @@
 import logging
 import time
+from dotenv import load_dotenv
+
+# Ensure environment variables are loaded prior to component initialization
+load_dotenv()
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import videos, corpora, jobs, search, media, metadata

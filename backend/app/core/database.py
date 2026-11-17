@@ -1,10 +1,16 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 # Base Directory: cs252-final-project/backend
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+# Automatically load environment variables from backend/.env or root .env
+load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR.parent / ".env")
+load_dotenv()
 
 # Storage Paths
 DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
