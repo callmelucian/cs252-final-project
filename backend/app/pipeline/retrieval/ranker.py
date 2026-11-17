@@ -2,7 +2,7 @@
 Abstract base class and default implementation for Module 9: Multimodal Score Fusion & Candidate Ranker.
 """
 from abc import ABC, abstractmethod
-from typing import List, Dict, Set
+from typing import List, Dict, Set, Optional
 from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import ScoredCandidate, CandidateRecord, QuerySchema, SearchModality
 
@@ -22,6 +22,8 @@ class BaseScoreFusionRanker(BasePipelineStage, ABC):
         query_schema: QuerySchema,
         min_confidence: float = 0.40,
         max_results: int = 5,
+        figure_type_boost: float = 1.20,
+        segment_figures_map: Optional[Dict[str, List[str]]] = None,
     ) -> List[CandidateRecord]:
         pass
 
@@ -30,7 +32,7 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
     """
     Multimodal fusion engine.
     Fuses lexical BM25 and dense vector similarities, normalizes confidence [0.0, 1.0],
-    and records contributing modalities.
+    applies categorical figure type boost (+20% default), and records contributing modalities.
     """
 
     async def process(
@@ -40,6 +42,8 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
         query_schema: QuerySchema,
         min_confidence: float = 0.40,
         max_results: int = 5,
+        figure_type_boost: float = 1.20,
+        segment_figures_map: Optional[Dict[str, List[str]]] = None,
     ) -> List[CandidateRecord]:
         aggregated_scores: Dict[str, float] = {}
         modalities_map: Dict[str, Set[SearchModality]] = {}
@@ -55,6 +59,19 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
 
         if not aggregated_scores:
             return []
+
+        # Apply figure type boost if query explicitly requests a figure type and candidate segment contains matching figures
+        if query_schema.figure_type and segment_figures_map:
+            target_fig = (
+                query_schema.figure_type.value
+                if hasattr(query_schema.figure_type, "value")
+                else str(query_schema.figure_type).lower()
+            )
+            for seg_id, score in list(aggregated_scores.items()):
+                seg_figs = [f.lower() for f in segment_figures_map.get(seg_id, [])]
+                if target_fig in seg_figs:
+                    aggregated_scores[seg_id] = score * figure_type_boost
+                    modalities_map.setdefault(seg_id, set()).add(SearchModality.VISUAL)
 
         max_score = max(aggregated_scores.values()) if aggregated_scores else 1.0
         sorted_ids = sorted(aggregated_scores.keys(), key=lambda s: aggregated_scores[s], reverse=True)
@@ -73,3 +90,4 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
                 )
 
         return candidates
+
