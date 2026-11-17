@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 from datetime import datetime, timezone
@@ -18,6 +19,8 @@ from app.schemas.video import (
 from app.schemas.common import PreprocessingMode, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
 from app.services.metadata_extractor import MetadataExtractor
+
+logger = logging.getLogger("app.services.video_service")
 
 class VideoService:
     @staticmethod
@@ -87,6 +90,11 @@ class VideoService:
 
         if background_tasks is not None:
             background_tasks.add_task(run_mock_pipeline, video_id=video.id, job_id=job.id, mode=mode_str)
+
+        logger.info(
+            f"Video uploaded: id='{video.id}', title='{video.title}', size={meta.file_size_bytes}B, "
+            f"duration={meta.duration:.2f}s, job='{job.id}', mode='{mode_str}'"
+        )
 
         return VideoUploadResponse(
             video_id=video.id,
@@ -209,4 +217,5 @@ class VideoService:
 
         db.delete(video)
         db.commit()
+        logger.info(f"Video deleted: id='{video_id}', title='{video.title}'")
         return None

@@ -1,8 +1,14 @@
-from fastapi import FastAPI
+import logging
+import time
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import videos, corpora, jobs, search, media, metadata
 from app.core.database import Base, engine, run_schema_migrations
+from app.core.logging_config import setup_logging
 import app.models  # Ensure models are loaded for table creation
+
+# Initialize centralized monitoring logger
+logger = setup_logging()
 
 # Create SQLite database tables if they do not exist
 Base.metadata.create_all(bind=engine)
@@ -13,6 +19,27 @@ app = FastAPI(
     version="1.0.0",
     description="API server for prompt-guided video retrieval and slide navigation"
 )
+
+# HTTP Request Process Monitoring Middleware
+@app.middleware("http")
+async def monitor_requests(request: Request, call_next):
+    start_time = time.perf_counter()
+    client_host = request.client.host if request.client else "unknown"
+    method = request.method
+    path = request.url.path
+
+    logger.info(f"--> {method} {path} [client={client_host}]")
+
+    try:
+        response = await call_next(request)
+        duration_ms = (time.perf_counter() - start_time) * 1000
+        logger.info(f"<-- {method} {path} {response.status_code} ({duration_ms:.2f}ms)")
+        return response
+    except Exception as exc:
+        duration_ms = (time.perf_counter() - start_time) * 1000
+        logger.error(f"<-- {method} {path} EXCEPTION after {duration_ms:.2f}ms: {exc}", exc_info=True)
+        raise
+
 
 app.add_middleware(
     CORSMiddleware,

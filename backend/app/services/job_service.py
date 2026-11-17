@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import logging
 from typing import Optional
 from fastapi import HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
@@ -6,6 +7,8 @@ from app.models.db_models import JobModel, VideoModel, generate_id
 from app.schemas.job import JobStatusResponse, ReprocessRequest, ReprocessResponse
 from app.schemas.common import JobStage
 from app.services.mock_pipeline import run_mock_pipeline
+
+logger = logging.getLogger("app.services.job_service")
 
 class JobService:
     @staticmethod
@@ -64,6 +67,8 @@ class JobService:
 
         if background_tasks is not None:
             background_tasks.add_task(run_mock_pipeline, video_id=video_id, job_id=job.id, mode=mode_str)
+
+        logger.info(f"Video reprocessing enqueued: video_id='{video_id}', job_id='{job.id}', mode='{mode_str}'")
 
         return ReprocessResponse(
             video_id=video_id,

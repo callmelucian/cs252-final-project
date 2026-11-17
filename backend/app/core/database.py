@@ -12,9 +12,10 @@ UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", BASE_DIR / "uploads"))
 KEYFRAMES_DIR = Path(os.getenv("KEYFRAMES_DIR", BASE_DIR / "keyframes"))
 INDICES_DIR = Path(os.getenv("INDICES_DIR", BASE_DIR / "indices"))
 METADATA_DIR = Path(os.getenv("METADATA_DIR", DATA_DIR / "metadata"))
+LOGS_DIR = Path(os.getenv("LOGS_DIR", DATA_DIR / "logs"))
 
 # Ensure runtime directories exist
-for directory in [DATA_DIR, UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR]:
+for directory in [DATA_DIR, UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR, LOGS_DIR]:
     directory.mkdir(parents=True, exist_ok=True)
 
 # SQLite Database URL

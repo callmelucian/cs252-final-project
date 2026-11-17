@@ -219,6 +219,7 @@ class MetadataService:
         target_path = output_path or (METADATA_DIR / f"{video.id}.json")
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_text(canonical.model_dump_json(indent=2), encoding="utf-8")
+        logger.info(f"Canonical metadata exported for video '{video.id}' -> {target_path}")
 
         return canonical
 
