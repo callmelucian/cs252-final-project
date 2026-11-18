@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import type { VideoItem } from '../types';
 import videoIconSvg from '../assets/video-icon.svg';
 import checkIconSvg from '../assets/check.svg';
@@ -136,10 +137,11 @@ export const VideoList: React.FC<VideoListProps> = ({
           ) : (
             videos.map((video) => {
               const isProcessing = video.status === 'processing';
+              const isFailed = video.status === 'failed';
               return (
                 <div
                   key={video.id}
-                  className={`video-item ${video.selected ? 'selected' : ''} ${isProcessing ? 'is-processing' : ''}`}
+                  className={`video-item ${video.selected ? 'selected' : ''} ${isProcessing ? 'is-processing' : ''} ${isFailed ? 'is-failed' : ''}`}
                   data-node-id={`video-${video.id}`}
                   data-name={video.title}
                   onClick={() => onSelectVideo(video)}
@@ -153,7 +155,17 @@ export const VideoList: React.FC<VideoListProps> = ({
                   <div className="video-info">
                     <div className="video-title">{video.title}</div>
                     <div className="video-duration">
-                      {isProcessing ? 'Processing indexing...' : video.duration}
+                      <span>{isProcessing ? 'Processing indexing...' : video.duration}</span>
+                      {isFailed && (
+                        <div
+                          className="indexing-failed-badge"
+                          aria-label="Indexing process failed"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <AlertTriangle className="warning-icon" size={13} />
+                          <span className="warning-tooltip">Indexing process failed</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -166,11 +178,17 @@ export const VideoList: React.FC<VideoListProps> = ({
                     {/* Select / Check Button */}
                     <button
                       type="button"
-                      className={`control-btn select-btn ${video.selected ? 'active' : ''} ${isProcessing ? 'disabled' : ''}`}
+                      className={`control-btn select-btn ${video.selected ? 'active' : ''} ${isProcessing || isFailed ? 'disabled' : ''}`}
                       data-node-id="63:8"
                       data-name="Select Input"
-                      title={video.selected ? 'Deselect video' : 'Select video'}
-                      disabled={isProcessing}
+                      title={
+                        isFailed
+                          ? 'Indexing failed'
+                          : video.selected
+                          ? 'Deselect video'
+                          : 'Select video'
+                      }
+                      disabled={isProcessing || isFailed}
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleCheck(video);
