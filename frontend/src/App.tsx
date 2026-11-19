@@ -18,9 +18,12 @@ function mapBackendSegmentsToEntries(segments: BackendSegmentSummary[]): Timesta
     id: seg.segment_id,
     timestamp: formatSecondsToTimeString(seg.start_time),
     seconds: seg.start_time,
-    confidence: 100,
+    endSeconds: seg.end_time,
+    endTimestamp: formatSecondsToTimeString(seg.end_time),
+    confidence: -1,
     text: seg.ocr_text_preview || 'Slide segment',
     thumbnailUrl: seg.keyframe_thumbnail_url,
+    hasFigures: seg.has_figures,
   }));
 }
 
@@ -99,15 +102,16 @@ export const App: React.FC = () => {
       }))
     );
 
-    let targetVideo = video;
+    let targetVideo = {
+      ...video,
+      entries: [], // Reset entries: browsing library without query displays empty state
+    };
 
-    if (!video.entries || video.entries.length === 0) {
+    if (!video.durationSecs) {
       try {
         const details = await videoApi.getVideoDetails(video.id);
-        const segmentEntries = mapBackendSegmentsToEntries(details.segments || []);
         targetVideo = {
-          ...video,
-          entries: segmentEntries,
+          ...targetVideo,
           duration: formatSecondsToTimeString(details.duration),
           durationSecs: details.duration,
         };
@@ -115,7 +119,7 @@ export const App: React.FC = () => {
           prev.map((v) => (v.id === video.id ? targetVideo : v))
         );
       } catch (err) {
-        console.warn('Could not fetch video segments from backend:', err);
+        console.warn('Could not fetch video details from backend:', err);
       }
     }
 
@@ -140,6 +144,11 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteVideo = async (video: VideoItem) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${video.title}"? This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
     try {
       await videoApi.deleteVideo(video.id);
     } catch (e) {
@@ -356,68 +365,52 @@ export const App: React.FC = () => {
     // Locate the video in the videos list
     let target = videos.find((v) => v.id === hit.videoId || v.title === hit.videoTitle);
 
-    const hitConfPct = Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100);
+    // Strictly filter searchResults to matched moments belonging to THIS video only!
+    const matchingHitsForThisVideo = searchResults
+      .filter((h) => h.videoId === hit.videoId || h.videoTitle === hit.videoTitle)
+      .sort((a, b) => a.timestamp - b.timestamp);
 
-    let entries = target?.entries ? [...target.entries] : [];
+    const entries: TimestampEntry[] = matchingHitsForThisVideo.map((h) => {
+      const confPct = Math.round(h.confidence > 1 ? h.confidence : h.confidence * 100);
+      return {
+        id: h.segmentId,
+        timestamp: formatSecondsToTimeString(h.timestamp),
+        seconds: h.timestamp,
+        endSeconds: h.endTimestamp,
+        endTimestamp: h.endTimestamp ? formatSecondsToTimeString(h.endTimestamp) : undefined,
+        confidence: confPct,
+        text: h.reason || (h.evidence?.speechSnippet || h.evidence?.slideSnippet || 'Matched query moment'),
+        thumbnailUrl: h.keyframeThumbnailUrl,
+        evidence: h.evidence,
+      };
+    });
 
-    // If target has no entries yet, attempt to load them from backend
-    if (target && entries.length === 0) {
+    // If target has no duration, attempt to fetch details for duration
+    let durationSecs = target?.durationSecs;
+    let durationStr = target?.duration;
+    if (!durationSecs && target) {
       try {
         const details = await videoApi.getVideoDetails(target.id);
-        entries = mapBackendSegmentsToEntries(details.segments || []);
+        if (details.duration) {
+          durationSecs = Math.floor(details.duration);
+          durationStr = formatSecondsToTimeString(durationSecs);
+        }
       } catch (err) {
-        console.warn('Could not fetch video segments from backend:', err);
+        console.warn('Could not fetch video details from backend:', err);
       }
     }
 
-    if (entries.length > 0) {
-      // Synchronize entries with matching search hits
-      entries = entries.map((entry) => {
-        // Direct match with the clicked search hit
-        if (entry.id === hit.segmentId || Math.abs(entry.seconds - hit.timestamp) < 2) {
-          return {
-            ...entry,
-            confidence: hitConfPct,
-            text: hit.reason || entry.text,
-          };
-        }
-        // Also sync any other hit for this video present in searchResults
-        const otherHit = searchResults.find(
-          (h) =>
-            h.videoId === hit.videoId &&
-            (h.segmentId === entry.id || Math.abs(h.timestamp - entry.seconds) < 2)
-        );
-        if (otherHit) {
-          const otherConf = Math.round(otherHit.confidence > 1 ? otherHit.confidence : otherHit.confidence * 100);
-          return {
-            ...entry,
-            confidence: otherConf,
-            text: otherHit.reason || entry.text,
-          };
-        }
-        return entry;
-      });
-    } else {
-      // Fallback: construct entry from search hit
-      entries = [
-        {
-          id: hit.segmentId,
-          timestamp: formatSecondsToTimeString(hit.timestamp),
-          seconds: hit.timestamp,
-          confidence: hitConfPct,
-          text: hit.reason,
-          thumbnailUrl: hit.keyframeThumbnailUrl,
-        },
-      ];
-    }
+    const fallbackDur = hit.endTimestamp || hit.timestamp + 60;
+    const finalDurationSecs = durationSecs || fallbackDur;
+    const finalDurationStr = durationStr || formatSecondsToTimeString(finalDurationSecs);
 
     const updatedTarget: VideoItem = target
-      ? { ...target, entries }
+      ? { ...target, duration: finalDurationStr, durationSecs: finalDurationSecs, entries }
       : {
           id: hit.videoId,
           title: hit.videoTitle,
-          duration: '12:48',
-          durationSecs: 768,
+          duration: finalDurationStr,
+          durationSecs: finalDurationSecs,
           selected: true,
           entries,
         };

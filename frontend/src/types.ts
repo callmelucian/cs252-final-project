@@ -4,9 +4,13 @@ export interface TimestampEntry {
   id: string;
   timestamp: string;
   seconds: number;
+  endSeconds?: number;
+  endTimestamp?: string;
   confidence: number;
   text: string;
   thumbnailUrl?: string;
+  hasFigures?: boolean;
+  evidence?: ChatEvidence;
 }
 
 export interface VideoItem {

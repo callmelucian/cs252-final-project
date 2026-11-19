@@ -31,8 +31,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const maxEntrySeconds = entries.reduce((max, e) => Math.max(max, e.seconds), 0);
   const computedDuration = Math.max(
     video?.durationSecs || 0,
-    maxEntrySeconds > 0 ? maxEntrySeconds + 180 : 0,
-    768
+    maxEntrySeconds > 0 ? maxEntrySeconds + 60 : 0
   );
 
   const [totalSeconds, setTotalSeconds] = useState<number>(computedDuration);
@@ -96,7 +95,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   // Synchronize state when switching video or seek point
   useEffect(() => {
     const maxSecs = (video?.entries || []).reduce((max, e) => Math.max(max, e.seconds), 0);
-    const dur = Math.max(video?.durationSecs || 0, maxSecs > 0 ? maxSecs + 180 : 0, 768);
+    const dur = Math.max(video?.durationSecs || 0, maxSecs > 0 ? maxSecs + 60 : 0);
     setTotalSeconds(dur);
 
     const targetSeek = initialSeekSeconds || 0;
@@ -104,9 +103,11 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     setIsPlaying(false);
     pendingSeekRef.current = targetSeek;
 
-    const initialIndex = (video?.entries || []).findIndex(
-      (e) => Math.abs(e.seconds - targetSeek) < 2
-    );
+    const initialIndex = (video?.entries || []).findIndex((e) => {
+      const start = e.seconds;
+      const end = e.endSeconds ?? (start + 60);
+      return targetSeek >= start && targetSeek < end;
+    });
     setActiveCardIndex(initialIndex !== -1 ? initialIndex : null);
 
     if (videoRef.current && videoRef.current.readyState >= 1) {
@@ -164,12 +165,12 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     setCurrentSeconds(clamped);
     applyVideoSeek(clamped);
 
-    const matchedIdx = (video?.entries || []).findIndex(
-      (e) => Math.abs(e.seconds - clamped) < 2
-    );
-    if (matchedIdx !== -1) {
-      setActiveCardIndex(matchedIdx);
-    }
+    const matchedIdx = (video?.entries || []).findIndex((e) => {
+      const start = e.seconds;
+      const end = e.endSeconds ?? (start + 60);
+      return clamped >= start && clamped < end;
+    });
+    setActiveCardIndex(matchedIdx !== -1 ? matchedIdx : null);
   };
 
   const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -240,13 +241,23 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const handleTimeUpdate = () => {
     if (videoRef.current) {
       const vidDur = videoRef.current.duration;
+      let sec = 0;
       if (!isNaN(vidDur) && vidDur > 0 && vidDur < totalSeconds - 5) {
         // Short test clip: map proportional video time back to lecture timeline
         const ratio = videoRef.current.currentTime / vidDur;
-        const mappedSecs = Math.floor(ratio * totalSeconds);
-        setCurrentSeconds(mappedSecs);
+        sec = Math.floor(ratio * totalSeconds);
       } else {
-        setCurrentSeconds(Math.floor(videoRef.current.currentTime));
+        sec = Math.floor(videoRef.current.currentTime);
+      }
+      setCurrentSeconds(sec);
+
+      const matchedIdx = (video?.entries || []).findIndex((e) => {
+        const start = e.seconds;
+        const end = e.endSeconds ?? (start + 60);
+        return sec >= start && sec < end;
+      });
+      if (matchedIdx !== -1) {
+        setActiveCardIndex(matchedIdx);
       }
     }
   };
@@ -473,7 +484,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
           <div className="content-header" data-node-id="35:46">
             <div className="content-title-block" data-node-id="35:47">
               <h2 className="content-main-title" data-node-id="35:48">
-                Timestamped Content
+                {entries.length > 0 ? 'Matched Moments' : 'Timestamped Content'}
               </h2>
               <p className="content-sub-title" data-node-id="35:49">
                 {video?.title || 'Lecture Video'}
@@ -481,10 +492,10 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             </div>
             <div className="content-meta-block" data-node-id="35:50">
               <p className="content-meta-entries" data-node-id="35:51">
-                {entries.length} entries
+                {entries.length} {entries.length === 1 ? 'moment' : 'moments'}
               </p>
               <p className="content-meta-status" data-node-id="35:52">
-                Static preview
+                {entries.length > 0 ? 'Query matches' : 'No active query'}
               </p>
             </div>
           </div>
@@ -493,7 +504,10 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
           <div className="content-cards-list" data-node-id="35:53">
             {entries.length === 0 ? (
               <div className="empty-entries-state">
-                No timestamped segments generated for this lecture yet.
+                <p className="empty-entries-title">No search query active</p>
+                <p className="empty-entries-desc">
+                  Search for a topic, equation, or spoken keyword in the Search screen to view matched moments for this lecture.
+                </p>
               </div>
             ) : (
               entries.map((entry, idx) => (
@@ -504,12 +518,41 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                   onClick={() => handleCardClick(idx, entry.seconds, entry.timestamp)}
                 >
                   <div className="card-header-row">
-                    <span className="card-timestamp">{entry.timestamp}</span>
+                    <span className="card-timestamp">
+                      {entry.timestamp}{entry.endTimestamp ? ` – ${entry.endTimestamp}` : ''}
+                    </span>
                     <div className="card-confidence-badge">
-                      Confidence {Math.round(entry.confidence > 1 ? entry.confidence : entry.confidence * 100)}%
+                      {entry.confidence >= 0
+                        ? `Confidence ${Math.round(entry.confidence > 1 ? entry.confidence : entry.confidence * 100)}%`
+                        : 'Extracted'}
                     </div>
                   </div>
                   <p className="card-summary-text">{entry.text}</p>
+                  {(entry.evidence?.speechSnippet || entry.evidence?.slideSnippet) && (
+                    <div
+                      className="card-evidence-box"
+                      style={{
+                        marginTop: '8px',
+                        paddingTop: '8px',
+                        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                        fontSize: '12px',
+                        color: '#9ca3af',
+                      }}
+                    >
+                      {entry.evidence.speechSnippet && (
+                        <p style={{ margin: '0 0 4px 0', display: 'flex', gap: '6px' }}>
+                          <span>🎙️</span>
+                          <span style={{ fontStyle: 'italic', color: '#d1d5db' }}>{entry.evidence.speechSnippet}</span>
+                        </p>
+                      )}
+                      {entry.evidence.slideSnippet && (
+                        <p style={{ margin: 0, display: 'flex', gap: '6px' }}>
+                          <span>📝</span>
+                          <span style={{ fontStyle: 'italic', color: '#d1d5db' }}>{entry.evidence.slideSnippet}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))
             )}
