@@ -97,6 +97,8 @@ def test_faster_whisper_mocked_transcription(tmp_path):
         str(dummy_mp4),
         word_timestamps=True,
         language="en",
+        beam_size=1,
+        vad_filter=True,
     )
 
 

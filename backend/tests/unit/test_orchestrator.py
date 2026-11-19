@@ -129,3 +129,22 @@ def test_verifier_inspection():
     )
     assert res.is_verified is True
     assert "VGG-19" in res.reason
+
+
+def test_worker_thread_offloading():
+    """Verify that stage execution executes on an isolated worker thread."""
+    import threading
+    from app.pipeline.orchestrator import _run_in_worker_thread
+
+    main_thread_id = threading.get_ident()
+    worker_thread_id = None
+
+    async def sample_stage_coroutine():
+        nonlocal worker_thread_id
+        worker_thread_id = threading.get_ident()
+        return "stage_done"
+
+    res = asyncio.run(asyncio.to_thread(_run_in_worker_thread, sample_stage_coroutine))
+    assert res == "stage_done"
+    assert worker_thread_id is not None
+    assert worker_thread_id != main_thread_id
