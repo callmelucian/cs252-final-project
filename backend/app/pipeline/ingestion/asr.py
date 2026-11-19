@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, List, Optional, Union
@@ -103,6 +104,12 @@ def resolve_asr_device(requested: Optional[str] = None) -> str:
     dev = (requested or os.getenv("ASR_DEVICE", "cpu")).strip().lower()
     if dev in ("gpu", "cuda"):
         try:
+            import ctranslate2
+            if ctranslate2.get_cuda_device_count() > 0:
+                return "cuda"
+        except Exception:
+            pass
+        try:
             import torch
             if torch.cuda.is_available():
                 return "cuda"
@@ -182,6 +189,25 @@ class FasterWhisperASREngine(BaseASREngine):
     def _ensure_model(self) -> None:
         if self._model is not None:
             return
+
+        # Preload PyTorch CUDA dynamic libraries and ensure Linux site-packages CUDA dirs are discoverable
+        if self._device == "cuda":
+            if sys.platform.startswith("linux"):
+                try:
+                    import site
+                    for sp in site.getsitepackages():
+                        for sub in ("nvidia/cublas/lib", "nvidia/cudnn/lib", "torch/lib"):
+                            p = os.path.join(sp, *sub.split("/"))
+                            if os.path.isdir(p) and p not in os.environ.get("LD_LIBRARY_PATH", ""):
+                                cur = os.environ.get("LD_LIBRARY_PATH", "")
+                                os.environ["LD_LIBRARY_PATH"] = f"{p}:{cur}" if cur else p
+                except Exception:
+                    pass
+            try:
+                import torch
+            except ImportError:
+                pass
+
         try:
             from faster_whisper import WhisperModel
         except ImportError as exc:
@@ -197,11 +223,26 @@ class FasterWhisperASREngine(BaseASREngine):
             self._device,
             compute_type,
         )
-        self._model = WhisperModel(
-            self._model_size,
-            device=self._device,
-            compute_type=compute_type,
-        )
+        try:
+            self._model = WhisperModel(
+                self._model_size,
+                device=self._device,
+                compute_type=compute_type,
+            )
+        except Exception as exc:
+            if self._device == "cuda":
+                logger.warning(
+                    "Failed to initialize faster-whisper on CUDA (%s). Falling back to CPU int8...",
+                    exc,
+                )
+                self._device = "cpu"
+                self._model = WhisperModel(
+                    self._model_size,
+                    device="cpu",
+                    compute_type="int8",
+                )
+            else:
+                raise
 
     async def process(
         self,
@@ -217,10 +258,15 @@ class FasterWhisperASREngine(BaseASREngine):
         if target_lang.lower() in ("auto", "none", ""):
             target_lang = None
 
+        beam_size = int(os.getenv("ASR_BEAM_SIZE", "1"))
+        vad_filter = os.getenv("ASR_VAD_FILTER", "1").lower() in ("1", "true", "yes")
+
         segments_iter, info = self._model.transcribe(
             audio_target,
             word_timestamps=True,
             language=target_lang,
+            beam_size=beam_size,
+            vad_filter=vad_filter,
         )
 
         words: List[TimedWordRecord] = []

@@ -267,9 +267,18 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
         )
         manager.detect_scenes(video, frame_skip=skip, show_progress=False)
 
+        def _get_sec(tc) -> float:
+            sec = getattr(tc, "seconds", None)
+            if isinstance(sec, (int, float)):
+                return float(sec)
+            get_sec = getattr(tc, "get_seconds", None)
+            if callable(get_sec):
+                return float(get_sec())
+            return 0.0
+
         scene_list = manager.get_scene_list(start_in_scene=True)
-        starts = [float(s.get_seconds()) for s, _ in scene_list[1:]]
-        duration = float(video.duration.get_seconds())
+        starts = [_get_sec(s) for s, _ in scene_list[1:]]
+        duration = _get_sec(video.duration)
 
         bounds = [0.0] + starts + [duration]
         segments: List[SegmentRecord] = []

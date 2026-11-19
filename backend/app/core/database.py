@@ -12,13 +12,28 @@ load_dotenv(BASE_DIR / ".env")
 load_dotenv(BASE_DIR.parent / ".env")
 load_dotenv()
 
-# Storage Paths
-DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
-UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", BASE_DIR / "uploads"))
-KEYFRAMES_DIR = Path(os.getenv("KEYFRAMES_DIR", BASE_DIR / "keyframes"))
-INDICES_DIR = Path(os.getenv("INDICES_DIR", BASE_DIR / "indices"))
-METADATA_DIR = Path(os.getenv("METADATA_DIR", DATA_DIR / "metadata"))
-LOGS_DIR = Path(os.getenv("LOGS_DIR", DATA_DIR / "logs"))
+def _resolve_storage_path(env_var: str, default_subpath: str) -> Path:
+    raw = os.getenv(env_var)
+    if not raw:
+        return (BASE_DIR / default_subpath).resolve()
+    p = Path(raw)
+    if p.is_absolute():
+        return p
+    # If the relative path explicitly starts with "backend", resolve from project root
+    parts = p.parts
+    if parts and parts[0] == "backend":
+        return (BASE_DIR.parent / p).resolve()
+    # Otherwise, always anchor relative paths to BASE_DIR (backend/)
+    return (BASE_DIR / p).resolve()
+
+
+# Storage Paths (strictly anchored within backend/ unless an explicit absolute path is provided)
+DATA_DIR = _resolve_storage_path("DATA_DIR", "data")
+UPLOADS_DIR = _resolve_storage_path("UPLOADS_DIR", "uploads")
+KEYFRAMES_DIR = _resolve_storage_path("KEYFRAMES_DIR", "keyframes")
+INDICES_DIR = _resolve_storage_path("INDICES_DIR", "indices")
+METADATA_DIR = _resolve_storage_path("METADATA_DIR", "data/metadata")
+LOGS_DIR = _resolve_storage_path("LOGS_DIR", "data/logs")
 
 # Ensure runtime directories exist
 for directory in [DATA_DIR, UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR, LOGS_DIR]:
@@ -26,7 +41,22 @@ for directory in [DATA_DIR, UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DI
 
 # SQLite Database URL
 DB_PATH = DATA_DIR / "lecture_nav.db"
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DB_PATH}")
+raw_db_url = os.getenv("DATABASE_URL")
+if not raw_db_url:
+    DATABASE_URL = f"sqlite:///{DB_PATH}"
+elif raw_db_url.startswith("sqlite:///") and not raw_db_url.startswith("sqlite:////") and ":\\" not in raw_db_url:
+    rel_sqlite_path = raw_db_url.replace("sqlite:///", "", 1)
+    p_db = Path(rel_sqlite_path)
+    if not p_db.is_absolute():
+        if p_db.parts and p_db.parts[0] == "backend":
+            resolved_db = (BASE_DIR.parent / p_db).resolve()
+        else:
+            resolved_db = (BASE_DIR / p_db).resolve()
+        DATABASE_URL = f"sqlite:///{resolved_db.as_posix()}"
+    else:
+        DATABASE_URL = raw_db_url
+else:
+    DATABASE_URL = raw_db_url
 
 engine = create_engine(
     DATABASE_URL,
@@ -38,7 +68,10 @@ engine = create_engine(
 def set_sqlite_pragma(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.execute("PRAGMA journal_mode=WAL")
+    try:
+        cursor.execute("PRAGMA journal_mode=WAL")
+    except Exception:
+        cursor.execute("PRAGMA journal_mode=DELETE")
     cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

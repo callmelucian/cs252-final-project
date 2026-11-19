@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 from typing import Optional
 
-from app.core.database import LOGS_DIR
+from app.core.database import LOGS_DIR, BASE_DIR
 
 DEFAULT_LOG_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
 DEFAULT_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -44,7 +44,12 @@ def setup_logging(
     root_logger.addHandler(console_handler)
 
     # Rotating File Handler
-    target_dir = log_dir or Path(os.getenv("LOGS_DIR", str(LOGS_DIR)))
+    env_logs_dir = os.getenv("LOGS_DIR")
+    if env_logs_dir:
+        p = Path(env_logs_dir)
+        target_dir = log_dir or (p if p.is_absolute() else (BASE_DIR / p).resolve())
+    else:
+        target_dir = log_dir or LOGS_DIR
     if log_to_file:
         try:
             target_dir.mkdir(parents=True, exist_ok=True)

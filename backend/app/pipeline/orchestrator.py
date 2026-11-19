@@ -91,6 +91,11 @@ def get_default_verifier_stage() -> BaseVLMVerifier:
     return DefaultVLMVerifier()
 
 
+def _run_in_worker_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Executes an async stage process coroutine in an isolated thread worker with its own event loop."""
+    return asyncio.run(coro_fn(*args, **kwargs))
+
+
 class PipelineOrchestrator:
     """
     Central orchestrator coordinating offline video ingestion and online query retrieval.
@@ -171,12 +176,12 @@ class PipelineOrchestrator:
             job.detail_message = "Detecting visual scene boundaries and extracting slide keyframes..."
             db.commit()
 
-            segments_task = asyncio.create_task(
-                self.segmenter.process(
-                    video_path=video_path,
-                    keyframe_dir=keyframe_dir,
-                    video_id=video_id,
-                )
+            segments_task = asyncio.to_thread(
+                _run_in_worker_thread,
+                self.segmenter.process,
+                video_path=video_path,
+                keyframe_dir=keyframe_dir,
+                video_id=video_id,
             )
 
             # Stage 2: Audio Transcription (runs concurrently with video segmentation)
@@ -185,11 +190,13 @@ class PipelineOrchestrator:
             job.detail_message = "Running speech-to-text recognition (ASR)..."
             db.commit()
 
-            asr_task = asyncio.create_task(
-                self.asr.process(audio_input=video_path)
+            asr_task = asyncio.to_thread(
+                _run_in_worker_thread,
+                self.asr.process,
+                audio_input=video_path,
             )
 
-            logger.info(f"[Stages 1&2 Start] Running concurrent Visual Segmentation and ASR...")
+            logger.info(f"[Stages 1&2 Start] Running concurrent Visual Segmentation and ASR in background threadpool...")
             # Await both parallel stages
             segments, asr_result = await asyncio.gather(segments_task, asr_task)
             parallel_duration = time.perf_counter() - t_parallel
@@ -207,14 +214,20 @@ class PipelineOrchestrator:
             job.detail_message = "Running optical character recognition and formula parsing..."
             db.commit()
 
-            logger.info(f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments)} keyframes...")
-            ocr_results = []
-            for seg in segments:
-                ocr_res = await self.ocr.process(
-                    keyframe_image=seg.keyframe_path,
-                    slide_index=seg.index,
-                )
-                ocr_results.append(ocr_res)
+            logger.info(f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments)} keyframes in worker thread...")
+            def _run_ocr_batch():
+                async def _inner():
+                    results = []
+                    for seg in segments:
+                        ocr_res = await self.ocr.process(
+                            keyframe_image=seg.keyframe_path,
+                            slide_index=seg.index,
+                        )
+                        results.append(ocr_res)
+                    return results
+                return asyncio.run(_inner())
+
+            ocr_results = await asyncio.to_thread(_run_ocr_batch)
 
             # Stage 4: Figure and Chart Detection
             job.status = "figure_detection"
@@ -222,14 +235,20 @@ class PipelineOrchestrator:
             job.detail_message = "Detecting charts, diagrams, tables, and visual figures..."
             db.commit()
 
-            logger.info(f"[Stage 4/5: Figures Start] Running figure/table detection on {len(segments)} keyframes...")
-            figure_results = []
-            for seg in segments:
-                figs = await self.figures.process(
-                    keyframe_image=seg.keyframe_path,
-                    slide_index=seg.index,
-                )
-                figure_results.append(figs)
+            logger.info(f"[Stage 4/5: Figures Start] Running figure/table detection on {len(segments)} keyframes in worker thread...")
+            def _run_figures_batch():
+                async def _inner():
+                    results = []
+                    for seg in segments:
+                        figs = await self.figures.process(
+                            keyframe_image=seg.keyframe_path,
+                            slide_index=seg.index,
+                        )
+                        results.append(figs)
+                    return results
+                return asyncio.run(_inner())
+
+            figure_results = await asyncio.to_thread(_run_figures_batch)
 
             ocr_figs_duration = time.perf_counter() - t_ocr_figs
             total_blocks = sum(len(o.blocks) for o in ocr_results)
@@ -245,12 +264,11 @@ class PipelineOrchestrator:
             job.progress_percent = 95
             job.detail_message = "Computing dense embeddings and updating search indices..."
             db.commit()
-            logger.info(f"[Stage 5/5: Indexing Start] Computing 384-d dense embeddings for {len(segments)} slides...")
+            logger.info(f"[Stage 5/5: Indexing Start] Computing 384-d dense embeddings for {len(segments)} slides in worker thread...")
 
             created_segments: List[SegmentModel] = []
             seg_ids: List[str] = []
             seg_texts: List[str] = []
-            embeddings_list: List[List[float]] = []
 
             for idx, seg in enumerate(segments):
                 seg_id = generate_id("seg")
@@ -302,14 +320,20 @@ class PipelineOrchestrator:
                         combined_text = f"Slide {seg.index}: visual figure / diagram"
                 seg_texts.append(combined_text)
 
-                # Compute dense embedding
-                emb_record = await self.embedder.process(text=combined_text, dimension=384)
-                embeddings_list.append(emb_record.embedding)
+            # Compute dense embeddings and build indices in worker thread
+            def _embed_and_index_batch():
+                async def _inner():
+                    embs = []
+                    for txt in seg_texts:
+                        rec = await self.embedder.process(text=txt, dimension=384)
+                        embs.append(rec.embedding)
+                    embeddings_matrix = np.array(embs, dtype=np.float32)
+                    index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=384)
+                    index_mgr.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings_matrix)
+                    return embs
+                return asyncio.run(_inner())
 
-            # Add to FAISS and BM25 search indices
-            embeddings_matrix = np.array(embeddings_list, dtype=np.float32)
-            index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=384)
-            index_mgr.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings_matrix)
+            embeddings_list = await asyncio.to_thread(_embed_and_index_batch)
             index_duration = time.perf_counter() - t_index
             logger.info(
                 f"[Stage 5 Complete] Built FAISS & BM25 search indices for {len(created_segments)} slides in {index_duration:.2f}s."
