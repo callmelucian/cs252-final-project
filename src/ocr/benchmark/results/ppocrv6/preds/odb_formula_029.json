@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_029",
+  "text": "-2x2\n+x3\n= 0\nx1\n-21\n2x2\n-8x3\n= 8\n8\n-3x2\n+13x3 = -9\n-3 13-9\nChanging the coefficient of x2 from 2 to 1.\n• The purpose of this step is to simplify the calculation in the next\nsteps.\n• To do it, we multiply the 2nd equation by ½.\nx1 −2x2\n+x3\n= 0\n-21\nx2\n-4x3\n= 4\n-4\n4\n-3x2\n+13x3\n= -9\n-3 13-9",
+  "formulas": [],
+  "raw": "-2x2\n+x3\n= 0\nx1\n-21\n2x2\n-8x3\n= 8\n8\n-3x2\n+13x3 = -9\n-3 13-9\nChanging the coefficient of x2 from 2 to 1.\n• The purpose of this step is to simplify the calculation in the next\nsteps.\n• To do it, we multiply the 2nd equation by ½.\nx1 −2x2\n+x3\n= 0\n-21\nx2\n-4x3\n= 4\n-4\n4\n-3x2\n+13x3\n= -9\n-3 13-9",
+  "seconds": 6.001
+}

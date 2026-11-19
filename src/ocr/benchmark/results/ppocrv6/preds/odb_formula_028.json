@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_028",
+  "text": "Copyright © The McGraw-Hill Companies, Inc. Permission required for reproduction or display.\nExample: Symbol Table\nName\nType\nOffset\nScope\ninG1oba1\nint\n0\nglobal\ninLocal\nint\n0\nmain\noutLoca1A\nint\n-1\nmain\noutLoca1B\nint\n-2\nmain\n12-28",
+  "formulas": [],
+  "raw": "Copyright © The McGraw-Hill Companies, Inc. Permission required for reproduction or display.\nExample: Symbol Table\nName\nType\nOffset\nScope\ninG1oba1\nint\n0\nglobal\ninLocal\nint\n0\nmain\noutLoca1A\nint\n-1\nmain\noutLoca1B\nint\n-2\nmain\n12-28",
+  "seconds": 5.005
+}

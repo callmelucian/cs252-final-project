@@ -1,0 +1,11 @@
+{
+  "id": "odb_formula_017",
+  "text": "Example 1 - Solution \n\ncont'd \n\nFurther applications of the Product Rule give \n\n \n\nIn fact, each successive differentiation adds another term   ,so \n\n\n\n ",
+  "formulas": [
+    "f^{\\prime\\prime\\prime}(x)=(x+3)e^{x}\\qquad f^{(4)}(x)=(x+4)e^{x}",
+    "e^{X}",
+    "f^{(n)}(x)=(x+n)e^{x}"
+  ],
+  "raw": "# Example 1 - Solution \n\ncont'd \n\nFurther applications of the Product Rule give \n\n$$f^{\\prime\\prime\\prime}(x)=(x+3)e^{x}\\qquad f^{(4)}(x)=(x+4)e^{x}$$\n\nIn fact, each successive differentiation adds another term $e^{X}$ ,so \n\n\n\n$$f^{(n)}(x)=(x+n)e^{x}$$",
+  "seconds": 27.088
+}

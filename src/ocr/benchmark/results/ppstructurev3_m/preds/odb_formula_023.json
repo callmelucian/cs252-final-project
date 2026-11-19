@@ -1,0 +1,9 @@
+{
+  "id": "odb_formula_023",
+  "text": "HOW TO PARTICIPATE?\n\n• Each STUDENT individually;\n\n• Views other groups’ video and live presentations;• Gives comments to other groups;• Rates other groups’ work;\n\n• During tutorials;• Each group should attend   tutorials;• Each group should present and lead a discussion session;• Each student shall participate in Q&A;",
+  "formulas": [
+    ">=66\\%"
+  ],
+  "raw": "# HOW TO PARTICIPATE?\n\n• Each STUDENT individually;\n\n• Views other groups’ video and live presentations;• Gives comments to other groups;• Rates other groups’ work;\n\n• During tutorials;• Each group should attend $>=66\\%$ tutorials;• Each group should present and lead a discussion session;• Each student shall participate in Q&A;",
+  "seconds": 19.46
+}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_033",
+  "text": "The\nQuotient Rule\nSO\n∆u\n∆v\nv\nu\nd\n∆(u/v)\n∆x\n∆x\nu\nlim\nlim\ndx\n∆x\nv(v + ∆v)\nv\n∆x→0\n∆x→0\nAs ∆x → 0, ∆v → 0 also, because v = g(x) is differentiable\nand therefore continuous.\nThus, using the Limit Laws, we get\n∆u\n∆v\ndu\ndv\nv lim\n- u lim\nv\nu\nd\n∆x\n∆x\ndx\ndx\nu\n∆x→0\n∆x→0\nv lim (v + ∆v)\nv²\ndx\nv\n∆x→0\n15",
+  "formulas": [],
+  "raw": "The\nQuotient Rule\nSO\n∆u\n∆v\nv\nu\nd\n∆(u/v)\n∆x\n∆x\nu\nlim\nlim\ndx\n∆x\nv(v + ∆v)\nv\n∆x→0\n∆x→0\nAs ∆x → 0, ∆v → 0 also, because v = g(x) is differentiable\nand therefore continuous.\nThus, using the Limit Laws, we get\n∆u\n∆v\ndu\ndv\nv lim\n- u lim\nv\nu\nd\n∆x\n∆x\ndx\ndx\nu\n∆x→0\n∆x→0\nv lim (v + ∆v)\nv²\ndx\nv\n∆x→0\n15",
+  "seconds": 5.185
+}

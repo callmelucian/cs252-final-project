@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_005__res240",
+  "text": "Example 6 – Solution \n\ncont'd \n\nNote that    But we are given that     and \n\n\n\n \n\nSince   . J, s is the antiderivative of v:\n\n \n\nThis gives   ! We are given that   and the required position function is \n\n ",
+  "formulas": [
+    "v(0)=C",
+    "v(0)=-6,50",
+    "C=-6",
+    "V(t)=3t^{2}+4t-6",
+    "v(t)=s^{\\prime}(t)",
+    "\\ (t)=3\\frac{t^{3}}{3}+4\\frac{t^{2}}{2}-6t+D=t^{3}+2t^{2}-6t+D",
+    "s(0)=D",
+    "s(0)=9,\\ {\\ S}0\\ vec=9",
+    "s(t)=t^{3}+2t^{2}-6t+9"
+  ],
+  "raw": "# Example 6 – Solution \n\ncont'd \n\nNote that $v(0)=C$  But we are given that $v(0)=-6,50$ $C=-6$ and \n\n\n\n$$V(t)=3t^{2}+4t-6$$\n\nSince $v(t)=s^{\\prime}(t)$ . J, s is the antiderivative of v:\n\n$$\\ (t)=3\\frac{t^{3}}{3}+4\\frac{t^{2}}{2}-6t+D=t^{3}+2t^{2}-6t+D $$\n\nThis gives $s(0)=D$ ! We are given that $s(0)=9,\\ {\\ S}0\\ vec=9$ and the required position function is \n\n$$s(t)=t^{3}+2t^{2}-6t+9$$",
+  "seconds": 9.515
+}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_009__video480",
+  "text": "SOLUTIONS OF NONHOMOGENEOUS SYSTEMS\nWhen a nonhomogeneous linear system has many\nsolutions, the general solution can be written in\nparametric vector form as one vector plus an arbitrary\nlinear combination of vectors that satisfy the\ncorresponding homogeneous system.\nExample 3 : Describe all solutions of Ax = b, where\n3\n5\n-4\n7\nA =\n-3\n-2\n4\nand b =\n-1\n6\n1 -8\n-4\n© 2016 Pearson Education, Inc.\nSlide 1.5-8",
+  "formulas": [],
+  "raw": "SOLUTIONS OF NONHOMOGENEOUS SYSTEMS\nWhen a nonhomogeneous linear system has many\nsolutions, the general solution can be written in\nparametric vector form as one vector plus an arbitrary\nlinear combination of vectors that satisfy the\ncorresponding homogeneous system.\nExample 3 : Describe all solutions of Ax = b, where\n3\n5\n-4\n7\nA =\n-3\n-2\n4\nand b =\n-1\n6\n1 -8\n-4\n© 2016 Pearson Education, Inc.\nSlide 1.5-8",
+  "seconds": 2.082
+}

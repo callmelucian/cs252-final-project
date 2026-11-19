@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_007",
+  "text": "Slope \n\n \n\n• Order of points 1 and 2 not critical, but keeping them together is \n\n\n\nPoints may lie in any quadrant:slope will work out \n\nLeibniz notation for derivative based on   the derivative is written dy/dx \n\n   \n",
+  "formulas": [
+    "\\begin{aligned}&\\bullet\\mathsf{S l o p e}=\\mathsf{r i s e/r u n}\\\\&\\bullet\\quad=\\varDelta y/\\varDelta x\\\\&\\bullet\\quad=(y_2-y_1)/(x_2-x_1)\\\\ \\end{aligned}",
+    "\\varDelta y/\\varDelta x,"
+  ],
+  "raw": "## Slope \n\n$$\\begin{aligned}&\\bullet\\mathsf{S l o p e}=\\mathsf{r i s e/r u n}\\\\&\\bullet\\quad=\\varDelta y/\\varDelta x\\\\&\\bullet\\quad=(y_2-y_1)/(x_2-x_1)\\\\ \\end{aligned}$$\n\n• Order of points 1 and 2 not critical, but keeping them together is \n\n\n\nPoints may lie in any quadrant:slope will work out \n\nLeibniz notation for derivative based on $\\varDelta y/\\varDelta x,$ the derivative is written dy/dx \n\n<div style=\"text-align: center;\"><img src=\"imgs/img_in_image_box_1050_362_1945_1253.jpg\" alt=\"Image\" width=\"44%\" /></div>\n",
+  "seconds": 29.669
+}

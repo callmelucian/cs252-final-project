@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_021",
+  "text": "7.6 For Reference:\nSecond- and Third-Order Determinants\nCramer's Rule for Linear Systems of Three Equations\na11xχ1+a12x2+a13x3= b1\n(5)\na21x1+a22x₂+a23x3=b2\na31xχ1+a32x2+a₃3x3=b₃\nis\nD3\n(6)\n3\n(D≠0)\nD\nD\nD\nwith the determinant D of the system given by (4) and\na12 a13\na12\nb1\na11\na13\na23\nb2\nb3a33\na31\na31a32\nNote that D1, D2, D3 are obtained by replacing Columns 1, 2,\n3, respectively, by the column of the right sides of (5).\nSection 7.6 p90\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "formulas": [],
+  "raw": "7.6 For Reference:\nSecond- and Third-Order Determinants\nCramer's Rule for Linear Systems of Three Equations\na11xχ1+a12x2+a13x3= b1\n(5)\na21x1+a22x₂+a23x3=b2\na31xχ1+a32x2+a₃3x3=b₃\nis\nD3\n(6)\n3\n(D≠0)\nD\nD\nD\nwith the determinant D of the system given by (4) and\na12 a13\na12\nb1\na11\na13\na23\nb2\nb3a33\na31\na31a32\nNote that D1, D2, D3 are obtained by replacing Columns 1, 2,\n3, respectively, by the column of the right sides of (5).\nSection 7.6 p90\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "seconds": 4.566
+}

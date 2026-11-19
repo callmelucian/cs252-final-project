@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_012",
+  "text": "Matrix representation of system of linear equations\nx1 − 2x2 + x3 = 0\nGiven a system of linear equations\n2x2 − 8x3 = 8\n−4x1 + 5x2 + 9x3 = −9\n-2\nThe coefficient matrix is\nThe augmented matrix is\n2\n-8\n5",
+  "formulas": [],
+  "raw": "Matrix representation of system of linear equations\nx1 − 2x2 + x3 = 0\nGiven a system of linear equations\n2x2 − 8x3 = 8\n−4x1 + 5x2 + 9x3 = −9\n-2\nThe coefficient matrix is\nThe augmented matrix is\n2\n-8\n5",
+  "seconds": 4.623
+}

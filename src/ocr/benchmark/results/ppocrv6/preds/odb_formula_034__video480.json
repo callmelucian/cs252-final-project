@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_034__video480",
+  "text": "7.2 Matrix Multiplication\nParallel processing of products on the computer is\nfacilitated by a variant of (3) for computing C = AB, which\nis used by standard algorithms (such as in Lapack). In this\nmethod, A is used as given, B is taken in terms of its\ncolumn vectors, and the product is computed\ncolumnwise; thus,\n(5) AB = A[b1 b2 . b] = [Ab1 Ab2 . Abp].\nColumns of B are then assigned to different processors\n(individually or several to each processor), which\nsimultaneously compute the columns of the product\nmatrix Ab1, Ab2, etc.\nSection 7.2 p21\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights resenved.",
+  "formulas": [],
+  "raw": "7.2 Matrix Multiplication\nParallel processing of products on the computer is\nfacilitated by a variant of (3) for computing C = AB, which\nis used by standard algorithms (such as in Lapack). In this\nmethod, A is used as given, B is taken in terms of its\ncolumn vectors, and the product is computed\ncolumnwise; thus,\n(5) AB = A[b1 b2 . b] = [Ab1 Ab2 . Abp].\nColumns of B are then assigned to different processors\n(individually or several to each processor), which\nsimultaneously compute the columns of the product\nmatrix Ab1, Ab2, etc.\nSection 7.2 p21\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights resenved.",
+  "seconds": 2.075
+}

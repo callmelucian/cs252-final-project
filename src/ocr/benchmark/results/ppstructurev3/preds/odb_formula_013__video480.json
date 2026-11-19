@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_013__video480",
+  "text": "Derivative ofa line \n\n\n\n  \n\nslope m and y axis intercept b \n\n• derivative of   with respect tox:\n\n  \n\nBecause b is a constant -- think of it as   \n\nderivative is   \n\n• For a straight line,  \n\n  , or because   \n\n  \n\n",
+  "formulas": [
+    "y=m x+b",
+    "y=a x^{n}+b",
+    "d y/d x=a n\\times x^n{-n-",
+    "b\\times0\\cdots i1s",
+    "0b x^{-1}=0",
+    "a=m a n d n=1.0",
+    "d y/d x=m1\\times00",
+    "x^{0}=1",
+    "d y/d x=m"
+  ],
+  "raw": "# Derivative ofa line \n\n\n\n$y=m x+b$ \n\nslope m and y axis intercept b \n\n• derivative of $y=a x^{n}+b$ with respect tox:\n\n$d y/d x=a n\\times x^n{-n-$ \n\nBecause b is a constant -- think of it as $b\\times0\\cdots i1s$ \n\nderivative is $0b x^{-1}=0$ \n\n• For a straight line,$a=m a n d n=1.0$ \n\n$d y/d x=m1\\times00$ , or because $x^{0}=1$ \n\n$d y/d x=m$ \n\n",
+  "seconds": 21.619
+}

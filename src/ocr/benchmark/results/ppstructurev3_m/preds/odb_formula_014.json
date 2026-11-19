@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_014",
+  "text": "Determinant of a Matrix \n\nUsed for inversion If det   , then A has no inverse \n\n \n\nhttp://www.euclideanspace.com/maths/algebra/matrix/functio ns/inverse/threeD/index.htm \n\n\n\nRensselaer Polytechnic Institute \n\nShivkumar Kalyanaraman ",
+  "formulas": [
+    "\\mathrm{{(A)=0}}",
+    "\\begin{aligned}&A=\\begin{bmatrix}a&b\\\\ c&d\\end{bmatrix}\\quad\\det(A)=ad-bc.\\\\ &\\\\ &A^{-1}=\\frac{1}{ad-bc}\\begin{bmatrix}d&-b\\\\ -c&a\\end{bmatrix}\\\\ \\end{aligned}"
+  ],
+  "raw": "# Determinant of a Matrix \n\nUsed for inversion If det $\\mathrm{{(A)=0}}$ , then A has no inverse \n\n$$\\begin{aligned}&A=\\begin{bmatrix}a&b\\\\ c&d\\end{bmatrix}\\quad\\det(A)=ad-bc.\\\\ &\\\\ &A^{-1}=\\frac{1}{ad-bc}\\begin{bmatrix}d&-b\\\\ -c&a\\end{bmatrix}\\\\ \\end{aligned}$$\n\nhttp://www.euclideanspace.com/maths/algebra/matrix/functio ns/inverse/threeD/index.htm \n\n\n\nRensselaer Polytechnic Institute \n\nShivkumar Kalyanaraman ",
+  "seconds": 19.775
+}

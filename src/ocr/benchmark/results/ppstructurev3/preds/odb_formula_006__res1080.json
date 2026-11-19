@@ -1,0 +1,12 @@
+{
+  "id": "odb_formula_006__res1080",
+  "text": "If all the diagonal entries of a diagonal matrix S are equal,say,  we call S a scalar matrix because multiplication of any square matrix A of the same size by S has the same effect as the multiplication by a scalar, that is,(12)  \n\nIn particular, a scalar matrix, whose entries on the main diagonal are all 1, is called a unit matrix (or identity matrix)and is denoted by   or simply by I. For I, formula (12)becomes \n\n(13)  \n\n",
+  "formulas": [
+    "c_{\\prime}",
+    "\\mathbf{A}\\mathsf{S}=\\mathsf{S}\\mathbf{A}=c\\mathbf{A}.",
+    "\\mathbf{I}_{n}",
+    "\\mathbf{A}\\mathbf{I}=\\mathbf{I}\\mathbf{A}=\\mathbf{A}."
+  ],
+  "raw": "If all the diagonal entries of a diagonal matrix S are equal,say,$c_{\\prime}$ we call S a scalar matrix because multiplication of any square matrix A of the same size by S has the same effect as the multiplication by a scalar, that is,(12)$\\mathbf{A}\\mathsf{S}=\\mathsf{S}\\mathbf{A}=c\\mathbf{A}.$ \n\nIn particular, a scalar matrix, whose entries on the main diagonal are all 1, is called a unit matrix (or identity matrix)and is denoted by $\\mathbf{I}_{n}$ or simply by I. For I, formula (12)becomes \n\n(13)$\\mathbf{A}\\mathbf{I}=\\mathbf{I}\\mathbf{A}=\\mathbf{A}.$ \n\n",
+  "seconds": 8.774
+}

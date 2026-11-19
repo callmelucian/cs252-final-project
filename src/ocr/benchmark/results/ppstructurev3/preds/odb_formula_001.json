@@ -1,0 +1,9 @@
+{
+  "id": "odb_formula_001",
+  "text": "Partial Derivatives \n\n   \n\n\n• Functions of more than one variable \n\n· Example:  ",
+  "formulas": [
+    "C(x,y)=x^{4}+y^{3}+x y"
+  ],
+  "raw": "## Partial Derivatives \n\n<div style=\"text-align: center;\"><img src=\"imgs/img_in_chart_box_436_303_1567_1058.jpg\" alt=\"Image\" width=\"56%\" /></div>\n\n\n• Functions of more than one variable \n\n· Example:$C(x,y)=x^{4}+y^{3}+x y$ ",
+  "seconds": 6.555
+}

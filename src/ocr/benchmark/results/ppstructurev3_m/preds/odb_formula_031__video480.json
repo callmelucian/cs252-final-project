@@ -1,0 +1,11 @@
+{
+  "id": "odb_formula_031__video480",
+  "text": "Systemof linear equations \n\nA collection of one or more equations involving the same variables.Example:\n\nThe system of linear equations   \n\ncan be rewritten as   \n\nHence it is a system of equations involving the variables   ",
+  "formulas": [
+    "\\begin{cases}2x_{1}+3x_{2}+4x_{3}=5\\\\\\quad5x_{3}+6x_{4}=7\\end{cases}",
+    "\\begin{cases}2x_{1}+3x_{2}+4x_{3}+0x_{4}=5,\\\\0x_{1}+0x_{2}+5x_{3}+6x_{4}=7.\\end{cases}",
+    "x_{1},x_{2},x_{3},x_{4}"
+  ],
+  "raw": "# Systemof linear equations \n\nA collection of one or more equations involving the same variables.Example:\n\nThe system of linear equations $\\begin{cases}2x_{1}+3x_{2}+4x_{3}=5\\\\\\quad5x_{3}+6x_{4}=7\\end{cases}$ \n\ncan be rewritten as $\\begin{cases}2x_{1}+3x_{2}+4x_{3}+0x_{4}=5,\\\\0x_{1}+0x_{2}+5x_{3}+6x_{4}=7.\\end{cases}$ \n\nHence it is a system of equations involving the variables $x_{1},x_{2},x_{3},x_{4}$ ",
+  "seconds": 14.673
+}

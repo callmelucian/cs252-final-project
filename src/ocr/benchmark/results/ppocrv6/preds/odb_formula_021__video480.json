@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_021__video480",
+  "text": "7.6 For Reference:\nSecond-and Third-Order Determinants\nCramer's Rule for Linear Systems of Three Equations\n(5)\na {1χ₁+a12x2+a13x3=b1\na21x₁+a22x2+a23x3 = b2\na31x₁+a32x2+a33x3= b3}\nis\nD{1\n(6)\nx1 =\nx2\nx3\n(D≠0)\nD\nD\nD\nwith the determinant D of the system given by (4) and\na12\na13\nanb1\na{13}\na\na12\nb{\nD { = b2}\na23\nD2\na22\na21\nb{2\na23,\na21\nb2\nan\nb3a32\na33\n a31b3\na33\na31 a32 b3\nNote that D1, D2, D3 are obtained by replacing Columns 1, 2,\n3, respectively, by the column of the right sides of (5).\nSection 7.6 p90\nAdvanced Engineering Mathernatics. 10 e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. Al rights reserved.",
+  "formulas": [],
+  "raw": "7.6 For Reference:\nSecond-and Third-Order Determinants\nCramer's Rule for Linear Systems of Three Equations\n(5)\na_{1χ₁+a12x2+a13x3=b1\na21x₁+a22x2+a23x3 = b2\na31x₁+a32x2+a33x3= b3}\nis\nD{1\n(6)\nx1 =\nx2\nx3\n(D≠0)\nD\nD\nD\nwith the determinant D of the system given by (4) and\na12\na13\nanb1\na{13}\na\na12\nb{\nD_{ = b2}\na23\nD2\na22\na21\nb{2\na23,\na21\nb2\nan\nb3a32\na33\n|a31b3\na33\na31 a32 b3\nNote that D1, D2, D3 are obtained by replacing Columns 1, 2,\n3, respectively, by the column of the right sides of (5).\nSection 7.6 p90\nAdvanced Engineering Mathernatics. 10 e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. Al rights reserved.",
+  "seconds": 2.74
+}

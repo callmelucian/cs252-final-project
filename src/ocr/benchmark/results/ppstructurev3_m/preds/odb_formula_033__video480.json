@@ -1,0 +1,12 @@
+{
+  "id": "odb_formula_033__video480",
+  "text": "TheQuotient Rule \n\nso \n\n \n\nAs   also,because   is differentiable and therefore continuous.\n\n\n\nThus, using the Limit Laws, we get \n\n ",
+  "formulas": [
+    "\\frac{d}{dx}\\left(\\frac{u}{v}\\right)=\\lim_{\\Delta v\\to0}\\frac{\\Delta(u/v)}{\\Delta x}=\\lim_{\\Delta v\\to0}\\frac{v\\frac{\\Delta u}{\\Delta x}-u\\frac{\\Delta v}{\\Delta x}}{v(v+\\Delta v)}",
+    "\\Delta x\\to0,\\Delta v\\to0",
+    "V=g(x)",
+    "\\frac{d}{dx}\\left(\\frac{u}{v}\\right)=\\frac{v\\lim\\limits_{\\Delta x\\to0}\\frac{\\Delta u}{\\Delta x}-u\\lim\\limits_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}}{v\\lim\\limits_{\\Delta x\\to0}(v+\\Delta v)}=\\frac{v\\frac{du}{dx}-u\\frac{dv}{dx}}{v^2}"
+  ],
+  "raw": "## TheQuotient Rule \n\nso \n\n$$\\frac{d}{dx}\\left(\\frac{u}{v}\\right)=\\lim_{\\Delta v\\to0}\\frac{\\Delta(u/v)}{\\Delta x}=\\lim_{\\Delta v\\to0}\\frac{v\\frac{\\Delta u}{\\Delta x}-u\\frac{\\Delta v}{\\Delta x}}{v(v+\\Delta v)}$$\n\nAs $\\Delta x\\to0,\\Delta v\\to0$ also,because $V=g(x)$ is differentiable and therefore continuous.\n\n\n\nThus, using the Limit Laws, we get \n\n$$\\frac{d}{dx}\\left(\\frac{u}{v}\\right)=\\frac{v\\lim\\limits_{\\Delta x\\to0}\\frac{\\Delta u}{\\Delta x}-u\\lim\\limits_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}}{v\\lim\\limits_{\\Delta x\\to0}(v+\\Delta v)}=\\frac{v\\frac{du}{dx}-u\\frac{dv}{dx}}{v^2}$$",
+  "seconds": 46.617
+}

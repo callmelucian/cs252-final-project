@@ -1,0 +1,12 @@
+{
+  "id": "odb_formula_033__res240",
+  "text": "The Quotient Rule \n\nso \n\n \n\nAs   also, because   is differentiable and therefore continuous.\n\n\n\nThus, using the Limit Laws, we get \n\n ",
+  "formulas": [
+    "\\frac{d}{d x}\\bigg(\\frac{u}{x}\\bigg)=\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta(u/v)}{\\Delta x}-\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{v\\frac\\Delta{u}{\\Delta x}-u\\frac{\\Delta v}{\\Delta x}}{v(v+\\Delta v)}",
+    "\\Delta X\\to0,\\Delta V\\to0",
+    "V=g(x)",
+    "\\frac{d}{\\ d x}\\left(\\frac{u}{v}\\right)=\\frac{\\displaystyle v\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta u}{\\Delta x}-u\\\\operatorname{{{l l}}_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}}}{\\displaystyle v\\operatorname*{l i m}_{\\Delta x\\to0}(v+\\Delta v)}=\\frac{v\\frac{d u}{\\ d x}-u\\frac{d v}{\\ d x}}{v^{^{2}}}"
+  ],
+  "raw": "## The Quotient Rule \n\nso \n\n$$\\frac{d}{d x}\\bigg(\\frac{u}{x}\\bigg)=\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta(u/v)}{\\Delta x}-\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{v\\frac\\Delta{u}{\\Delta x}-u\\frac{\\Delta v}{\\Delta x}}{v(v+\\Delta v)}$$\n\nAs $\\Delta X\\to0,\\Delta V\\to0$ also, because $V=g(x)$ is differentiable and therefore continuous.\n\n\n\nThus, using the Limit Laws, we get \n\n$$\\frac{d}{\\ d x}\\left(\\frac{u}{v}\\right)=\\frac{\\displaystyle v\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta u}{\\Delta x}-u\\\\operatorname{{{l l}}_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}}}{\\displaystyle v\\operatorname*{l i m}_{\\Delta x\\to0}(v+\\Delta v)}=\\frac{v\\frac{d u}{\\ d x}-u\\frac{d v}{\\ d x}}{v^{^{2}}}$$",
+  "seconds": 9.597
+}

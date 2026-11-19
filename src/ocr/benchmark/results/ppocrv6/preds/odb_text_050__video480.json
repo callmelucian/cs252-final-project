@@ -1,0 +1,7 @@
+{
+  "id": "odb_text_050__video480",
+  "text": "What about color ?\n■ Consistency is harder to achieve\n– Gamut of devices much more variable\n– Greater influence of psychovisual effects\n■ Extensive standards efforts e.g. ICC\n■ DICOM recently defined color presentation\nin a manner very similar to grayscale.\n- Many display and print devices already have\nICC profiles, but few medical imaging devices\nsupport color presentation state.",
+  "formulas": [],
+  "raw": "What about color ?\n■ Consistency is harder to achieve\n– Gamut of devices much more variable\n– Greater influence of psychovisual effects\n■ Extensive standards efforts e.g. ICC\n■ DICOM recently defined color presentation\nin a manner very similar to grayscale.\n- Many display and print devices already have\nICC profiles, but few medical imaging devices\nsupport color presentation state.",
+  "seconds": 1.322
+}

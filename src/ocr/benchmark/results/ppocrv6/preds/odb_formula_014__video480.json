@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_014__video480",
+  "text": "Determinant of a Matrix\nUsed for inversion\nIf det(A) = 0, then A has no inverse\na\nb\nA=\ndet(A) = ad − bc\n1\n[d -b]\nA−1=\nad-bc−c a\nhttp://www.euclideanspace.com/maths/algebra/matrix/functio\nns/inverse/threeD/index.htm\nRensselaer Polytechnic Institute\nShivkumar Kalyanaraman\n16\nGoogle: \"shiv rpi\"",
+  "formulas": [],
+  "raw": "Determinant of a Matrix\nUsed for inversion\nIf det(A) = 0, then A has no inverse\na\nb\nA=\ndet(A) = ad − bc\n1\n[d -b]\nA−1=\nad-bc−c a\nhttp://www.euclideanspace.com/maths/algebra/matrix/functio\nns/inverse/threeD/index.htm\nRensselaer Polytechnic Institute\nShivkumar Kalyanaraman\n16\nGoogle: \"shiv rpi\"",
+  "seconds": 1.588
+}

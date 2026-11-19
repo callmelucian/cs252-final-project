@@ -1,0 +1,11 @@
+{
+  "id": "odb_formula_020__video480",
+  "text": "Generally, this is what we coulddo:\n\n \n\nActualarea under the   \n\nwhich is written as   \n\n( but evaluating this limit is incredibly complicated)",
+  "formulas": [
+    "\\begin{array}{c}{\\mathsf{A r e a\\;o f\\;1\\;r e c t a n g l e\\approx f_{\\ }(x\\)\\times h\\\\;|}}\\\\ {\\left f_{\\text{}}(right\\left\\|\\\\right{\\left.begin\\ }array c{}}{\\ {\\ \\ \\\\ {\\ \\\\ \\end{array}\\ }}\\right|}\\\\ {\\left\\ {\\begin{array}{c}{f_{\\text{}0x}}\\\\ {\\vdots\\\\ end{{}}}\\right|}}\\\\ {\\mathsf A r r a\\;o f\\;a l l\\;t h e\\;r e c t a n g l e s\\approx\\sum\\overbrace{{f_\\{\\\\text{x}\\ h}}^{h}}}\\\\ \\end{array}",
+    "{mathsf\\mathsf c u r v e}=l i m\\sum_{\\ h\\to0}f()\\ h^",
+    "\\int f(x)d x"
+  ],
+  "raw": "Generally, this is what we coulddo:\n\n$$\\begin{array}{c}{\\mathsf{A r e a\\;o f\\;1\\;r e c t a n g l e\\approx f_{\\ }(x\\)\\times h\\\\;|}}\\\\ {\\left f_{\\text{}}(right\\left\\|\\\\right{\\left.begin\\ }array c{}}{\\ {\\ \\ \\\\ {\\ \\\\ \\end{array}\\ }}\\right|}\\\\ {\\left\\ {\\begin{array}{c}{f_{\\text{}0x}}\\\\ {\\vdots\\\\ end{{}}}\\right|}}\\\\ {\\mathsf A r r a\\;o f\\;a l l\\;t h e\\;r e c t a n g l e s\\approx\\sum\\overbrace{{f_\\{\\\\text{x}\\ h}}^{h}}}\\\\ \\end{array}$$\n\nActualarea under the ${mathsf\\mathsf c u r v e}=l i m\\sum_{\\ h\\to0}f()\\ h^$ \n\nwhich is written as $\\int f(x)d x$ \n\n( but evaluating this limit is incredibly complicated)",
+  "seconds": 18.467
+}

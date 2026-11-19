@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_035",
+  "text": "SOLUTIONS OF NONHOMOGENEOUS SYSTEMS\nSolution: Row operations on [A 0] produce\n4\n4\n1\n0\n7\n3\n5\n-4\n3\n3\n-3\n-2\n-1\n0\n1\n0\n2\n2\nx2 = 2\n6\n1\n-8\n0\n0\n0\n0\n0=0\n4\nThus x = -1+\nx3 , x2 = 2 , and x3 is free.\n3\n© 2016 Pearson Education, Inc.\nSlide 1.5- 9",
+  "formulas": [],
+  "raw": "SOLUTIONS OF NONHOMOGENEOUS SYSTEMS\nSolution: Row operations on [A 0] produce\n4\n4\n1\n0\n7\n3\n5\n-4\n3\n3\n-3\n-2\n-1\n0\n1\n0\n2\n2\nx2 = 2\n6\n1\n-8\n0\n0\n0\n0\n0=0\n4\nThus x = -1+\nx3 , x2 = 2 , and x3 is free.\n3\n© 2016 Pearson Education, Inc.\nSlide 1.5- 9",
+  "seconds": 5.376
+}

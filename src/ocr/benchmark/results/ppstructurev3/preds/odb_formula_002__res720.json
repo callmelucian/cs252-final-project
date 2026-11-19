@@ -1,0 +1,12 @@
+{
+  "id": "odb_formula_002__res720",
+  "text": "The Product Rule \n\nIf we divide by   we get \n\n \n\nIf we now let   , we get the derivative of uv:\n\n ",
+  "formulas": [
+    "\\Delta x,",
+    "\\frac{\\Delta(u v)}{\\Delta x}=u\\frac{\\Delta v}{\\Delta x}+v\\frac{\\Delta u}{\\Delta x}+\\Delta u\\frac{\\Delta v}{\\Delta x}",
+    "\\Delta x\\rightarrow0",
+    "\\begin{aligned}{\\frac{{d}}{{d}x}\\left(u v\\right)}&{{}=\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta(u v)}{\\Delta x}=\\operatorname*{l i m}_{\\Delta x\\to0}\\left(u\\frac{\\Delta v}{\\Delta x}+v\\frac{\\Delta u}{\\Delta x}+\\Delta u\\frac{\\Delta v}{\\Delta x}\\right)}\\\\ {}&{{}=u\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}+v\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta u}{\\Delta x}+\\left(\\operatorname*{l i m}_{\\Delta x\\to0}\\Delta u\\right)\\left(\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}\\right)}\\\\ {}&{{}=u\\frac{{d}v}{{d}x}+v\\frac{{d}u}{{d}x}+0\\cdot\\frac{{d}v}{{d}x}}\\\\ \\end{aligned}"
+  ],
+  "raw": "## The Product Rule \n\nIf we divide by $\\Delta x,$ we get \n\n$$\\frac{\\Delta(u v)}{\\Delta x}=u\\frac{\\Delta v}{\\Delta x}+v\\frac{\\Delta u}{\\Delta x}+\\Delta u\\frac{\\Delta v}{\\Delta x}$$\n\nIf we now let $\\Delta x\\rightarrow0$ , we get the derivative of uv:\n\n$$\\begin{aligned}{\\frac{{d}}{{d}x}\\left(u v\\right)}&{{}=\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta(u v)}{\\Delta x}=\\operatorname*{l i m}_{\\Delta x\\to0}\\left(u\\frac{\\Delta v}{\\Delta x}+v\\frac{\\Delta u}{\\Delta x}+\\Delta u\\frac{\\Delta v}{\\Delta x}\\right)}\\\\ {}&{{}=u\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}+v\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta u}{\\Delta x}+\\left(\\operatorname*{l i m}_{\\Delta x\\to0}\\Delta u\\right)\\left(\\operatorname*{l i m}_{\\Delta x\\to0}\\frac{\\Delta v}{\\Delta x}\\right)}\\\\ {}&{{}=u\\frac{{d}v}{{d}x}+v\\frac{{d}u}{{d}x}+0\\cdot\\frac{{d}v}{{d}x}}\\\\ \\end{aligned}$$",
+  "seconds": 13.284
+}

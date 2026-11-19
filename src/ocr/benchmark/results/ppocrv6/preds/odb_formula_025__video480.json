@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_025__video480",
+  "text": "SUMMARY OF CHAPTER 7\nLinear Algebra: Matrices, Vectors,\n(continued 3)\nDeterminants. Linear Systems\nThe transpose A of a matrix A = [ak] is A = [ak]; rows\nbecome columns and conversely (Sec. 7.2). Here, A need not\nbe square. If it is and A = A, then A is called symmetric; if\nA = -A, it is called skew-symmetric.\nFor a product, (AB)™ = BA (Sec. 7.2).\nA main application of matrices concerns linear systems of\nequations\n(2)\nAx= b\n(Sec. 7.3)\n(m equations in n unknowns xy, ., x; A and b given).\nSection 7.Summary p142\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "formulas": [],
+  "raw": "SUMMARY OF CHAPTER 7\nLinear Algebra: Matrices, Vectors,\n(continued 3)\nDeterminants. Linear Systems\nThe transpose A of a matrix A = [ak] is A = [ak]; rows\nbecome columns and conversely (Sec. 7.2). Here, A need not\nbe square. If it is and A = A, then A is called symmetric; if\nA = -A, it is called skew-symmetric.\nFor a product, (AB)™ = BA (Sec. 7.2).\nA main application of matrices concerns linear systems of\nequations\n(2)\nAx= b\n(Sec. 7.3)\n(m equations in n unknowns xy, ., x; A and b given).\nSection 7.Summary p142\nAdvanced Engineering Mathematics, 10/e by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.",
+  "seconds": 1.956
+}

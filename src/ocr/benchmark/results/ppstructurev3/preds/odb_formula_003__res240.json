@@ -1,0 +1,9 @@
+{
+  "id": "odb_formula_003__res240",
+  "text": "Projection: Using Inner Products (I)\n\n \n\nShivkumar Kalyanaraman ",
+  "formulas": [
+    "\\lefted{\\begin{array}{l}{\\mathbf{p}=\\mathbf{a}\\ (\\mathbf{a}^{\\mathrm{T}}\\mathbf{x})}\\\\ {\\left\\|\\mathbf{a}\\right\\|=\\mathbf{a}^{\\mathrm{T}}\\mathbf{a}=1}\\\\end{array}}"
+  ],
+  "raw": "# Projection: Using Inner Products (I)\n\n$$\\lefted{\\begin{array}{l}{\\mathbf{p}=\\mathbf{a}\\ (\\mathbf{a}^{\\mathrm{T}}\\mathbf{x})}\\\\ {\\left\\|\\mathbf{a}\\right\\|=\\mathbf{a}^{\\mathrm{T}}\\mathbf{a}=1}\\\\end{array}}$$\n\nShivkumar Kalyanaraman ",
+  "seconds": 5.289
+}

@@ -1,0 +1,9 @@
+{
+  "id": "odb_formula_027__video480",
+  "text": "  ",
+  "formulas": [
+    "\\begin{aligned}&\\left\\{\\begin{aligned}\\\\ &\\operatorname{eg}\\operatorname{if}y=f(x)=3x^2\\quad and a=2\\quad and b=4\\\\&\\operatorname{then}\\operatorname{area}\\operatorname{A}=\\int_{2}^{4}3x^2dx\\\\&=\\left(x^3\\right)^4\\\\&=\\left(4^3\\right)-\\left(2^3\\right)\\\\&=64-8\\\\&=56\\operatorname{units}^2\\\\ &\\end{aligned}\\right.\\\\ \\end{aligned}"
+  ],
+  "raw": "$\\begin{aligned}&\\left\\{\\begin{aligned}\\\\ &\\operatorname{eg}\\operatorname{if}y=f(x)=3x^2\\quad and a=2\\quad and b=4\\\\&\\operatorname{then}\\operatorname{area}\\operatorname{A}=\\int_{2}^{4}3x^2dx\\\\&=\\left(x^3\\right)^4\\\\&=\\left(4^3\\right)-\\left(2^3\\right)\\\\&=64-8\\\\&=56\\operatorname{units}^2\\\\ &\\end{aligned}\\right.\\\\ \\end{aligned}$ ",
+  "seconds": 10.412
+}

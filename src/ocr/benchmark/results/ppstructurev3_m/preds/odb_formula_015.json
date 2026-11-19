@@ -1,0 +1,18 @@
+{
+  "id": "odb_formula_015",
+  "text": "Linear Transformations (continued)\n\nIf A in (11) is square,  then (11) maps   into   . If this A is nonsingular, so that   exists (see Sec. 7.8), then multiplication of (11) by   from the left and use of   gives the inverse transformation (14)  \n\nIt maps every   onto that   which by (11) is mapped onto   . The inverse of a linear transformation is itself linear,because it is given by a matrix, as (14) shows.",
+  "formulas": [
+    "n\\times n,",
+    "R^{n}",
+    "R^{n}",
+    "\\mathbf{A}^{-1}",
+    "\\mathbf{A}^{-1}",
+    "\\mathbf{A}^{-1}\\mathbf{A}=\\mathbf{I}",
+    "\\mathbf{x}=\\mathbf{A}^{-1}\\mathbf{y}.",
+    "\\mathbf{y}=\\mathbf{y}_{0}",
+    "\\mathbf{X}_{r}",
+    "\\mathbf{y}_{0}"
+  ],
+  "raw": "## Linear Transformations (continued)\n\nIf A in (11) is square,$n\\times n,$ then (11) maps $R^{n}$ into $R^{n}$ . If this A is nonsingular, so that $\\mathbf{A}^{-1}$ exists (see Sec. 7.8), then multiplication of (11) by $\\mathbf{A}^{-1}$ from the left and use of $\\mathbf{A}^{-1}\\mathbf{A}=\\mathbf{I}$ gives the inverse transformation (14)$\\mathbf{x}=\\mathbf{A}^{-1}\\mathbf{y}.$ \n\nIt maps every $\\mathbf{y}=\\mathbf{y}_{0}$ onto that $\\mathbf{X}_{r}$ which by (11) is mapped onto $\\mathbf{y}_{0}$ . The inverse of a linear transformation is itself linear,because it is given by a matrix, as (14) shows.",
+  "seconds": 63.714
+}

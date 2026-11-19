@@ -1,0 +1,14 @@
+{
+  "id": "odb_formula_022",
+  "text": "Example 1\n\n(a) If   , find   \n\n(b) Find the nth derivative,  \n\nSolution:\n\n(a) By the Product Rule, we have \n\n \n\n \n\n ",
+  "formulas": [
+    "f(x)=x e^{x}",
+    "f^{\\prime}(X)",
+    "f(n)(X)",
+    "f^{\\prime}(x)={\\frac{d}{d x}}\\left(x e^{x}\\right)",
+    "x\\frac{d}{dx}\\left(e^{x}\\right)+e^{x}\\frac{d}{dx}\\left(x\\right)",
+    "xe^{x}+e^{x}\\cdot1=(x+1)e^{x}"
+  ],
+  "raw": "# Example 1\n\n(a) If $f(x)=x e^{x}$ , find $f^{\\prime}(X)$ \n\n(b) Find the nth derivative,$f(n)(X)$ \n\nSolution:\n\n(a) By the Product Rule, we have \n\n$$f^{\\prime}(x)={\\frac{d}{d x}}\\left(x e^{x}\\right)$$\n\n$$x\\frac{d}{dx}\\left(e^{x}\\right)+e^{x}\\frac{d}{dx}\\left(x\\right)$$\n\n$$xe^{x}+e^{x}\\cdot1=(x+1)e^{x}$$",
+  "seconds": 40.17
+}

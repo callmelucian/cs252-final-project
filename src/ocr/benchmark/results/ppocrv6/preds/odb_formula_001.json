@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_001",
+  "text": "Partial Derivatives\n3\n2.5\n2\n 2.5-3\n1.5\n□2-2.5\n1.5-2\n1\n□ 1-1.5\n0.5\n 0.5-1\n□0-0.5\n0\n□-0.5-0\n-0.5\n□-1--0.5\nS19\n-1\n□-1.5--1\nS13\n-1.5\nS7\n10\n13\nS1\n16\n19\nx\n• Functions of more than one variable\n• Example: C(x,y) = x4 + y³ + xy",
+  "formulas": [],
+  "raw": "Partial Derivatives\n3\n2.5\n2\n 2.5-3\n1.5\n□2-2.5\n1.5-2\n1\n□ 1-1.5\n0.5\n 0.5-1\n□0-0.5\n0\n□-0.5-0\n-0.5\n□-1--0.5\nS19\n-1\n□-1.5--1\nS13\n-1.5\nS7\n10\n13\nS1\n16\n19\nx\n• Functions of more than one variable\n• Example: C(x,y) = x4 + y³ + xy",
+  "seconds": 3.457
+}

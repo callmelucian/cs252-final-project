@@ -1,0 +1,572 @@
+% Week 06 MVP presentation (draft)
+% Compile inside this folder:
+%   latexmk -pdf -interaction=nonstopmode slides.tex
+% Figures are read from ../week05-presentation/figures/ ; missing ones show a grey box.
+\documentclass[aspectratio=169,11pt,t]{beamer}
+
+\usepackage[T5,T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.callouts}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\graphicspath{{../week05-presentation/figures/}}
+\newcommand{\figdir}{../week05-presentation/figures/}
+
+% ---------- Colors ----------
+\definecolor{ink}{HTML}{2B2B2B}
+\definecolor{muted}{HTML}{7A7A7A}
+\definecolor{line}{HTML}{D6D6D6}
+\definecolor{good}{HTML}{16A34A}
+
+% One colour per section
+\definecolor{secAnalysis}{HTML}{2563EB}   % project analysis
+\definecolor{secCT}{HTML}{7C3AED}         % CT analysis
+\definecolor{secFeature}{HTML}{16A34A}    % feature specification
+\definecolor{secDesign}{HTML}{EA580C}     % system design
+\definecolor{secProcess}{HTML}{0D9488}    % development & testing
+\definecolor{secDemo}{HTML}{DC2626}       % demo
+
+\colorlet{accent}{secAnalysis}
+\colorlet{accentlight}{secAnalysis!10}
+\newcommand{\footsec}{}
+
+% \usesection{color}{label}: switch accent colour and footer label
+\newcommand{\usesection}[2]{%
+  \colorlet{accent}{#1}\colorlet{accentlight}{#1!10}%
+  \renewcommand{\footsec}{#2}}
+
+% ---------- Theme ----------
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\huge}
+\setbeamertemplate{itemize items}{\color{accent}\textbullet}
+\setbeamertemplate{enumerate items}{\color{accent}\bfseries\insertenumlabel.}
+
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.5em}%
+  {\color{accent}\usebeamerfont{frametitle}\insertframetitle\par}
+  \vspace*{-0.2em}{\color{accent}\rule{2.2cm}{2pt}}\par\vspace*{0.4em}
+}
+
+\setbeamertemplate{footline}{%
+  \hspace*{1.2em}{\color{accent}\scriptsize\bfseries\footsec}%
+  \hfill{\color{muted}\scriptsize Prompt-Guided Navigation in Lecture Videos\quad
+  \color{accent}\bfseries\insertframenumber}\hspace*{1.2em}\vspace*{0.8em}%
+}
+
+% \img{file}{width}{height}{label}: image if it exists, else a labelled grey box
+\newcommand{\img}[4]{%
+  \IfFileExists{\figdir#1}%
+    {\includegraphics[width=#2,height=#3,keepaspectratio]{#1}}%
+    {\begin{tikzpicture}
+       \node[draw=line,fill=black!4,minimum width=#2,minimum height=#3,
+             inner sep=0pt,align=center,font=\tiny\color{muted}] {#4};
+     \end{tikzpicture}}%
+}
+
+\newcommand{\stepname}[1]{\textcolor{accent}{\textbf{#1}}}
+\newcommand{\bigname}[1]{{\Large\bfseries\color{accent}#1}}
+
+\tikzset{
+  box/.style={draw=accent,fill=accentlight,rounded corners=3pt,align=center,
+              font=\footnotesize,inner sep=5pt},
+  plain/.style={draw=line,rounded corners=3pt,align=center,font=\footnotesize,inner sep=5pt},
+  arr/.style={-{Stealth[length=5pt]},color=muted,thick},
+}
+
+% Section divider
+\newcommand{\divider}[2]{%
+  \begin{frame}[c]
+    {\color{accent}\rule{0.25\textwidth}{3pt}}\par\vspace{0.8em}
+    {\Huge\bfseries\color{accent}#1}\par\vspace{0.5em}
+    {\large\color{muted}#2}
+  \end{frame}}
+
+% ---------- Title ----------
+\title{Prompt-Guided Navigation\\in Lecture Videos}
+\subtitle{MVP presentation}
+\author{CS252 Computational Thinking \textperiodcentered{} Group 05}
+\date{November 2026}
+
+\setbeamertemplate{title page}{%
+  \vfill
+  {\color{accent}\rule{\textwidth}{3pt}}\par\vspace{1em}
+  {\usebeamerfont{title}\color{accent}\inserttitle\par}
+  \vspace{0.6em}
+  {\large\color{muted}\insertsubtitle\par}
+  \vspace{1.5em}
+  {\normalsize\insertauthor\par}
+  {\small\color{muted}\insertdate\par}
+  \vfill
+}
+
+\begin{document}
+
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \titlepage
+\end{frame}}
+
+% =====================================================
+% 1. PROJECT ANALYSIS
+% =====================================================
+\usesection{secAnalysis}{Project analysis}
+\divider{Project analysis}{Motivation \textperiodcentered{} users \textperiodcentered{} problem}
+
+\begin{frame}{Motivation}
+  \begin{itemize}
+    \item Long lecture videos are everywhere.
+    \item Finding \alert{one specific moment} is still slow.
+    \item We remember what was \alert{shown}, not only what was said.
+  \end{itemize}
+  \vspace{1em}
+  \centering
+  \img{motivation/lecture-1.jpg}{0.31\textwidth}{3.3cm}{lecture frame 1}\hfill
+  \img{motivation/lecture-2.jpg}{0.31\textwidth}{3.3cm}{lecture frame 2}\hfill
+  \img{motivation/lecture-3.jpg}{0.31\textwidth}{3.3cm}{lecture frame 3}
+\end{frame}
+
+\begin{frame}{Who benefits?}
+  \vspace{1.5em}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \bigname{Students}\par\vspace{0.6em}
+      High school \& university,\\ reviewing recorded lectures
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \bigname{Self-learners}\par\vspace{0.6em}
+      Online courses \& YouTube series\\ they upload themselves
+    \end{column}
+  \end{columns}
+  \vspace{2.5em}
+  \centering
+  \colorbox{accentlight}{\parbox{0.8\textwidth}{\centering\vspace{0.4em}
+    Less scrubbing \textperiodcentered{} find what was \alert{shown}, not only \alert{said}\vspace{0.4em}}}
+\end{frame}
+
+\newcommand{\thumb}[2]{\img{motivation/#1-#2.jpg}{2.1cm}{1.2cm}{}}
+\newcommand{\thumbgrid}[1]{%
+  \setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{0.6}%
+  \begin{tabular}{ccc}
+    \thumb{#1}{1} & \thumb{#1}{2} & \thumb{#1}{3}\\
+    \thumb{#1}{4} & \thumb{#1}{5} & \thumb{#1}{6}\\
+    \thumb{#1}{7} & \thumb{#1}{8} & \thumb{#1}{9}
+  \end{tabular}}
+
+\begin{frame}{Thumbnails don't help on lectures}
+  \centering
+  \vspace{0.4em}
+  \begin{tabular}{@{}c@{\hspace{2em}}c@{}}
+    \thumbgrid{general} & \thumbgrid{lecture} \\[0.6em]
+    {\small General video: \textbf{easy to guess}} & {\small Lecture: \alert{\textbf{need the details}}}
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Existing tools fall short}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \img{gemini-fail-02.jpeg}{\textwidth}{3.6cm}{Ask Gemini failure}\par\vspace{0.3em}
+      \small\textbf{Ask Gemini}: wrong bar graph,\\ ignores on-screen text
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \img{twelvelabs-fail-01.jpeg}{\textwidth}{3.6cm}{Twelve Labs failure}\par\vspace{0.3em}
+      \small\textbf{Twelve Labs}: right slide only at rank 2--25
+    \end{column}
+  \end{columns}
+  \vspace{0.8em}
+  \centering\small
+  General-purpose tools \textrightarrow{} we build for \alert{lecture structure} on \alert{your own videos}.
+\end{frame}
+
+\begin{frame}{The problem, in plain words}
+  \vspace{1.2em}
+  \centering
+  \begin{tikzpicture}
+    \node[draw=accent,fill=accentlight,rectangle callout,rounded corners=4pt,
+          callout relative pointer={(0.3,-0.6)},text width=5.2cm,align=center,
+          inner sep=8pt,font=\normalsize] (q)
+      {\emph{``the slide with the bar chart comparing VGG to other models''}};
+    \node[plain,right=2.2cm of q,minimum width=3.6cm,minimum height=2.2cm,font=\normalsize] (p)
+      {\large$\blacktriangleright$\\[0.3em]\textbf{\color{accent}jump to 12:54}};
+    \draw[arr,very thick] (q) -- (p);
+  \end{tikzpicture}
+  \par\vspace{1.6em}
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}>{\bfseries\color{accent}}l l@{}}
+    Input  & A lecture video + what you remember, \alert{in your own words} \\
+    Output & The matching moments, best first: \alert{click to jump there} \\
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Problem definition}
+  \vspace{0.6em}
+  \renewcommand{\arraystretch}{1.6}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Input  & A lecture \textbf{video} (or corpus of videos) + a natural-language \textbf{prompt} \\
+    Output & Ranked \textbf{timestamps}, each with a reason and a confidence \\
+    Scope  & Videos only \textperiodcentered{} English \\
+    Goal   & High accuracy, \alert{minimal processing time} \\
+    \bottomrule
+  \end{tabularx}
+  \par\vspace{0.8em}
+  {\small\color{muted} Slide decks and image sets are out of scope: a timestamp only makes sense for a video.}
+\end{frame}
+
+% =====================================================
+% 2. CT ANALYSIS
+% =====================================================
+\usesection{secCT}{CT analysis}
+\divider{Computational thinking}{How the four pillars shaped the project}
+
+\begin{frame}{Decomposition}
+  \begin{itemize}
+    \item \stepname{Structural}: 10 independent modules (5 offline, 5 online)
+    \item \stepname{Data-driven}: split videos by type \textrightarrow{} each type is its own sub-problem
+  \end{itemize}
+  \vspace{0.6em}
+  \centering
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}l r@{}}
+    \toprule
+    \textbf{Video type} & \textbf{cuts / 10 min} \\
+    \midrule
+    Slides (bio, CS)          & 6--25 \\
+    Animation (3Blue1Brown)   & 53--200 \\
+    Screencast + camera       & \alert{112--592} \\
+    Screencast, editor only   & \alert{1--3} \\
+    \bottomrule
+  \end{tabular}
+  \par\vspace{0.4em}
+  {\scriptsize\color{muted} Same cutting rule on 22 videos of our corpus.}
+\end{frame}
+
+\begin{frame}{Pattern recognition}
+  \begin{itemize}
+    \item \stepname{Pattern}: frames barely change during a slide \textrightarrow{} \alert{piecewise constant}
+    \item \stepname{Decision}: index \alert{$\sim$50 segments/hour}, not 3{,}600 frames
+  \end{itemize}
+  \vspace{1.2em}
+  \centering
+  \begin{tikzpicture}[x=0.32cm,y=1cm]
+    \foreach \i in {0,...,35} \draw[line,fill=black!5] (\i,1.3) rectangle ++(0.8,0.5);
+    \node[left,font=\scriptsize,color=muted] at (0,1.55) {frames};
+    \foreach \a/\b/\n in {0/9/1,9/16/2,16/29/3,29/36/4}
+      \draw[accent,fill=accentlight,rounded corners=2pt] (\a,0) rectangle (\b-0.2,0.6)
+        node[midway,font=\scriptsize\bfseries,color=accent] {slide \n};
+    \node[left,font=\scriptsize,color=muted] at (0,0.3) {segments};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Abstraction}
+  \vspace{0.4em}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Real world} & \textbf{Our model} & \textbf{Left out} \\
+    \midrule
+    Video   & Ordered segments \texttt{[start, end]}             & Frames inside \\
+    Slide   & Keyframe + OCR text + figures                       & Fonts, logos \\
+    Speech  & Words with timestamps                               & Tone, fillers \\
+    Prompt  & \texttt{\{topic, on\_screen\_text, figure\_type\}} & Phrasing \\
+    Answer  & \texttt{(video, timestamp, reason, confidence)}     & Exact frame \\
+    \bottomrule
+  \end{tabularx}
+  \par\vspace{0.6em}
+  {\small Keep only what \alert{search} needs; drop the rest.}
+\end{frame}
+
+\begin{frame}{Algorithm design}
+  \begin{itemize}
+    \item \stepname{MVP}: parse prompt \textrightarrow{} keyword + semantic search \textrightarrow{} fuse scores \textrightarrow{} rank
+    \item \stepname{Planned}: a \alert{cost ladder}: start cheap, \alert{stop once confidence $\geq \tau$}
+  \end{itemize}
+  \vspace{1.2em}
+  \centering
+  \begin{tikzpicture}[node distance=0.3cm,
+      src/.style={box,minimum height=1.0cm,text width=1.55cm,font=\scriptsize}]
+    \node[src] (s1) {Captions\\\& chapters};
+    \node[src,right=of s1] (s2) {Speech\\(ASR)};
+    \node[src,right=of s2] (s3) {Slide text\\(OCR)};
+    \node[src,right=of s3] (s4) {Visual\\embedding};
+    \node[src,right=of s4] (s5) {VLM\\check};
+    \foreach \x/\y in {s1/s2,s2/s3,s3/s4,s4/s5} \draw[arr] (\x) -- (\y);
+    \foreach \n/\c in {s1/{$\approx$0 s},s2/{$\sim$2 min/h (GPU)},s3/{5--15 min/h},
+                       s4/{min/h},s5/{per query}}
+      \node[below=3pt of \n,font=\tiny,color=muted] {\c};
+    \draw[{Stealth[length=6pt]}-,accent,very thick]
+      ($(s5.south east)+(0,-0.7)$) -- ($(s1.south west)+(0,-0.7)$)
+      node[pos=0.5,below,font=\scriptsize,color=accent] {cost increases};
+  \end{tikzpicture}
+\end{frame}
+
+% =====================================================
+% 3. FEATURE SPECIFICATION
+% =====================================================
+\usesection{secFeature}{Feature specification}
+\divider{Feature specification}{MoSCoW prioritization}
+
+\begin{frame}{MoSCoW}
+  \vspace{0.4em}
+  \renewcommand{\arraystretch}{1.6}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X l@{}}
+    \toprule
+    Must   & Prompt \textrightarrow{} ranked timestamps in a lecture video & \textbf{MVP (now)} \\
+    Should & LLM summary of the returned moments                          & Week 10 \\
+    Could  & Generated notes on the prompt's topic                         & Week 10, if time \\
+    Won't  & Study companion: deep math, Q\&A, long chats                  & {\color{muted}out of scope} \\
+    \bottomrule
+  \end{tabularx}
+  \par\vspace{0.8em}
+  {\small Should \& Could \alert{reuse the Must output}, so they add value cheaply.}
+\end{frame}
+
+\begin{frame}{Must-have: the MVP}
+  \vspace{2em}
+  \centering
+  \begin{tikzpicture}[node distance=0.4cm,
+      st/.style={box,minimum height=1.3cm,text width=1.8cm,font=\small}]
+    \node[st] (a) {\textbf{Upload}\\video};
+    \node[st,right=of a] (b) {\textbf{Process}\\slides, speech, text};
+    \node[st,right=of b] (c) {\textbf{Prompt}\\in own words};
+    \node[st,right=of c] (d) {\textbf{Ranked}\\timestamps};
+    \node[st,right=of d] (e) {\textbf{Jump}\\to moment};
+    \foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Why this order?}
+  \vspace{0.6em}
+  \begin{itemize}\setlength{\itemsep}{1em}
+    \item \stepname{Should}: segments already hold text + speech \textrightarrow{} \alert{grounded} summary, one API call
+    \item \stepname{Could}: needs topic reasoning + generation \textrightarrow{} more cost, less core
+    \item \stepname{Won't}: a different product, with a different evaluation
+  \end{itemize}
+\end{frame}
+
+% =====================================================
+% 4. SYSTEM DESIGN
+% =====================================================
+\usesection{secDesign}{System design}
+\divider{System design}{Pipeline \textperiodcentered{} architecture \textperiodcentered{} modules}
+
+\begin{frame}{General pipeline}
+  \vspace{0.6em}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm,
+      m/.style={box,minimum height=0.9cm,text width=1.6cm,font=\scriptsize}]
+    \node[font=\small\bfseries,color=accent,anchor=west] at (-1.4,1.0) {Offline \textperiodcentered{} once per video};
+    \node[plain,font=\scriptsize] (v) at (0,0) {Video};
+    \node[m,right=of v] (seg) {Segmenter\\+ ASR};
+    \node[m,right=of seg] (ocr) {OCR\\+ figures};
+    \node[m,right=of ocr] (emb) {Embedder};
+    \node[m,right=of emb] (idx) {Index};
+    \foreach \x/\y in {v/seg,seg/ocr,ocr/emb,emb/idx} \draw[arr] (\x) -- (\y);
+
+    \node[font=\small\bfseries,color=accent,anchor=west] at (-1.4,-1.4) {Online \textperiodcentered{} per prompt};
+    \node[plain,font=\scriptsize] (q) at (0,-2.4) {Prompt};
+    \node[m,right=of q] (par) {Intent\\parser};
+    \node[m,right=of par] (ret) {Keyword +\\semantic};
+    \node[m,right=of ret] (fus) {Score\\fusion};
+    \node[m,right=of fus] (ver) {Verifier};
+    \node[plain,font=\scriptsize,right=of ver] (out) {Timestamps};
+    \foreach \x/\y in {q/par,par/ret,ret/fus,fus/ver,ver/out} \draw[arr] (\x) -- (\y);
+    \draw[arr,dashed] (idx.south) |- ($(ret.north)+(0,0.35)$) -- (ret.north);
+  \end{tikzpicture}
+  \par\vspace{1em}
+  {\small Heavy work \alert{once, offline}; search stays \alert{light}.}
+\end{frame}
+
+\begin{frame}{Architecture}
+  \vspace{1.5em}
+  \centering
+  \begin{tikzpicture}[node distance=0.9cm,
+      n/.style={box,minimum height=1.1cm,text width=2.3cm,font=\small}]
+    \node[plain,minimum height=1.1cm,text width=2.0cm,font=\small] (b) {Browser\\React + TS};
+    \node[n,right=of b] (ng) {Nginx};
+    \node[n,right=of ng] (api) {FastAPI\\+ job queue};
+    \node[plain,right=1.2cm of api,yshift=1.0cm,text width=2.2cm,font=\scriptsize] (db) {SQLite\\metadata};
+    \node[plain,right=1.2cm of api,text width=2.2cm,font=\scriptsize] (fa) {FAISS + BM25\\search indices};
+    \node[plain,right=1.2cm of api,yshift=-1.0cm,text width=2.2cm,font=\scriptsize] (fs) {Files\\videos, keyframes};
+    \draw[arr] (b) -- (ng); \draw[arr] (ng) -- (api);
+    \foreach \t in {db,fa,fs} \draw[arr] (api.east) -- (\t.west);
+  \end{tikzpicture}
+  \par\vspace{1.5em}
+  {\small Upload returns at once \textrightarrow{} UI polls progress \textperiodcentered{} all in Docker Compose}
+\end{frame}
+
+\begin{frame}{Offline modules}
+  \vspace{0.4em}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Module} & \textbf{Choice} & \textbf{Key setting} \\
+    \midrule
+    Segmenter    & PySceneDetect + keyframe hash & $t=8$, 2 fps \\
+    Speech (ASR) & faster-whisper                & word timestamps \\
+    OCR          & PP-StructureV3                & formulas \textrightarrow{} LaTeX \\
+    Figures      & PP-StructureV3 layout         & type + box \\
+    Embedder     & all-MiniLM-L6-v2              & 384-d \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{Online modules}
+  \vspace{0.4em}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabularx}{\textwidth}{@{}l X@{}}
+    \toprule
+    \textbf{Module} & \textbf{What it does} \\
+    \midrule
+    Intent parser   & Finds figure type, quoted text, colours \\
+    Keyword search  & BM25 over slide text + speech \\
+    Semantic search & FAISS cosine similarity \\
+    Score fusion    & \texttt{BM25 + 2$\times$cosine}, \alert{$\times$1.2} if figure type matches \\
+    Verifier        & Optional VLM check on top results \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{Design decisions}
+  \vspace{0.6em}
+  \begin{itemize}\setlength{\itemsep}{1em}
+    \item \stepname{Segment, not frame}, as the unit {\small\color{muted}(pattern recognition)}
+    \item \stepname{Pluggable modules}: subgroups work in parallel, stages swap freely {\small\color{muted}(abstraction)}
+    \item \stepname{Keyword + semantic}: exact on-screen strings \emph{and} paraphrases
+    \item \stepname{One embedder} for slides and prompts: one vector space
+  \end{itemize}
+\end{frame}
+
+% =====================================================
+% 5. DEVELOPMENT PROCESS
+% =====================================================
+\usesection{secProcess}{Development process}
+\divider{Development process}{How we built it \textperiodcentered{} testing}
+
+\begin{frame}{How we worked}
+  \vspace{0.8em}
+  {\small\color{muted} Temporal decomposition: the project as a sequence of phases}\par\vspace{0.8em}
+  \centering
+  \begin{tikzpicture}[node distance=0.4cm]
+    \node[box] (a) {Planning};
+    \node[box,right=of a] (b) {Data};
+    \node[box,right=of b] (c) {Research};
+    \node[box,right=of c] (d) {Offline\\processing};
+    \node[box,right=of d] (e) {App};
+    \node[box,right=of e] (f) {Improve-\\ments};
+    \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\x) -- (\y);
+  \end{tikzpicture}
+  \par\vspace{2em}
+  \raggedright
+  \begin{itemize}
+    \item Each module researched on its own branch, joined through \alert{shared contracts}
+    \item CT loop: build a draft \textrightarrow{} \alert{measure} \textrightarrow{} find new patterns \textrightarrow{} refine
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{CT in practice: choosing tools}
+  \begin{itemize}
+    \item \stepname{Observe}: general OCR reads \alert{0\,\%} of formulas; the formula-aware one is \alert{$\approx$6$\times$ slower} on text
+    \item \stepname{Pattern}: slide text comes in types (paragraph, formula, table)
+    \item \stepname{Decision}: layout-aware pipeline, one specialist per type
+  \end{itemize}
+  \vspace{1em}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm and 0.6cm,m/.style={box,font=\scriptsize,text width=2.4cm}]
+    \node[plain,font=\scriptsize] (k) {Keyframe};
+    \node[m,right=0.6cm of k] (l) {Layout detection};
+    \node[m,right=0.9cm of l] (f) {Formula \textrightarrow{} LaTeX};
+    \node[m,above=of f] (t) {Text \textrightarrow{} plain text};
+    \node[m,below=of f] (tb) {Table \textrightarrow{} HTML};
+    \draw[arr] (k) -- (l);
+    \foreach \n in {t,f,tb} \draw[arr] (l.east) -- (\n.west);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{CT in practice: tuning parameters}
+  \centering
+  \pgfplotsset{every axis/.style={width=0.47\textwidth,height=4.6cm,
+      tick label style={font=\scriptsize},label style={font=\scriptsize},
+      title style={font=\footnotesize\bfseries},axis lines=left,ymajorgrids,
+      grid style={line},every axis plot/.append style={thick,mark size=1.6pt}}}
+  \begin{tikzpicture}
+    \begin{axis}[title={OCR resolution \textrightarrow{} \textbf{720p}},
+        symbolic x coords={240p,480p,720p,1080p,Orig.},xtick=data,
+        ylabel={sec / slide},ymin=0,ymax=24]
+      \addplot[accent,mark=*] coordinates {(240p,5.50) (480p,5.40) (720p,5.62) (1080p,6.62) (Orig.,20.52)};
+    \end{axis}
+  \end{tikzpicture}\hspace{1em}
+  \begin{tikzpicture}
+    \begin{axis}[title={Segment threshold \textrightarrow{} $\boldsymbol{t=8}$},
+        xlabel={$t$},ylabel={F1},ymin=0,ymax=1,xtick={2,8,15,27}]
+      \addplot[accent,mark=*] coordinates {(2,0.28) (4,0.46) (6,0.86) (8,0.91) (10,0.91) (15,0.85) (20,0.68) (27,0.43)};
+    \end{axis}
+  \end{tikzpicture}
+  \par\vspace{0.5em}
+  {\small \stepname{Inductive reasoning}: measured samples \textrightarrow{} a general rule.
+   Probable, not guaranteed: $t=8$ \alert{breaks on screencasts}.}
+\end{frame}
+
+\begin{frame}{Testing}
+  \vspace{0.6em}
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Automated  & 67 backend tests: unit \textperiodcentered{} integration \textperiodcentered{} end-to-end \\
+    OCR        & 50 lecture-slide pages: word F1 \textbf{85\,\%}, formula similarity \textbf{63\,\%} \\
+    Segmenter  & F1 \textbf{0.91} vs human-marked page turns \\
+    Next       & Retrieval benchmark: Hit@1, Hit@5, MRR vs Twelve Labs \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+% 6. DEMO
+% =====================================================
+\usesection{secDemo}{Demo}
+\divider{Live demo}{}
+
+\begin{frame}{Demo}
+  \vspace{0.6em}
+  \begin{enumerate}\setlength{\itemsep}{0.7em}
+    \item Upload a lecture \textrightarrow{} watch it process
+    \item Prompt on \alert{on-screen text}
+    \item Prompt on \alert{speech}: ``where the instructor explains \ldots''
+    \item Prompt with a \alert{figure type}: ``the table of \ldots''
+    \item Click a result \textrightarrow{} jump to the moment
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Next steps (Week 10)}
+  \vspace{0.6em}
+  \begin{itemize}\setlength{\itemsep}{1em}
+    \item LLM summary of returned moments
+    \item Search across a whole corpus
+    \item Retrieval benchmark vs baselines
+  \end{itemize}
+\end{frame}
+
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \centering
+  {\color{accent}\rule{0.5\textwidth}{3pt}}\par\vspace{1em}
+  {\Huge\bfseries\color{accent} Thank you}\par\vspace{0.6em}
+  {\large\color{muted} Questions \& feedback}
+\end{frame}}
+
+\end{document}

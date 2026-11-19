@@ -1,0 +1,15 @@
+{
+  "id": "odb_formula_013__res240",
+  "text": "Derivative of a line \n\n\n\n  \n\n• slope m and y axis intercept b \n\n• derivative of   with respect to x:\n\n• dy/dx = a n x(n-1)\n\nBecause b is a constant -- think of it as   \n\nderivative is   \n\n• For a straight line, a = m and   \n\n  , or because   \n\n• dy/dx = m \n\n",
+  "formulas": [
+    "y=m x+b",
+    "y=\\bar{a}x^{n}+b",
+    "b x^{0}\\ cdots\\ s",
+    "0x x^{-1}=0",
+    "n=1s0",
+    "\\mathsf{d}\\mathsf{y}/\\mathsf{d}\\mathsf{x}=m1\\varkappa^{(0)}",
+    "x^{0}=1"
+  ],
+  "raw": "## Derivative of a line \n\n\n\n$y=m x+b$ \n\n• slope m and y axis intercept b \n\n• derivative of $y=\\bar{a}x^{n}+b$ with respect to x:\n\n• dy/dx = a n x(n-1)\n\nBecause b is a constant -- think of it as $b x^{0}\\ cdots\\ s$ \n\nderivative is $0x x^{-1}=0$ \n\n• For a straight line, a = m and $n=1s0$ \n\n$\\mathsf{d}\\mathsf{y}/\\mathsf{d}\\mathsf{x}=m1\\varkappa^{(0)}$ , or because $x^{0}=1$ \n\n• dy/dx = m \n\n",
+  "seconds": 10.469
+}

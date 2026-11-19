@@ -1,0 +1,9 @@
+{
+  "id": "odb_formula_007__video480",
+  "text": "Slope \n\n \n\nOrder of points 1 and 2 not critical, but keeping them together is \n\n\n\nPoints may lie in any quadrant:slope will work out \n\nLeibniz notation for derivative based on 4y/4x; the derivative is written dy/dx \n\n   \n",
+  "formulas": [
+    "\\begin{aligned}&\\because\\mathsf{Slope}=\\mathsf{HSe}/\\mathsf{run}\\\\ &\\therefore\\quad=\\mathsf{A}\\mathsf{y}/\\mathsf{A}\\mathsf{x}\\\\ &\\therefore\\quad=(\\mathsf{y}_2-\\mathsf{y}_1)/(\\mathsf{x}_2-\\mathsf{x}_1)\\\\ \\end{aligned}"
+  ],
+  "raw": "## Slope \n\n$$\\begin{aligned}&\\because\\mathsf{Slope}=\\mathsf{HSe}/\\mathsf{run}\\\\ &\\therefore\\quad=\\mathsf{A}\\mathsf{y}/\\mathsf{A}\\mathsf{x}\\\\ &\\therefore\\quad=(\\mathsf{y}_2-\\mathsf{y}_1)/(\\mathsf{x}_2-\\mathsf{x}_1)\\\\ \\end{aligned}$$\n\nOrder of points 1 and 2 not critical, but keeping them together is \n\n\n\nPoints may lie in any quadrant:slope will work out \n\nLeibniz notation for derivative based on 4y/4x; the derivative is written dy/dx \n\n<div style=\"text-align: center;\"><img src=\"imgs/img_in_image_box_331_117_617_399.jpg\" alt=\"Image\" width=\"44%\" /></div>\n",
+  "seconds": 15.237
+}

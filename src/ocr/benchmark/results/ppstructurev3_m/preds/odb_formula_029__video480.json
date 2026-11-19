@@ -1,0 +1,12 @@
+{
+  "id": "odb_formula_029__video480",
+  "text": " \n\nChanging the coefficient of   from 2 to 1.\n\n• The purpose of this step is to simplify the calculation in the next steps.\n\n\n\n• To do it, we multiply the   equation by ½.\n\n ",
+  "formulas": [
+    "\\begin{array}{r r r r r r}{x_{1}}&{-2x_{2}}&{+x_{3}}&{=0}\\\\ &{2x_{2}}&{-8x_{3}}&{=8}\\\\ &{-3x_{2}}&{+13x_{3}}&{=-9}\\end{array}\\quad\\begin{array}{r r r r}{\\left[\\begin{matrix}{1}&{-2}&{1}&{0}\\\\ {0}&{2}&{-8}&{8}\\\\ {0}&{-3}&{13}&{-9}\\end{matrix}\\right]}\\end{array}",
+    "x_{2}",
+    "2^{\\mathrm{n d}}",
+    "\\begin{array}{r l r l r l r l}{x_{1}}&{-2x_{2}}&{+x_{3}}&&{=0}\\\\ &{x_{2}}&{-4x_{3}}&&{=4}\\\\ &{-3x_{2}}&{+13x_{3}}&&{=-9}\\end{array}\\quad\\begin{array}{r l r l r l}&{\\left[\\begin{matrix}{1}&{-2}&{1}&{0}\\\\ {0}&{1}&{-4}&{4}\\\\ {0}&{-3}&{13}&{-9}\\end{matrix}\\right]}\\end{array}"
+  ],
+  "raw": "$$\\begin{array}{r r r r r r}{x_{1}}&{-2x_{2}}&{+x_{3}}&{=0}\\\\ &{2x_{2}}&{-8x_{3}}&{=8}\\\\ &{-3x_{2}}&{+13x_{3}}&{=-9}\\end{array}\\quad\\begin{array}{r r r r}{\\left[\\begin{matrix}{1}&{-2}&{1}&{0}\\\\ {0}&{2}&{-8}&{8}\\\\ {0}&{-3}&{13}&{-9}\\end{matrix}\\right]}\\end{array}$$\n\nChanging the coefficient of $x_{2}$ from 2 to 1.\n\n• The purpose of this step is to simplify the calculation in the next steps.\n\n\n\n• To do it, we multiply the $2^{\\mathrm{n d}}$ equation by ½.\n\n$$\\begin{array}{r l r l r l r l}{x_{1}}&{-2x_{2}}&{+x_{3}}&&{=0}\\\\ &{x_{2}}&{-4x_{3}}&&{=4}\\\\ &{-3x_{2}}&{+13x_{3}}&&{=-9}\\end{array}\\quad\\begin{array}{r l r l r l}&{\\left[\\begin{matrix}{1}&{-2}&{1}&{0}\\\\ {0}&{1}&{-4}&{4}\\\\ {0}&{-3}&{13}&{-9}\\end{matrix}\\right]}\\end{array}$$",
+  "seconds": 38.759
+}

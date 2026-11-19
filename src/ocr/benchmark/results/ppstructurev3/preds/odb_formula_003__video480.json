@@ -1,0 +1,10 @@
+{
+  "id": "odb_formula_003__video480",
+  "text": "Projection: Using Inner Products (I)\n\n \n\n \n\nShivkumar Kalyanaraman \n\nGoogle: \"shiv rpi\"",
+  "formulas": [
+    "(\\|\\|\\mathbf{a}\\|=1)",
+    "\\lefted{\\begin{array}{l}{\\mathbf{p}=\\mathbf{a}\\left(\\mathbf{a}^{\\mathrm{T}}\\mathbf{\\hat{x}}\\right)}\\\\ {\\left\\|\\mathbf{a}\\right\\|=\\mathbf{a}^{\\mathrm{T}}\\mathbf{\\hat{a}}=1}\\\\end{array}}"
+  ],
+  "raw": "# Projection: Using Inner Products (I)\n\n$$(\\|\\|\\mathbf{a}\\|=1)$$\n\n$$\\lefted{\\begin{array}{l}{\\mathbf{p}=\\mathbf{a}\\left(\\mathbf{a}^{\\mathrm{T}}\\mathbf{\\hat{x}}\\right)}\\\\ {\\left\\|\\mathbf{a}\\right\\|=\\mathbf{a}^{\\mathrm{T}}\\mathbf{\\hat{a}}=1}\\\\end{array}}$$\n\nShivkumar Kalyanaraman \n\nGoogle: \"shiv rpi\"",
+  "seconds": 15.753
+}

@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_026__video480",
+  "text": "What is a digital image?\nMathematical definition:\n A 2D (grayscale) digital image is a 2D function defined on a 2D domain\n(usually rectangular domain):\nf: Ω → R\nf(x, y) is called the brightness/intensity/grey level;\n(x,y) is the spatial coordinates of the image.\nThus, a 2D digital image looks like this:\nf(1,1)\nf(1,2)\n.. f(1, N)\nf(2,1)\nf(2,2)\nf(2,N)\nf(x, y) =\nf(N, 1) f(N, 2) ... f(N, N)\nEach element in the matrix is called pixel (picture element);\nUsually, 0 ≤ f(x, y) ≤ G − 1 and (N =2n, G = 2)\nIMAGE PROCESSING IS RELATED TO LINEAR ALGEBRA!!",
+  "formulas": [],
+  "raw": "What is a digital image?\nMathematical definition:\n A 2D (grayscale) digital image is a 2D function defined on a 2D domain\n(usually rectangular domain):\nf: Ω → R\nf(x, y) is called the brightness/intensity/grey level;\n(x,y) is the spatial coordinates of the image.\nThus, a 2D digital image looks like this:\nf(1,1)\nf(1,2)\n.. f(1, N)\nf(2,1)\nf(2,2)\nf(2,N)\nf(x, y) =\nf(N, 1) f(N, 2) ... f(N, N)\nEach element in the matrix is called pixel (picture element);\nUsually, 0 ≤ f(x, y) ≤ G − 1 and (N =2n, G = 2)\nIMAGE PROCESSING IS RELATED TO LINEAR ALGEBRA!!",
+  "seconds": 1.976
+}

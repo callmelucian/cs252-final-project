@@ -1,0 +1,15 @@
+{
+  "id": "odb_formula_016__res480",
+  "text": "Solve for the basic variables   and   to obtain     , with   free.\n\n\n\nAs a vector, the general solution of   has the form given below.\n\n\n\n ",
+  "formulas": [
+    "x_{1}",
+    "x_{2}",
+    "x_{_1}=\\frac{4}{3}x_{_3}",
+    "x_{_}=0",
+    "x_{3}",
+    "A mathrm x00\\",
+    "\\mathbf{x}=\\left[\\begin{matrix}{x_{1}}\\\\ {x_{2}}\\\\ {x_{3}}\\\\ \\end{matrix}\\right]=\\left[\\begin{matrix}{\\frac{4}{3}x_{3}}\\\\ {0}\\\\ {x_{3}}\\\\ \\end{matrix}\\right]=x_{3}\\left[\\begin{matrix}{\\frac{4}{3}}\\\\ {0}\\\\ {1}\\\\ \\end{matrix}\\right]=x_{3}\\mathrm{v},\\mathrm{w h e r e}~\\mathrm{v}=\\left[\\begin{matrix}{\\frac{4}{3}}\\\\ {0}\\\\ {1}\\\\ \\end{matrix}\\right]"
+  ],
+  "raw": "Solve for the basic variables $x_{1}$ and $x_{2}$ to obtain $x_{_1}=\\frac{4}{3}x_{_3}$ $x_{_}=0$ , with $x_{3}$ free.\n\n\n\nAs a vector, the general solution of $A mathrm x00\\$ has the form given below.\n\n\n\n$$\\mathbf{x}=\\left[\\begin{matrix}{x_{1}}\\\\ {x_{2}}\\\\ {x_{3}}\\\\ \\end{matrix}\\right]=\\left[\\begin{matrix}{\\frac{4}{3}x_{3}}\\\\ {0}\\\\ {x_{3}}\\\\ \\end{matrix}\\right]=x_{3}\\left[\\begin{matrix}{\\frac{4}{3}}\\\\ {0}\\\\ {1}\\\\ \\end{matrix}\\right]=x_{3}\\mathrm{v},\\mathrm{w h e r e}~\\mathrm{v}=\\left[\\begin{matrix}{\\frac{4}{3}}\\\\ {0}\\\\ {1}\\\\ \\end{matrix}\\right]$$",
+  "seconds": 15.165
+}

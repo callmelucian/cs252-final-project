@@ -1,0 +1,7 @@
+{
+  "id": "odb_formula_031__video480",
+  "text": "Systemof linear equations\nA collection of one or more equations involving the same variables.\nExample:\n(2x1 + 3x2 + 4x3 = 5\nThe system of linear equations\n5x3 + 6x4 = 7\n(2x1 + 3x2 + 4x3 + 0x4 = 5\ncan be rewritten as\n0x1 + 0x2 + 5x3 + 6x4 = 7\nHence it is a system of equations involving the variables x1, x2, x3, x4.",
+  "formulas": [],
+  "raw": "Systemof linear equations\nA collection of one or more equations involving the same variables.\nExample:\n(2x1 + 3x2 + 4x3 = 5\nThe system of linear equations\n5x3 + 6x4 = 7\n(2x1 + 3x2 + 4x3 + 0x4 = 5\ncan be rewritten as\n0x1 + 0x2 + 5x3 + 6x4 = 7\nHence it is a system of equations involving the variables x1, x2, x3, x4.",
+  "seconds": 1.513
+}

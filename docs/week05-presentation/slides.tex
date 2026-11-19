@@ -1,0 +1,456 @@
+% Compile (run inside this folder):
+%   python make_figures.py          (once, regenerates figures/)
+%   latexmk -pdf -interaction=nonstopmode slides.tex
+% Clean auxiliary files afterwards:
+%   latexmk -c
+\documentclass[aspectratio=169,11pt,t]{beamer}
+
+\usepackage[T5,T1]{fontenc}   % T5 for Vietnamese names, T1 default
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\graphicspath{{figures/}}
+
+% ---------- Colors ----------
+\definecolor{accent}{HTML}{E0245E}      % pinky red
+\definecolor{accentlight}{HTML}{FCE4EC}
+\definecolor{ink}{HTML}{2B2B2B}
+\definecolor{muted}{HTML}{7A7A7A}
+\definecolor{line}{HTML}{D6D6D6}
+
+% ---------- Theme ----------
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{fg=ink,bg=accentlight}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\huge}
+\setbeamertemplate{itemize items}{\color{accent}\textbullet}
+\setbeamertemplate{itemize subitem}{\color{accent}\textendash}
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{blocks}[rounded]
+
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.5em}%
+  \usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par
+  \vspace*{-0.2em}{\color{accent}\rule{2.2cm}{2pt}}\par\vspace*{0.3em}
+}
+
+\setbeamertemplate{footline}{%
+  \hfill{\color{muted}\scriptsize Prompt-Guided Navigation in Lecture Videos\quad
+  \color{accent}\bfseries\insertframenumber}\hspace*{1.2em}\vspace*{0.8em}%
+}
+
+\newcommand{\stepname}[1]{\textcolor{accent}{\textbf{#1}}}
+\newcommand{\bad}[1]{{\color{accent}\bfseries #1}}
+\newcommand{\focus}{\,{\scriptsize\color{accent}\textbf{(focus)}}}
+\newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}
+
+% \img{file}{width}{height}{label}: the image if it exists, else a labelled grey box
+\newcommand{\img}[4]{%
+  \IfFileExists{figures/#1}%
+    {\includegraphics[width=#2,height=#3,keepaspectratio]{#1}}%
+    {\begin{tikzpicture}
+       \node[draw=line,fill=black!4,minimum width=#2,minimum height=#3,
+             inner sep=0pt,align=center,font=\tiny\color{muted}] {#4};
+     \end{tikzpicture}}%
+}
+
+% TikZ styles shared by the diagrams
+\tikzset{
+  box/.style={draw=accent,fill=accentlight,rounded corners=3pt,align=center,
+              font=\footnotesize,inner sep=4pt},
+  plain/.style={draw=line,rounded corners=3pt,align=center,font=\footnotesize,inner sep=4pt},
+  arr/.style={-{Stealth[length=5pt]},color=muted,thick},
+}
+
+% ---------- Title ----------
+\title{Prompt-Guided Navigation\\in Lecture Videos}
+\subtitle{Computational thinking \& parameter fine-tuning}
+\author{CS252 Computational Thinking \textperiodcentered{} Group 05}
+\date{November 2026}
+
+\setbeamertemplate{title page}{%
+  \vfill
+  {\color{accent}\rule{\textwidth}{3pt}}\par\vspace{1em}
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \vspace{0.6em}
+  {\large\color{muted}\insertsubtitle\par}
+  \vspace{1.5em}
+  {\normalsize\insertauthor\par}
+  {\small\color{muted}\insertdate\par}
+  \vfill
+}
+
+\begin{document}
+
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \titlepage
+\end{frame}}
+
+% =====================================================
+% MOTIVATION
+% =====================================================
+\begin{frame}{Motivation}
+  \begin{itemize}
+    \item Lecture videos, especially \alert{long} ones, are popular today.
+    \item Quickly navigating to the desired frame(s) in a \alert{large lecture corpus} is still hard.
+  \end{itemize}
+  \vspace{1.2em}
+  \centering
+  \img{motivation/popular-1.jpg}{0.31\textwidth}{3.2cm}{Popular lecture\\frame 1}\hfill
+  \img{motivation/popular-2.jpg}{0.31\textwidth}{3.2cm}{Popular lecture\\frame 2}\hfill
+  \img{motivation/popular-3.jpg}{0.31\textwidth}{3.2cm}{Popular lecture\\frame 3}
+\end{frame}
+
+% =====================================================
+\newcommand{\thumb}[2]{\img{motivation/#1-#2.jpg}{1.45cm}{0.82cm}{#1 #2}}
+\newcommand{\thumbgrid}[1]{%
+  \setlength{\tabcolsep}{1pt}\renewcommand{\arraystretch}{0.5}%
+  \begin{tabular}{ccc}
+    \thumb{#1}{1} & \thumb{#1}{2} & \thumb{#1}{3}\\
+    \thumb{#1}{4} & \thumb{#1}{5} & \thumb{#1}{6}\\
+    \thumb{#1}{7} & \thumb{#1}{8} & \thumb{#1}{9}
+  \end{tabular}}
+
+\begin{frame}{Traditional method: scanning thumbnails}
+  \begin{itemize}\small
+    \item We usually browse a video by quickly scanning its \alert{thumbnails} (a very good YouTube feature).
+    \item Limitation 1: across \alert{many long videos}, this costs a lot of time.
+    \item Limitation 2 \textbf{(our main motivation)}: a general frame is easy to guess from a small thumbnail; a lecture frame needs its \alert{details} (text, figures, graphs, audio).
+  \end{itemize}
+  \vspace{0.4em}
+  \centering
+  \begin{tabular}{@{}c@{\hspace{2.5em}}c@{}}
+    \thumbgrid{general} & \thumbgrid{lecture} \\[0.4em]
+    {\footnotesize General videos} & {\footnotesize Lecture videos}
+  \end{tabular}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Existing tools: YouTube Ask Gemini}
+  \begin{itemize}\small
+    \item Frames ($\sim$1\,fps) + audio + metadata go into one multimodal model, which \emph{writes} the answer.
+    \item Only available on some videos, not on user uploads.
+  \end{itemize}
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.92\textwidth]{gemini-fail-01.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{On-screen text ignored:} says the large phrase\\``does not appear anywhere in this video''
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.92\textwidth]{gemini-fail-02.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{Wrong bar graph:} answers 1:03:07\\(expected 12:54, 15:30, 47:24)
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Existing tools: Twelve Labs Search}
+  \begin{itemize}\small
+    \item Each clip gets a 512-d embedding per modality; a query returns the nearest clips.
+  \end{itemize}
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{twelvelabs-fail-01.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{Right answer, wrong rank:}\\correct bar graph only at ranks 2, 5, 9, 25
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{twelvelabs-fail-02.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{No deep reasoning:}\\only look-alike frames; none of the top 10 correct
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{What we learned}
+  \begin{itemize}
+    \item \textbf{Availability.} Ask Gemini only works on some YouTube videos, not on our uploads.
+    \item \textbf{Design.} Gemini and Twelve Labs target \alert{general-purpose} video retrieval.
+    \item \textbf{Visual cues.} Gemini fails on on-screen text, specific charts and shapes.
+    \item \textbf{Reasoning.} Twelve Labs ranks by embedding similarity, so look-alikes beat the right answer.
+    \item \textbf{Maturity.} LECTURE4ALL is lecture-specific but only a research demo.
+  \end{itemize}
+  \vspace{0.6em}
+  \begin{block}{Our direction}
+    Exploit the structure of lecture videos to give \textbf{accurate prompt-guided navigation on user-uploaded videos}.
+  \end{block}
+\end{frame}
+
+% =====================================================
+% PROBLEM DEFINITION
+% =====================================================
+\begin{frame}{Problem definition}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Input  & A single video or a corpus of videos (user-uploaded or our preloaded corpus) \\
+           & A natural-language prompt, e.g.\ \emph{``a graph showing the performance of different neural networks on CIFAR-10''} \\
+    Output & A ranked list of timestamps pointing to the most relevant moments \\
+    Scope  & Current: English prompts + English video content.\quad Future: Vietnamese \\
+    Goal   & High accuracy while \alert{minimizing processing time} \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+% PILLARS OF CT
+% =====================================================
+\begin{frame}{Decomposition \textperiodcentered{} Structural}
+  Independent modules, each developed by a different subgroup:
+  \par\vspace{0.6em}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Backend, system, storage                & \vn{Gia Huy, Thiên Ân} \\
+    Dataset \& query collection              & \vn{Đăng Khoa, Tuấn Đạt, Đức Huy} \\
+    OCR, visual embedding                   & \vn{Tấn Minh, Gia Huy} \\
+    ASR, graph / chart understanding        & \vn{Trần Thái, Thiên Ân, Đức Huy, Tuấn Đạt} \\
+    Semantic search \& knowledge reasoning  & \vn{TBD} \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Decomposition \textperiodcentered{} Data-driven}
+  Videos fall into categories:
+  \par\vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item Social science slides: text + images\focus
+        \item Chem / bio slides: figures + text + speech\focus
+        \item CS slides: code, network figures, graphs\focus
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}
+        \item Math slides: complex formulas\focus
+        \item Animation-heavy
+        \item Screencast / live coding
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{1.2em}
+  \centering\small\color{muted}
+  Later, these categories justify our \textbf{parameter fine-tuning}.
+\end{frame}
+
+% =====================================================
+\begin{frame}{Decomposition \textperiodcentered{} Functional}
+  \vspace{2.2em}
+  \centering
+  \begin{tikzpicture}[node distance=0.45cm]
+    \node[box] (a) {Planning};
+    \node[box,right=of a] (b) {Data};
+    \node[box,right=of b] (c) {Research};
+    \node[box,right=of c] (d) {Offline\\processing};
+    \node[box,right=of d] (e) {App};
+    \node[box,right=of e] (f) {Improve-\\ments};
+    \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\x) -- (\y);
+  \end{tikzpicture}
+  \par\vspace{2.2em}
+  Divides the project into smaller \alert{phases with achievable goals}.
+\end{frame}
+
+% =====================================================
+\begin{frame}[fragile]{Abstraction}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Real world} & \textbf{Our model} & \textbf{Left out} \\
+    \midrule
+    Video        & Ordered segments \texttt{[start, end]}, one per slide & Frames inside a segment \\
+    Slide image  & Keyframe + OCR text + figures (type, text, colors)  & Fonts, logos \\
+    Speech       & ASR words with timestamps                            & Tone, filler words \\
+    Prompt       & \texttt{\{topic, on\_screen\_text, figure\_type, visual\_attrs, temporal\}} & Phrasing, typos \\
+    Answer       & \texttt{(video, timestamp, reason, confidence)}      & Exact frame \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Pattern recognition \& algorithm design (1)}
+  \begin{itemize}\small
+    \item \textbf{Pattern.} A query usually can be answered from different input sources (chapters, transcript, slide PDF, speech, on-screen text, visuals), and each source has a \alert{different cost}.
+    \item \textbf{Algorithm.} Start with the cheapest available source; \alert{stop as soon as confidence $\geq \tau$}, otherwise move to the next one.
+  \end{itemize}
+  \vspace{0.6em}
+  \centering
+  \begin{tikzpicture}[node distance=0.25cm,
+      src/.style={box,minimum height=1.0cm,text width=1.45cm,font=\scriptsize}]
+    \node[src] (s1) {Chapters \&\\metadata};
+    \node[src,right=of s1] (s2) {Transcript\\(captions)};
+    \node[src,right=of s2] (s3) {Slide\\PDF/PPTX};
+    \node[src,right=of s3] (s4) {ASR on\\audio};
+    \node[src,right=of s4] (s5) {OCR on\\keyframes};
+    \node[src,right=of s5] (s6) {Visual\\embedding};
+    \node[src,right=of s6] (s7) {VLM\\verification};
+    \foreach \x/\y in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7} \draw[arr] (\x) -- (\y);
+    \foreach \n/\c in {s1/{$\approx$0 s},s2/{$\approx$0 s},s3/{seconds},s4/{$\sim$4 min/h},
+                       s5/{$\sim$5--15 min/h},s6/{minutes/h},s7/{per query}}
+      \node[below=2pt of \n,font=\tiny,color=muted] {\c};
+    \draw[{Stealth[length=6pt]}-,accent,very thick]
+      ($(s7.south east)+(0,-0.55)$) -- ($(s1.south west)+(0,-0.55)$)
+      node[pos=0.5,below,font=\scriptsize,color=accent] {estimated cost increases};
+    \foreach \n in {s1,s2,s3,s4,s5,s6}
+      \draw[arr,accent] (\n.north) -- ++(0,0.35);
+    \node[above=0.42cm of s4,font=\scriptsize,color=accent] {return early if confidence $\geq \tau$};
+  \end{tikzpicture}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Pattern recognition \& algorithm design (2)}
+  \begin{itemize}\small
+    \item \textbf{Pattern.} Text on slides almost always comes in types: titles \& paragraphs, math formulas, tables.
+    \item \textbf{Algorithm.} Route each type to a \alert{specialised PaddleOCR model}.
+  \end{itemize}
+  \vspace{0.3em}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm and 0.5cm,
+      m/.style={box,font=\scriptsize,text width=2.6cm}]
+    \node[plain,font=\scriptsize] (slide) {Keyframe};
+    \node[m,right=0.5cm of slide] (lay) {Layout detection\\\texttt{\tiny PP-DocLayout\_plus-L}};
+    \node[m,right=1.0cm of lay] (form) {Formula $\to$ LaTeX\\\texttt{\tiny PP-FormulaNet\_plus-S}};
+    \node[m,above=of form] (text) {Titles \& text $\to$ plain text\\\texttt{\tiny PP-OCRv6 det + rec}};
+    \node[m,below=of form] (tab) {Table $\to$ HTML\\\texttt{\tiny SLANet + RT-DETR cells}};
+    \node[plain,font=\scriptsize,right=1.0cm of form] (out) {Markdown\\per slide};
+    \draw[arr] (slide) -- (lay);
+    \foreach \n in {text,form,tab} { \draw[arr] (lay.east) -- (\n.west); \draw[arr] (\n.east) -- (out.west); }
+  \end{tikzpicture}
+  \par\vspace{0.5em}
+  {\scriptsize\color{muted} Text models $\approx$30 MB in total, so the pipeline runs on a CPU (8--23 s per slide).}
+\end{frame}
+
+% =====================================================
+% SOLUTION OVERVIEW
+% =====================================================
+\begin{frame}{Solution overview}
+  \begin{columns}[T]
+    \begin{column}{0.40\textwidth}
+      \textbf{\color{accent}Baselines}
+      \begin{itemize}\small
+        \item \textbf{Twelve Labs Search} (main)
+        \item YouTube Ask Gemini
+        \item Simple OCR + keyword matching
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \textbf{\color{accent}Offline: preprocessing}
+      \begin{itemize}\small
+        \item Fully preprocessed lecture corpus
+        \item Uploads: basic pipeline now, heavier one on user consent
+      \end{itemize}
+      \textbf{\color{accent}Online: multi-method search}
+      \begin{itemize}\small
+        \item \textbf{OCR/ASR search}: keyword + semantic over slide text and speech
+        \item \textbf{Visual search}: embedded graphs/diagrams, light VLM
+        \item \textbf{Compound search}: split prompt, route, combine per segment
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+% PARAMETER FINE-TUNING
+% =====================================================
+\begin{frame}{Parameter fine-tuning: input resolution}
+  \begin{itemize}\small
+    \item While building the OCR module, we saw that \alert{image resolution changes speed}.
+    \item We tried \alert{5 resolutions} to study the speed / accuracy trade-off (14 text-only + 35 formula slides, PP-StructureV3, laptop CPU).
+  \end{itemize}
+  \vspace{0.2em}
+  \centering
+  \pgfplotsset{
+    every axis/.style={width=0.47\textwidth,height=4.3cm,
+      symbolic x coords={240p,480p,720p,1080p,Orig.},xtick=data,
+      tick label style={font=\scriptsize},label style={font=\scriptsize},
+      legend style={font=\tiny,draw=none,fill=none},
+      axis lines=left,ymajorgrids,grid style={line},
+      every axis plot/.append style={thick,mark size=1.6pt}},
+  }
+  \begin{tikzpicture}
+    \begin{axis}[ylabel={median seconds / slide},ymin=0,ymax=30,
+                 legend pos=north west,title={\footnotesize Time}]
+      \addplot[accent,mark=*] coordinates {(240p,5.50) (480p,5.40) (720p,5.62) (1080p,6.62) (Orig.,20.52)};
+      \addplot[ink,mark=square*] coordinates {(240p,9.38) (480p,10.29) (720p,10.23) (1080p,12.16) (Orig.,25.41)};
+      \legend{text-only slides,formula slides}
+    \end{axis}
+  \end{tikzpicture}\hspace{0.6em}
+  \begin{tikzpicture}
+    \begin{axis}[ylabel={score (\%)},ymin=20,ymax=100,ytick={20,40,60,80,100},
+                 legend pos=south east,title={\footnotesize Accuracy}]
+      \addplot[accent,mark=*] coordinates {(240p,96.7) (480p,95.5) (720p,95.5) (1080p,95.9) (Orig.,95.6)};
+      \addplot[ink,mark=square*] coordinates {(240p,80.6) (480p,82.0) (720p,81.5) (1080p,81.4) (Orig.,81.3)};
+      \addplot[ink,mark=square,dashed] coordinates {(240p,59.4) (480p,66.8) (720p,65.2) (1080p,63.2) (Orig.,65.5)};
+      \legend{text-only: text F1,formula: text F1,formula: formula sim.}
+    \end{axis}
+  \end{tikzpicture}
+\end{frame}
+
+% =====================================================
+\newcommand{\restile}[3]{%
+  \begin{minipage}[t]{0.3\textwidth}\centering
+    {\color{line}\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.98\textwidth]{res_#1.png}}}\par\vspace{0.2em}
+    {\scriptsize\textbf{#1}}\ {\tiny\color{muted}#2 \textperiodcentered{} #3}
+  \end{minipage}}
+
+\begin{frame}{Justification: time}
+  \begin{itemize}\small
+    \item Model speed scales with the \alert{input image size}; lowering the resolution shrinks it a lot.
+    \item Below \alert{720p} the time hits a floor: image size is \emph{no longer the bottleneck}.
+  \end{itemize}
+  \vspace{0.6em}
+  \centering
+  \restile{Original}{2000$\times$1500}{3.00 MP}\hfill
+  \restile{1080p}{1440$\times$1080}{1.56 MP}\hfill
+  \restile{720p}{960$\times$720}{0.69 MP}\par\vspace{0.6em}
+  \restile{480p}{640$\times$480}{0.31 MP}\hspace{0.05\textwidth}
+  \restile{240p}{320$\times$240}{0.08 MP}
+\end{frame}
+
+% =====================================================
+\newcommand{\glyph}[2]{\begin{minipage}[t]{0.22\textwidth}\centering
+    \includegraphics[width=0.85\textwidth]{glyph_#1.png}\par\vspace{0.2em}
+    {\scriptsize #2}\end{minipage}}
+
+\begin{frame}{Justification: accuracy}
+  \begin{itemize}\small
+    \item Text has high \alert{visual \& linguistic redundancy}; the model relies on \alert{coarse geometry}, not fine pixels.
+    \item As humans, we can still see the contours / edges of a blurred character.
+  \end{itemize}
+  \vspace{1.0em}
+  \centering
+  \glyph{64}{64$\times$64 px}\hspace{1.5em}
+  \glyph{16}{16$\times$16 px}\hspace{1.5em}
+  \glyph{8}{8$\times$8 px}
+\end{frame}
+
+% =====================================================
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \centering
+  {\color{accent}\rule{0.5\textwidth}{3pt}}\par\vspace{1em}
+  {\Huge\bfseries\color{accent} Thanks for listening}\par\vspace{0.6em}
+  {\large\color{muted} Questions \& feedback}
+\end{frame}}
+
+\end{document}
