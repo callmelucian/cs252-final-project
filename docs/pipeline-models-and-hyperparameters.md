@@ -59,20 +59,25 @@ flowchart LR
 
 ### Module 2: Automated Speech Recognition (ASR) Engine
 * **Implementation Class**: `FasterWhisperASREngine` (Fallback: `DefaultASREngine`)
-* **Underlying Model**: `faster-whisper` (CTranslate2 implementation of OpenAI Whisper) with PyAV in-memory audio decoding.
+* **Underlying Model**: `faster-whisper` (CTranslate2 implementation of OpenAI Whisper) with PyAV in-memory audio decoding and Silero VAD filtering.
 * **Input Contract**: `video_path: Path`, `language: Optional[str] = "en"`
 * **Output Contract**: `ASRResultRecord` (`full_transcript: str`, `words: List[TimedWordRecord]`)
 
 #### Hyperparameters
-| Parameter | Type | Default | Allowed Values | Rationale for Default Choice |
-| :--- | :--- | :--- | :--- | :--- |
-| `model_size` | `str` | `"small.en"` | `"tiny.en"`, `"base.en"`, `"small.en"`, `"medium.en"`, `"large-v3"` | `small.en` (~480M parameters, 244 MB) provides near-human accuracy on academic lectures with precise word-level timestamps, while remaining fast on CPU. Falls back automatically to `"tiny.en"` in memory-constrained environments. |
-| `compute_type` | `str` | `"int8"` | `"int8"`, `"float16"`, `"float32"` | 8-bit integer quantization reduces model RAM footprint to $<500$ MB and achieves CPU real-time factor (RTF) $\approx 0.15\times$ without requiring a dedicated GPU. |
-| `beam_size` | `int` | `5` | `1` - `10` | Balances decoding accuracy against transcription latency. Beam size 5 prevents greedy search hallucinations during silent lecture intervals. |
-| `vad_filter` | `bool` | `True` | `True`, `False` | Uses Silero VAD to strip silent audio intervals and pauses before passing chunks to Whisper, accelerating processing by 25–40%. |
+| Parameter | Environment Variable | Type | Default | Allowed Values | Rationale for Default Choice |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `device` | `ASR_DEVICE` | `str` | `"cuda"` | `"cuda"`, `"cpu"` | Targets NVIDIA GPU hardware acceleration via CUDA. CTranslate2 utilizes cuBLAS and cuDNN tensor libraries with automatic and graceful fallback to `cpu` (`int8`) if CUDA is unavailable. |
+| `model_size` | `ASR_MODEL` | `str` | `"small.en"` | `"tiny.en"`, `"base.en"`, `"small.en"`, `"medium.en"`, `"large-v3"` | `small.en` (244M parameters, ~480 MB) provides near-human accuracy on academic lecture English with precise word-level timestamps, requiring ~1 GB VRAM in float16. In ultra-constrained or rapid CPU testing, `"base.en"` or `"tiny.en"` can be substituted. |
+| `compute_type` | *(dynamic)* | `str` | `"float16"` (CUDA) / `"int8"` (CPU) | `"float16"`, `"int8"`, `"float32"` | 16-bit half precision on CUDA delivers maximum throughput ($0.05\times - 0.10\times$ Real-Time Factor); 8-bit integer quantization on CPU reduces RAM footprint below 500 MB. |
+| `beam_size` | `ASR_BEAM_SIZE` | `int` | `1` | `1` - `10` | Greedy search (`beam_size=1`) provides $2.5\times - 3.5\times$ faster transcription than beam search with virtually identical Word Error Rate (WER) on clear lecture audio. Configurable up to 5 or 10 if maximum beam search decoding is requested. |
+| `vad_filter` | `ASR_VAD_FILTER` | `bool` | `True` (`1`) | `True`, `False` (`1`, `0`) | Silero Voice Activity Detection (VAD) preprocesses audio chunks, skipping non-speech pauses and blackboard writing intervals to reduce transcription time by 25–40%. |
+| `language` | `ASR_LANGUAGE` | `str` | `"en"` | ISO-639-1 (`"en"`, `"auto"`, etc.) | Forces English transcription by default, bypassing language identification delay. |
 
-* **Hardware & Latency**: Runs on CPU (int8) or CUDA (float16). Real-time factor (RTF) is $\approx 0.12\times$ on CUDA and $\approx 0.35\times$ on modern CPU.
-* **Env Flag**: `USE_REAL_ASR=1`
+* **Hardware & Latency**:
+  - **CUDA (float16)**: RTF $\approx 0.05\times - 0.10\times$ ($\approx 3 - 6$ minutes for a 93-minute video on an NVIDIA RTX 3050 Laptop GPU).
+  - **CPU (int8)**: RTF $\approx 0.35\times - 0.50\times$ on modern multi-core CPUs.
+* **Docker Container Passthrough**: Enabled via `deploy.resources.reservations.devices` with driver `nvidia`, utilizing PyTorch's bundled CUDA runtime libraries mapped via `site-packages/torch/lib` in `LD_LIBRARY_PATH`.
+* **Env Flags**: `USE_REAL_ASR=1`, `ASR_DEVICE=cuda`, `ASR_BEAM_SIZE=1`, `ASR_VAD_FILTER=1`
 
 ---
 
@@ -237,8 +242,11 @@ $$\text{confidence}(s) = \min\left(0.99, \max\left(0.40, \frac{S(s)}{\max_{s'} S
 | :--- | :--- | :--- | :--- |
 | **M1 Segmenter** | `threshold` | `8.0` | Increase to 12.0 for noisy webcam video; decrease to 5.0 for clean digital slide decks. |
 | **M1 Segmenter** | `sample_fps` | `2.0` | Increase to 4.0 if slides change more frequently than every 2 seconds. |
+| **M2 ASR** | `device` | `"cuda"` | Defaults to CUDA GPU acceleration with automatic fallback to CPU. |
 | **M2 ASR** | `model_size` | `"small.en"` | Use `"tiny.en"` for low RAM ($<1$ GB); use `"base.en"` for moderate balance; use `"medium.en"` for technical vocabulary. |
-| **M2 ASR** | `compute_type` | `"int8"` | Use `"int8"` on CPU; switch to `"float16"` if running on NVIDIA GPU with CUDA. |
+| **M2 ASR** | `beam_size` | `1` | Greedy decoding (`1`) delivers $2.5\times - 3.5\times$ speedup; increase to `5` for beam search decoding. |
+| **M2 ASR** | `vad_filter` | `True` | Silero VAD skips silence and blackboard pauses, accelerating transcription by 25–40%. |
+| **M2 ASR** | `compute_type` | `"float16"` (CUDA) | Half-precision on CUDA ($\sim 1$ GB VRAM); uses `"int8"` quantization when running on CPU. |
 | **M3 OCR** | `drop_score` | `0.50` | Lower to 0.30 if low-resolution video text is being dropped. |
 | **M5 Embedder** | `model_name` | `"all-MiniLM-L6-v2"` | Fast 384-d text model. If changing to 768-d model (e.g. BGE), FAISS index must be recreated. |
 | **M7 Lexical** | `k1` / `b` | `1.5` / `0.75` | Standard BM25 values; modify `b` towards 0.5 to reduce length penalty on long lectures. |

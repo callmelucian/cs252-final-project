@@ -79,10 +79,12 @@ We adopt the following concrete models, algorithms, and configuration hyperparam
 * `phash_threshold: int = 10`: Hamming distance threshold on 64-bit perceptual difference hashes (`dHash64`) for keyframe de-duplication.
 
 #### Module 2: faster-whisper ASR Engine
-* `model_size: str = "small.en"` (default fallback `tiny.en`): `small.en` (~480M params, 244MB) provides high English transcription accuracy with accurate word-level timestamps. `tiny.en` (~39M params, 75MB) is used in ultra-constrained environments.
-* `compute_type: str = "int8"`: 8-bit quantization reduces memory footprint to under 1GB RAM and allows CPU real-time factor (RTF) $\approx 0.15\times$ without requiring a dedicated GPU.
-* `beam_size: int = 5`: Standard beam search providing optimal tradeoff between transcription quality and decoding throughput.
-* `vad_filter: bool = True`: Silero VAD filtering skips non-speech lecture pauses, accelerating transcription by 25-40%.
+* `device: str = "cuda"` (fallback `"cpu"`): Hardware acceleration target. GPU access is routed via Docker Compose NVIDIA GPU device reservations. Automatically falls back to `cpu` with an operational warning if CUDA is not available.
+* `model_size: str = "small.en"` (default fallback `tiny.en`): `small.en` (244M params, ~480MB) provides high English transcription accuracy with precise word-level timestamps, requiring ~1 GB VRAM in float16. `tiny.en` or `base.en` can be selected in resource-constrained environments.
+* `compute_type: str = "float16"` (CUDA) / `"int8"` (CPU): 16-bit half precision on CUDA delivers maximum tensor core throughput ($\approx 0.05\times - 0.10\times$ Real-Time Factor); 8-bit quantization on CPU keeps memory under 1GB RAM.
+* `beam_size: int = 1`: Greedy search (`beam_size=1`) is adopted as the primary default for maximum ingestion throughput ($2.5\times - 3.5\times$ faster than beam search) with minimal WER degradation on clean lecture audio. Configurable via `ASR_BEAM_SIZE` up to 5 or 10.
+* `vad_filter: bool = True`: Silero Voice Activity Detection (VAD) is active by default to strip non-speech pauses and blackboard writing intervals, accelerating end-to-end ingestion by 25–40%.
+* `container_runtime`: Enabled via Docker device reservations (`driver: nvidia`, `capabilities: [gpu]`) with PyTorch CUDA runtime libraries (`site-packages/torch/lib`) linked in `LD_LIBRARY_PATH`.
 
 #### Module 3 & 4: PP-StructureV3 OCR & Layout Detector
 * `det_model_dir: str = "ch_PP-OCRv4_det"`: Lightweight DBNet text detector operating on normalized slide images.
