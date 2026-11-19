@@ -74,12 +74,21 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
                     modalities_map.setdefault(seg_id, set()).add(SearchModality.VISUAL)
 
         max_score = max(aggregated_scores.values()) if aggregated_scores else 1.0
+
+        # Absolute relevance gate: if the best candidate has a trivially low raw score,
+        # the query has no genuine matches in this index — return empty.
+        MIN_ABSOLUTE_SCORE = 0.30
+        if max_score < MIN_ABSOLUTE_SCORE:
+            return []
+
         sorted_ids = sorted(aggregated_scores.keys(), key=lambda s: aggregated_scores[s], reverse=True)
 
         candidates: List[CandidateRecord] = []
         for seg_id in sorted_ids[:max_results]:
             raw_score = aggregated_scores[seg_id]
-            conf = min(0.99, max(0.40, raw_score / max_score if max_score > 0 else 0.5))
+            ratio = raw_score / max_score if max_score > 0 else 0.0
+            conf_scale = min(1.0, max_score / 1.0)
+            conf = min(0.99, max(0.0, ratio * conf_scale))
             if conf >= min_confidence:
                 candidates.append(
                     CandidateRecord(

@@ -511,9 +511,15 @@ class PipelineOrchestrator:
                     ocr_context=seg.ocr_text or "",
                     asr_context=seg.asr_transcript or "",
                 )
-                if vlm_res.is_verified:
-                    reason = vlm_res.reason
-                    final_conf = round((cand.confidence + vlm_res.adjusted_confidence) / 2.0, 4)
+                if not vlm_res.is_verified:
+                    logger.info(f"[Verifier Rejected] Candidate '{cand.segment_id}' rejected by verifier: {vlm_res.reason}")
+                    continue
+                reason = vlm_res.reason
+                final_conf = round((cand.confidence + vlm_res.adjusted_confidence) / 2.0, 4)
+
+            if final_conf < req.min_confidence:
+                logger.info(f"[Confidence Cutoff] Candidate '{cand.segment_id}' confidence {final_conf} < min {req.min_confidence}")
+                continue
 
             # Slide and speech snippets
             slide_snippet = seg.ocr_text[:120] if seg.ocr_text else None
@@ -524,7 +530,7 @@ class PipelineOrchestrator:
 
             hits.append(
                 SearchHit(
-                    hit_rank=rank,
+                    hit_rank=len(hits) + 1,
                     video_id=seg.video_id,
                     video_title=video_rec.title if video_rec else "Untitled Video",
                     segment_id=seg.id,

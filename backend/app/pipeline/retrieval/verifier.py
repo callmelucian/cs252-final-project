@@ -96,6 +96,14 @@ class PerceptualVisualVerifier(BaseVLMVerifier):
         has_visual_cue = any(vk in raw_prompt.lower() for vk in visual_keywords)
         context_has_visual = any(vk in combined_context for vk in visual_keywords)
 
+        # Reject out-of-domain candidates with zero lexical and visual overlap
+        if overlap_ratio == 0.0 and not (has_visual_cue and context_has_visual):
+            return VLMVerificationRecord(
+                is_verified=False,
+                adjusted_confidence=0.20,
+                reason=f"No lexical overlap with query '{raw_prompt[:40]}'; likely out-of-domain.",
+            )
+
         # Compute adjusted confidence
         base_confidence = 0.70
         if has_keyframe:
