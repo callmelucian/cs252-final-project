@@ -1,3 +1,4 @@
+import mimetypes
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
@@ -53,6 +54,8 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
     file_size = file_path.stat().st_size
     range_header = request.headers.get("range")
 
+    media_type = mimetypes.guess_type(str(file_path))[0] or "video/mp4"
+
     if range_header:
         try:
             h = range_header.replace("bytes=", "").strip()
@@ -82,7 +85,7 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
             "Content-Range": f"bytes {start}-{end}/{file_size}",
             "Accept-Ranges": "bytes",
             "Content-Length": str(content_length),
-            "Content-Type": "video/mp4",
+            "Content-Type": media_type,
         }
         return StreamingResponse(iterfile(), status_code=status.HTTP_206_PARTIAL_CONTENT, headers=headers)
     else:
@@ -94,6 +97,6 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
         headers = {
             "Accept-Ranges": "bytes",
             "Content-Length": str(file_size),
-            "Content-Type": "video/mp4",
+            "Content-Type": media_type,
         }
         return StreamingResponse(iterfile(), status_code=status.HTTP_200_OK, headers=headers)

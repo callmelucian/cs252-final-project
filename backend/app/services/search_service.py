@@ -1,6 +1,5 @@
 from sqlalchemy.orm import Session
 from app.schemas.search import SearchRequest, SearchResponse
-from app.pipeline.orchestrator import default_orchestrator
 
 
 class SearchService:
@@ -8,6 +7,7 @@ class SearchService:
     def execute_search(db: Session, req: SearchRequest) -> SearchResponse:
         import asyncio
         import concurrent.futures
+        from app.pipeline.orchestrator import default_orchestrator
 
         # Run async execute_search from orchestrator
         try:
