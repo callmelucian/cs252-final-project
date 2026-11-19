@@ -75,6 +75,12 @@ backend/media/
 backend/keyframes/
 backend/indices/
 backend/cache/
+data/
+uploads/
+media/
+keyframes/
+indices/
+cache/
 
 # ==========================================
 # Node / Frontend (React, Vite)

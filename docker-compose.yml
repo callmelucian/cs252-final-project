@@ -15,8 +15,10 @@ services:
       - USE_REAL_EMBEDDER=${USE_REAL_EMBEDDER:-0}
       - USE_REAL_VERIFIER=${USE_REAL_VERIFIER:-0}
       - ASR_MODEL=${ASR_MODEL:-small.en}
-      - ASR_DEVICE=${ASR_DEVICE:-cpu}
-      - OCR_DEVICE=${OCR_DEVICE:-cpu}
+      - ASR_DEVICE=${ASR_DEVICE:-cuda}
+      - ASR_BEAM_SIZE=${ASR_BEAM_SIZE:-1}
+      - ASR_VAD_FILTER=${ASR_VAD_FILTER:-1}
+      - OCR_DEVICE=${OCR_DEVICE:-cuda}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     volumes:
       - ./backend/data:/app/data
@@ -24,6 +26,13 @@ services:
       - ./backend/media:/app/media
       - ./backend/keyframes:/app/keyframes
       - ./backend/indices:/app/indices
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     restart: unless-stopped
     networks:
       - app-network
