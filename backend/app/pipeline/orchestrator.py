@@ -40,7 +40,8 @@ from app.pipeline.ingestion.embedder import BaseDenseEmbedder, DefaultDenseEmbed
 from app.pipeline.retrieval.intent_parser import BaseIntentParser, DefaultIntentParser
 from app.pipeline.retrieval.retrievers import LexicalSearchEngine, DenseVectorSearchEngine
 from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankFusionRanker
-from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier
+from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier, VerificationItem
+from app.schemas.pipeline import VLMVerificationRecord
 
 
 def get_default_segmenter_stage() -> BaseVisualSegmenter:
@@ -509,22 +510,42 @@ class PipelineOrchestrator:
         logger.info(f"[Fusion & Ranker] Selected top {len(candidates)} candidate(s) for verification.")
 
         # Step 4: VLM Visual Verification & Hit Construction
-        hits: List[SearchHit] = []
-        for rank, cand in enumerate(candidates, start=1):
+        cand_segs = []
+        for cand in candidates:
             seg = db.query(SegmentModel).filter(SegmentModel.id == cand.segment_id).first()
-            if not seg:
-                continue
+            if seg:
+                cand_segs.append((cand, seg))
 
-            reason = f"Matched via {', '.join(m.value.upper() for m in cand.matched_modalities)} search."
-            final_conf = cand.confidence
-
-            if req.enable_vlm_verification and self.verifier is not None:
-                vlm_res = await self.verifier.process(
+        vlm_results: List[Optional[VLMVerificationRecord]] = [None] * len(cand_segs)
+        if req.enable_vlm_verification and self.verifier is not None and cand_segs:
+            items = [
+                VerificationItem(
                     keyframe_image=seg.keyframe_path or "",
-                    raw_prompt=req.query,
                     ocr_context=seg.ocr_text or "",
                     asr_context=seg.asr_transcript or "",
                 )
+                for _, seg in cand_segs
+            ]
+            if isinstance(self.verifier, BaseVLMVerifier):
+                # One call for all candidates (a single API request for API-backed verifiers).
+                vlm_results = list(await self.verifier.process_batch(items, req.query))
+            else:
+                vlm_results = [
+                    await self.verifier.process(
+                        keyframe_image=it.keyframe_image,
+                        raw_prompt=req.query,
+                        ocr_context=it.ocr_context,
+                        asr_context=it.asr_context,
+                    )
+                    for it in items
+                ]
+
+        hits: List[SearchHit] = []
+        for (cand, seg), vlm_res in zip(cand_segs, vlm_results):
+            reason = f"Matched via {', '.join(m.value.upper() for m in cand.matched_modalities)} search."
+            final_conf = cand.confidence
+
+            if vlm_res is not None:
                 if not vlm_res.is_verified:
                     logger.info(f"[Verifier Rejected] Candidate '{cand.segment_id}' rejected by verifier: {vlm_res.reason}")
                     continue
