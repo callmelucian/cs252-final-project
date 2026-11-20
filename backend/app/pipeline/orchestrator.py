@@ -92,6 +92,16 @@ def get_default_verifier_stage() -> BaseVLMVerifier:
     return DefaultVLMVerifier()
 
 
+def build_segment_index_text(ocr_text: str, asr_text: str, figure_types: List[str], slide_index: int) -> str:
+    """Text stored in the BM25 index / embedded for one segment (shared by ingestion and reindex)."""
+    combined_text = f"{ocr_text or ''} {asr_text or ''}".strip()
+    if combined_text:
+        return combined_text
+    if figure_types:
+        return f"Slide {slide_index}: {', '.join(figure_types)}"
+    return f"Slide {slide_index}: visual figure / diagram"
+
+
 def _run_in_worker_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     """Executes an async stage process coroutine in an isolated thread worker with its own event loop."""
     return asyncio.run(coro_fn(*args, **kwargs))
@@ -315,16 +325,14 @@ class PipelineOrchestrator:
                 seg_ocr_texts.append(ocr_item.full_text if ocr_item else "")
                 seg_asr_texts.append(seg_asr_text or "")
 
-                combined_text = f"{ocr_item.full_text} {seg_asr_text}".strip()
-                if not combined_text:
-                    if figs_item:
-                        fig_names = ", ".join(
-                            f.type.value if hasattr(f.type, "value") else str(f.type) for f in figs_item
-                        )
-                        combined_text = f"Slide {seg.index}: {fig_names}"
-                    else:
-                        combined_text = f"Slide {seg.index}: visual figure / diagram"
-                seg_texts.append(combined_text)
+                seg_texts.append(
+                    build_segment_index_text(
+                        ocr_item.full_text,
+                        seg_asr_text,
+                        [f.type.value if hasattr(f.type, "value") else str(f.type) for f in figs_item],
+                        seg.index,
+                    )
+                )
 
             # Compute dense embeddings (multimodal text + keyframe image) and build indices in worker thread
             def _embed_and_index_batch():
@@ -342,6 +350,9 @@ class PipelineOrchestrator:
                         embs.append(rec.embedding)
                     embeddings_matrix = np.array(embs, dtype=np.float32)
                     index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=embed_dim)
+                    # Old segments were deleted from SQLite above; drop their vectors too
+                    # (also replaces a stale index built with another embedding dimension).
+                    index_mgr.reset()
                     index_mgr.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings_matrix)
                     return embs
                 return asyncio.run(_inner())
@@ -390,6 +401,66 @@ class PipelineOrchestrator:
             raise
         finally:
             db.close()
+
+    async def reindex_video(self, db: Session, video_id: str) -> Dict[str, Any]:
+        """
+        Rebuild the FAISS + BM25 indices of an already-ingested video from the segment
+        OCR/ASR text stored in SQLite, using the current embedder (no segmentation,
+        ASR or OCR is re-run). Used to migrate pre-SigLIP2 384-d indices to 768-d.
+        Raises LookupError if the video does not exist.
+        """
+        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+        if not video:
+            raise LookupError(video_id)
+
+        segments = (
+            db.query(SegmentModel)
+            .filter(SegmentModel.video_id == video_id)
+            .order_by(SegmentModel.start_time)
+            .all()
+        )
+        embed_dim = getattr(self.embedder, "dimension", 768)
+        index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=embed_dim)
+        previous_dim = index_mgr.stored_dim if index_mgr.faiss_index.ntotal else None
+
+        seg_ids: List[str] = []
+        texts: List[str] = []
+        embs: List[List[float]] = []
+        for seg in segments:
+            fig_types: List[str] = []
+            try:
+                fig_types = [f.get("type", "") for f in json.loads(seg.figures_json or "[]") if isinstance(f, dict)]
+            except Exception:
+                pass
+            text = build_segment_index_text(seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index)
+            kf_path = seg.keyframe_path if seg.keyframe_path and Path(seg.keyframe_path).exists() else None
+            rec = await self.embedder.process(
+                text=text,
+                image=kf_path,
+                dimension=embed_dim,
+                ocr_text=seg.ocr_text or "",
+                asr_text=seg.asr_transcript or "",
+            )
+            seg_ids.append(seg.id)
+            texts.append(text)
+            embs.append(rec.embedding)
+
+        index_mgr.reset()
+        if seg_ids:
+            index_mgr.add_segments(seg_ids, texts, np.array(embs, dtype=np.float32))
+        else:
+            index_mgr.save()
+
+        logger.info(
+            f"[Reindex] Video '{video_id}': rebuilt {len(seg_ids)} segment(s) "
+            f"({previous_dim or 'empty'}-d -> {embed_dim}-d)."
+        )
+        return {
+            "video_id": video_id,
+            "segments_indexed": len(seg_ids),
+            "previous_embedding_dim": previous_dim,
+            "embedding_dim": embed_dim,
+        }
 
     # -----------------------------------------------------------------------
     # Part 2: Online Retrieval Pipeline Execution

@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 from typing import List, Tuple, Optional
 import numpy as np
@@ -6,6 +7,8 @@ import faiss
 from rank_bm25 import BM25Plus
 from app.core.database import INDICES_DIR
 from app.core.text_tokenizer import tokenize
+
+logger = logging.getLogger("app.core.search_index")
 
 class SearchIndexManager:
     """
@@ -15,6 +18,8 @@ class SearchIndexManager:
 
     def __init__(self, index_name: str, embedding_dim: int = 768):
         self.index_name = index_name
+        # Dimension the caller (current embedder) expects; embedding_dim is what is stored.
+        self.expected_dim = embedding_dim
         self.embedding_dim = embedding_dim
         self.index_dir = INDICES_DIR / index_name
         self.index_dir.mkdir(parents=True, exist_ok=True)
@@ -29,6 +34,25 @@ class SearchIndexManager:
         self.faiss_index: faiss.IndexFlatIP = faiss.IndexFlatIP(self.embedding_dim)
 
         self.load()
+
+    @property
+    def stored_dim(self) -> int:
+        """Dimension of the vectors actually stored in the FAISS index."""
+        return int(self.faiss_index.d)
+
+    @property
+    def has_dimension_mismatch(self) -> bool:
+        """True when the stored index was built with a different embedder dimension (e.g. 384-d MiniLM)."""
+        return self.faiss_index.ntotal > 0 and self.stored_dim != self.expected_dim
+
+    def reset(self):
+        """Drop all vectors/texts and start an empty index at the expected dimension (not saved until add)."""
+        self.embedding_dim = self.expected_dim
+        self.faiss_index = faiss.IndexFlatIP(self.embedding_dim)
+        self.segment_ids = []
+        self.corpus_texts = []
+        self.tokenized_corpus = []
+        self.bm25 = None
 
     def add_segments(self, segment_ids: List[str], texts: List[str], embeddings: np.ndarray):
         """
@@ -115,7 +139,14 @@ class SearchIndexManager:
                 data = json.load(f)
                 self.segment_ids = data.get("segment_ids", [])
                 self.corpus_texts = data.get("corpus_texts", [])
-                self.embedding_dim = data.get("embedding_dim", 768)
+                self.embedding_dim = data.get("embedding_dim", self.stored_dim)
             if self.corpus_texts:
                 self.tokenized_corpus = [tokenize(t) for t in self.corpus_texts]
                 self._fit_bm25()
+            if self.has_dimension_mismatch:
+                logger.warning(
+                    f"[Index Dimension Mismatch] Video/index '{self.index_name}' has a {self.stored_dim}-d dense "
+                    f"index but the current embedder produces {self.expected_dim}-d vectors; vector search is "
+                    f"disabled for it until re-embedded. Run `python backend/scripts/reindex.py {self.index_name}` "
+                    f"or POST /api/v1/videos/{self.index_name}/reindex."
+                )
