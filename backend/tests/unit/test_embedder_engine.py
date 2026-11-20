@@ -166,6 +166,39 @@ async def test_siglip2_embedder_with_base_model_output(tmp_path):
 
 
 @pytest.mark.anyio
+async def test_siglip2_embedder_truncation_on_long_text():
+    """Verify that SigLIP 2 safely truncates long lecture transcripts (>64 tokens)."""
+    embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
+
+    mock_model = MagicMock()
+    mock_model.config.text_config.max_position_embeddings = 64
+    mock_processor = MagicMock()
+
+    txt_tensor = torch.zeros((1, 768), dtype=torch.float32)
+    txt_tensor[0, 0] = 1.0
+    mock_model.get_text_features.return_value = txt_tensor
+    mock_processor.return_value = {"input_ids": torch.tensor([[1] * 64])}
+
+    long_transcript = " ".join(["word"] * 450)
+
+    with patch(
+        "app.pipeline.ingestion.embedder.get_siglip2",
+        return_value=(mock_model, mock_processor, "cpu", torch.float32),
+    ):
+        res = await embedder.process(text=long_transcript, dimension=768)
+        assert res.dimension == 768
+        assert res.target == "text"
+
+        mock_processor.assert_called_with(
+            text=[long_transcript],
+            padding="max_length",
+            truncation=True,
+            max_length=64,
+            return_tensors="pt",
+        )
+
+
+@pytest.mark.anyio
 async def test_siglip2_embedder_fallback_on_error():
     """Verify graceful fallback to DefaultDenseEmbedder when model loading fails."""
     mock_fallback = AsyncMock()

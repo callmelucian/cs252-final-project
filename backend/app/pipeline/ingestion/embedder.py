@@ -282,7 +282,19 @@ class SigLIP2DenseEmbedder(BaseDenseEmbedder):
             if not clean_text:
                 clean_text = "Slide visual figure / diagram"
             try:
-                inputs = processor(text=[clean_text], padding="max_length", return_tensors="pt").to(device)
+                max_pos = 64
+                if hasattr(model, "config") and hasattr(model.config, "text_config"):
+                    max_pos = getattr(model.config.text_config, "max_position_embeddings", 64)
+                elif hasattr(model, "config"):
+                    max_pos = getattr(model.config, "max_position_embeddings", 64)
+
+                inputs = processor(
+                    text=[clean_text],
+                    padding="max_length",
+                    truncation=True,
+                    max_length=max_pos,
+                    return_tensors="pt",
+                ).to(device)
                 with torch.no_grad():
                     feats = model.get_text_features(**inputs)
                     tensor = _extract_feature_tensor(feats)
