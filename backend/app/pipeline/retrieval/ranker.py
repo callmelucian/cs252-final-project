@@ -1,8 +1,10 @@
 """
 Abstract base class and default implementation for Module 9: Multimodal Score Fusion & Candidate Ranker.
 """
+import os
 from abc import ABC, abstractmethod
 from typing import List, Dict, Set, Optional
+from app.core.text_tokenizer import content_terms
 from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import ScoredCandidate, CandidateRecord, QuerySchema, SearchModality
 
@@ -24,6 +26,7 @@ class BaseScoreFusionRanker(BasePipelineStage, ABC):
         max_results: int = 5,
         figure_type_boost: float = 1.20,
         segment_figures_map: Optional[Dict[str, List[str]]] = None,
+        segment_texts_map: Optional[Dict[str, str]] = None,
     ) -> List[CandidateRecord]:
         pass
 
@@ -33,7 +36,41 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
     Multimodal fusion engine.
     Fuses lexical BM25 and dense vector similarities, normalizes confidence [0.0, 1.0],
     applies categorical figure type boost (+20% default), and records contributing modalities.
+
+    Out-of-domain gate (when ``segment_texts_map`` is given): a candidate is kept only if
+      * enough of the query's content terms (stopwords removed) occur in its own text
+        (coverage >= MIN_TERM_COVERAGE and at least min(MIN_MATCHED_TERMS, #terms) terms), or
+      * its dense cosine similarity is >= DENSE_MIN_COSINE, or
+      * the query asks for a figure type the segment contains and >= 1 content term matches.
+    Without ``segment_texts_map`` the legacy raw-score gate (MIN_ABSOLUTE_SCORE) is used.
     """
+
+    MIN_ABSOLUTE_SCORE = 0.30
+    MIN_TERM_COVERAGE = 0.5
+    MIN_MATCHED_TERMS = 2
+
+    def __init__(self, dense_min_cosine: Optional[float] = None):
+        # Needs recalibration against real SigLIP2 cosine ranges; overridable via env.
+        if dense_min_cosine is None:
+            dense_min_cosine = float(os.getenv("RANKER_DENSE_MIN_COSINE", "0.60"))
+        self.dense_min_cosine = dense_min_cosine
+
+    def _passes_relevance_gate(
+        self,
+        query_terms: Set[str],
+        candidate_text: str,
+        dense_cosine: float,
+        figure_match: bool,
+    ) -> bool:
+        if dense_cosine >= self.dense_min_cosine:
+            return True
+        if not query_terms:
+            return False
+        matched = len(query_terms & content_terms(candidate_text))
+        if figure_match and matched >= 1:
+            return True
+        coverage = matched / len(query_terms)
+        return coverage >= self.MIN_TERM_COVERAGE and matched >= min(self.MIN_MATCHED_TERMS, len(query_terms))
 
     async def process(
         self,
@@ -44,9 +81,11 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
         max_results: int = 5,
         figure_type_boost: float = 1.20,
         segment_figures_map: Optional[Dict[str, List[str]]] = None,
+        segment_texts_map: Optional[Dict[str, str]] = None,
     ) -> List[CandidateRecord]:
         aggregated_scores: Dict[str, float] = {}
         modalities_map: Dict[str, Set[SearchModality]] = {}
+        best_dense: Dict[str, float] = {}
 
         for item in lexical_scores:
             aggregated_scores[item.segment_id] = aggregated_scores.get(item.segment_id, 0.0) + float(item.score)
@@ -54,6 +93,7 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
 
         for item in dense_scores:
             norm_sim = max(0.0, float(item.score))
+            best_dense[item.segment_id] = max(best_dense.get(item.segment_id, 0.0), norm_sim)
             aggregated_scores[item.segment_id] = aggregated_scores.get(item.segment_id, 0.0) + (norm_sim * 2.0)
             modalities_map.setdefault(item.segment_id, set()).add(SearchModality.VISUAL)
 
@@ -61,6 +101,7 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
             return []
 
         # Apply figure type boost if query explicitly requests a figure type and candidate segment contains matching figures
+        figure_matches: Set[str] = set()
         if query_schema.figure_type and segment_figures_map:
             target_fig = (
                 query_schema.figure_type.value
@@ -70,15 +111,30 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
             for seg_id, score in list(aggregated_scores.items()):
                 seg_figs = [f.lower() for f in segment_figures_map.get(seg_id, [])]
                 if target_fig in seg_figs:
+                    figure_matches.add(seg_id)
                     aggregated_scores[seg_id] = score * figure_type_boost
                     modalities_map.setdefault(seg_id, set()).add(SearchModality.VISUAL)
 
+        if segment_texts_map is not None:
+            # Content-word relevance gate (see class docstring).
+            query_terms = content_terms(query_schema.raw_prompt or query_schema.topic or "")
+            aggregated_scores = {
+                seg_id: score
+                for seg_id, score in aggregated_scores.items()
+                if self._passes_relevance_gate(
+                    query_terms,
+                    segment_texts_map.get(seg_id, ""),
+                    best_dense.get(seg_id, 0.0),
+                    seg_id in figure_matches,
+                )
+            }
+            if not aggregated_scores:
+                return []
+
         max_score = max(aggregated_scores.values()) if aggregated_scores else 1.0
 
-        # Absolute relevance gate: if the best candidate has a trivially low raw score,
-        # the query has no genuine matches in this index — return empty.
-        MIN_ABSOLUTE_SCORE = 0.30
-        if max_score < MIN_ABSOLUTE_SCORE:
+        # Legacy absolute gate: a trivially low best raw score means no genuine matches.
+        if max_score < self.MIN_ABSOLUTE_SCORE:
             return []
 
         sorted_ids = sorted(aggregated_scores.keys(), key=lambda s: aggregated_scores[s], reverse=True)

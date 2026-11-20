@@ -468,24 +468,33 @@ class PipelineOrchestrator:
         )
 
         # Step 3: Multimodal score fusion and ranking with figure type boost
+        # Candidate text (OCR + ASR + figure types) feeds the ranker's content-word
+        # relevance gate; figure types also feed the figure-type boost.
         segment_figures_map: Dict[str, List[str]] = {}
-        if query_schema.figure_type:
-            all_cand_seg_ids = list({h.segment_id for h in all_lexical_hits + all_dense_hits})
-            if all_cand_seg_ids:
-                seg_figure_rows = (
-                    db.query(SegmentModel.id, SegmentModel.figures_json)
-                    .filter(SegmentModel.id.in_(all_cand_seg_ids))
-                    .all()
+        segment_texts_map: Dict[str, str] = {}
+        all_cand_seg_ids = list({h.segment_id for h in all_lexical_hits + all_dense_hits})
+        if all_cand_seg_ids:
+            seg_rows = (
+                db.query(
+                    SegmentModel.id,
+                    SegmentModel.ocr_text,
+                    SegmentModel.asr_transcript,
+                    SegmentModel.figures_json,
                 )
-                for s_id, f_json in seg_figure_rows:
-                    if f_json:
-                        try:
-                            figs_list = json.loads(f_json)
-                            segment_figures_map[s_id] = [
-                                f.get("type", "").lower() for f in figs_list if isinstance(f, dict)
-                            ]
-                        except Exception:
-                            pass
+                .filter(SegmentModel.id.in_(all_cand_seg_ids))
+                .all()
+            )
+            for s_id, ocr_txt, asr_txt, f_json in seg_rows:
+                fig_types: List[str] = []
+                if f_json:
+                    try:
+                        fig_types = [
+                            f.get("type", "").lower() for f in json.loads(f_json) if isinstance(f, dict)
+                        ]
+                    except Exception:
+                        pass
+                segment_figures_map[s_id] = fig_types
+                segment_texts_map[s_id] = " ".join([ocr_txt or "", asr_txt or "", *fig_types])
 
         candidates = await self.ranker.process(
             lexical_scores=all_lexical_hits,
@@ -494,6 +503,7 @@ class PipelineOrchestrator:
             min_confidence=req.min_confidence,
             max_results=req.max_results,
             segment_figures_map=segment_figures_map,
+            segment_texts_map=segment_texts_map,
         )
 
         if not candidates:
