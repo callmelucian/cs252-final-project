@@ -543,6 +543,7 @@ class PipelineOrchestrator:
         # relevance gate; figure types also feed the figure-type boost.
         segment_figures_map: Dict[str, List[str]] = {}
         segment_texts_map: Dict[str, str] = {}
+        segment_ocr_map: Dict[str, str] = {}
         all_cand_seg_ids = list({h.segment_id for h in all_lexical_hits + all_dense_hits})
         if all_cand_seg_ids:
             seg_rows = (
@@ -565,6 +566,7 @@ class PipelineOrchestrator:
                     except Exception:
                         pass
                 segment_figures_map[s_id] = fig_types
+                segment_ocr_map[s_id] = ocr_txt or ""
                 segment_texts_map[s_id] = " ".join([ocr_txt or "", asr_txt or "", *fig_types])
 
         candidates = await self.ranker.process(
@@ -575,6 +577,7 @@ class PipelineOrchestrator:
             max_results=req.max_results,
             segment_figures_map=segment_figures_map,
             segment_texts_map=segment_texts_map,
+            segment_ocr_map=segment_ocr_map,
         )
 
         if not candidates:

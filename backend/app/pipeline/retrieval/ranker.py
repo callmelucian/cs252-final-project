@@ -4,7 +4,7 @@ Abstract base class and default implementation for Module 9: Multimodal Score Fu
 import os
 from abc import ABC, abstractmethod
 from typing import List, Dict, Set, Optional
-from app.core.text_tokenizer import content_terms
+from app.core.text_tokenizer import content_terms, tokenize
 from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import ScoredCandidate, CandidateRecord, QuerySchema, SearchModality
 
@@ -27,6 +27,8 @@ class BaseScoreFusionRanker(BasePipelineStage, ABC):
         figure_type_boost: float = 1.20,
         segment_figures_map: Optional[Dict[str, List[str]]] = None,
         segment_texts_map: Optional[Dict[str, str]] = None,
+        segment_ocr_map: Optional[Dict[str, str]] = None,
+        on_screen_text_boost: float = 1.25,
     ) -> List[CandidateRecord]:
         pass
 
@@ -41,7 +43,9 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
       * enough of the query's content terms (stopwords removed) occur in its own text
         (coverage >= MIN_TERM_COVERAGE and at least min(MIN_MATCHED_TERMS, #terms) terms), or
       * its dense cosine similarity is >= DENSE_MIN_COSINE, or
-      * the query asks for a figure type the segment contains and >= 1 content term matches.
+      * the query asks for a figure type the segment contains and >= 1 content term matches, or
+      * the quoted on-screen text of the query (QuerySchema.on_screen_text) appears in its OCR.
+    Quoted on-screen text matches are also boosted (x on_screen_text_boost).
     Without ``segment_texts_map`` the legacy raw-score gate (MIN_ABSOLUTE_SCORE) is used.
     """
 
@@ -82,6 +86,8 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
         figure_type_boost: float = 1.20,
         segment_figures_map: Optional[Dict[str, List[str]]] = None,
         segment_texts_map: Optional[Dict[str, str]] = None,
+        segment_ocr_map: Optional[Dict[str, str]] = None,
+        on_screen_text_boost: float = 1.25,
     ) -> List[CandidateRecord]:
         aggregated_scores: Dict[str, float] = {}
         modalities_map: Dict[str, Set[SearchModality]] = {}
@@ -115,13 +121,25 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
                     aggregated_scores[seg_id] = score * figure_type_boost
                     modalities_map.setdefault(seg_id, set()).add(SearchModality.VISUAL)
 
+        # Boost segments whose OCR contains the quoted on-screen text (normalized phrase match).
+        on_screen_matches: Set[str] = set()
+        quote_tokens = tokenize(query_schema.on_screen_text or "")
+        if quote_tokens and segment_ocr_map:
+            phrase = f" {' '.join(quote_tokens)} "
+            for seg_id, score in list(aggregated_scores.items()):
+                if phrase in f" {' '.join(tokenize(segment_ocr_map.get(seg_id, '')))} ":
+                    on_screen_matches.add(seg_id)
+                    aggregated_scores[seg_id] = score * on_screen_text_boost
+                    modalities_map.setdefault(seg_id, set()).add(SearchModality.OCR)
+
         if segment_texts_map is not None:
             # Content-word relevance gate (see class docstring).
             query_terms = content_terms(query_schema.raw_prompt or query_schema.topic or "")
             aggregated_scores = {
                 seg_id: score
                 for seg_id, score in aggregated_scores.items()
-                if self._passes_relevance_gate(
+                if seg_id in on_screen_matches
+                or self._passes_relevance_gate(
                     query_terms,
                     segment_texts_map.get(seg_id, ""),
                     best_dense.get(seg_id, 0.0),
