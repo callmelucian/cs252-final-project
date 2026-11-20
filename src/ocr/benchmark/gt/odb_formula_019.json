@@ -1,0 +1,18 @@
+{
+  "id": "odb_formula_019",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_lay_linalg5_01_05_page_003.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "©2016 Pearson Education, Inc.\nHOMOGENEOUS LINEAR SYSTEMS\n■ Example 1: Determine if the following homogeneous\nsystem has a nontrivial solution. Then describe the\nsolution set.\n■ Solution: Let   be the matrix of coefficients of the\nsystem and row reduce the augmented matrix  \nto echelon form:",
+  "formulas": [
+    "\\begin{array} { r } { 3 x _ { 1 } + 5 x _ { 2 } - 4 x _ { 3 } = 0 } \\\\ { - 3 x _ { 1 } - 2 x _ { 2 } + 4 x _ { 3 } = 0 } \\\\ { 6 x _ { 1 } + x _ { 2 } - 8 x _ { 3 } = 0 } \\end{array}",
+    "A",
+    "[A \\quad 0]"
+  ]
+}

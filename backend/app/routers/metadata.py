@@ -1,0 +1,80 @@
+from pathlib import Path
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.models.db_models import VideoModel
+from app.schemas.metadata import (
+    VideoStreamMetadata,
+    VideoMetadataDetail,
+    CanonicalVideoMetadata,
+    MetadataImportResponse,
+)
+from app.services.metadata_extractor import MetadataExtractor
+from app.services.metadata_service import MetadataService
+
+router = APIRouter(prefix="/videos", tags=["Metadata"])
+
+@router.get(
+    "/{video_id}/metadata",
+    response_model=VideoMetadataDetail,
+    status_code=status.HTTP_200_OK,
+    summary="Get Detailed Video Metadata",
+    description="Retrieve comprehensive technical stream info, OCR blocks, word-level timestamps, and figure annotations for a video.",
+)
+def get_video_metadata(video_id: str, db: Session = Depends(get_db)):
+    return MetadataService.get_video_metadata(db=db, video_id=video_id)
+
+@router.post(
+    "/{video_id}/metadata/extract",
+    response_model=VideoStreamMetadata,
+    status_code=status.HTTP_200_OK,
+    summary="Extract Video Stream Metadata",
+    description="Inspects the raw video file using OpenCV and updates duration, resolution, fps, frame count, and file size in the database.",
+)
+def extract_stream_metadata(video_id: str, db: Session = Depends(get_db)):
+    video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+    if not video:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+        )
+
+    file_path = Path(video.file_path) if video.file_path else None
+    if not file_path or not file_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "FILE_NOT_FOUND", "message": f"Source video file for '{video_id}' not found on disk."},
+        )
+
+    stream_meta = MetadataExtractor.extract_stream_metadata(file_path)
+    MetadataService.save_stream_metadata(db=db, video_id=video_id, meta=stream_meta)
+    return stream_meta
+
+@router.get(
+    "/{video_id}/metadata/export",
+    response_model=CanonicalVideoMetadata,
+    status_code=status.HTTP_200_OK,
+    summary="Export Canonical Video Metadata",
+    description="Exports the complete video and slide segments into the standardized canonical metadata.json format.",
+)
+def export_canonical_metadata(video_id: str, db: Session = Depends(get_db)):
+    return MetadataService.export_canonical_metadata(db=db, video_id=video_id)
+
+@router.post(
+    "/{video_id}/metadata/import",
+    response_model=MetadataImportResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Import Canonical Video Metadata",
+    description="Ingests an offline-generated canonical metadata.json into SQLite and rebuilds search indices. (Warning: should not be used in normal runtime circumstances).",
+)
+def import_canonical_metadata(
+    video_id: str,
+    payload: CanonicalVideoMetadata,
+    db: Session = Depends(get_db),
+):
+    return MetadataService.import_canonical_metadata(
+        db=db,
+        video_id=video_id,
+        data=payload,
+    )

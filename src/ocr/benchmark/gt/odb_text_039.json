@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_039",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_english-studies-s6-on-the-road-resource-3_page_005.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "What would I pack in my suitcase?\n- Write a list of what you would pack in your\nsuitcase if you were to take this trip.\n- Think about not only the essentials, but\nalso some other ‘things’ that you might\nwant to take (such as a travel diary, or\nyour lucky socks).",
+  "formulas": []
+}

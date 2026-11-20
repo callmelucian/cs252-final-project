@@ -1,0 +1,22 @@
+{
+  "id": "odb_formula_034",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_ch7_page_021.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "7.2 Matrix Multiplication\nAdvanced Engineering Mathematics,   by Edwin Kreyszig\nCopyright 2011 by John Wiley & Sons. All rights reserved.\nParallel processing of products on the computer is\nfacilitated by a variant of (3) for computing  , which is used by standard algorithms (such as in Lapack). In this method,   is used as given,   is taken in terms of its column vectors, and the product is computed columnwise; thus,\n(5)\nColumns of   are then assigned to different processors (individually or several to each processor), which simultaneously compute the columns of the product matrix  , etc.",
+  "formulas": [
+    "10/e",
+    "\\mathbf {C=AB}",
+    "\\mathbf{A}",
+    "\\mathbf{B}",
+    "\\mathbf { A B } = \\mathbf { A } [ \\mathbf { b } _ { 1 } \\ \\mathbf { b } _ { 2 } \\ \\dots \\ \\mathbf { b } _ { p } ] = [ \\mathbf { A b } _ { 1 } \\ \\mathbf { A b } _ { 2 } \\dots \\mathbf {  A b } _ { p }] .",
+    "\\mathbf{B}",
+    "\\mathbf{Ab_1,Ab_2}"
+  ]
+}

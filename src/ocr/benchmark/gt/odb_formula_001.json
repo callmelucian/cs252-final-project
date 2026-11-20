@@ -1,0 +1,16 @@
+{
+  "id": "odb_formula_001",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_CalculusReview_page_009.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Partial Derivatives\n• Functions of more than one variable\n• Example:",
+  "formulas": [
+    "{C(x,y)=x^4+y^3+xy}"
+  ]
+}

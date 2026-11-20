@@ -1,0 +1,50 @@
+{
+  "id": "odb_formula_028",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 7.857,
+  "boxes": [
+    {
+      "label": "header",
+      "score": 0.859,
+      "box": [
+        523,
+        61,
+        1472,
+        92
+      ]
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.884,
+      "box": [
+        64,
+        158,
+        940,
+        240
+      ],
+      "order": 1
+    },
+    {
+      "label": "table",
+      "score": 0.973,
+      "box": [
+        212,
+        301,
+        1668,
+        862
+      ]
+    },
+    {
+      "label": "number",
+      "score": 0.843,
+      "box": [
+        1786,
+        1402,
+        1935,
+        1457
+      ],
+      "order": 2
+    }
+  ]
+}

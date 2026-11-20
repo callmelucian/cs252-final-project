@@ -1,0 +1,18 @@
+{
+  "id": "odb_formula_012",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_lecture1_page_007.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Matrix representation of system of linear equations\nGiven a system of linear equations\nThe coefficient matrix is\nThe augmented matrix is",
+  "formulas": [
+    "\\begin{cases} x_1 - 2x_2 + x_3 = 0 \\\\ 2x_2 - 8x_3 = 8 \\\\ -4x_1 + 5x_2 + 9x_3 = -9 \\end{cases}",
+    "\\begin{bmatrix} 1 & -2 & 1 \\\\ 0 & 2 & -8 \\\\ -4 & 5 & 9 \\end{bmatrix}",
+    "\\begin{bmatrix} 1 & -2 & 1 & 0 \\\\ 0 & 2 & -8 & 8 \\\\ -4 & 5 & 9 & -9 \\end{bmatrix}"
+  ]
+}

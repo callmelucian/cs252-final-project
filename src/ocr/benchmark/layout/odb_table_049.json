@@ -1,0 +1,60 @@
+{
+  "id": "odb_table_049",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 10.983,
+  "boxes": [
+    {
+      "label": "header",
+      "score": 0.821,
+      "box": [
+        62,
+        45,
+        424,
+        98
+      ]
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.907,
+      "box": [
+        162,
+        293,
+        724,
+        393
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.932,
+      "box": [
+        112,
+        445,
+        1835,
+        564
+      ],
+      "order": 2
+    },
+    {
+      "label": "table",
+      "score": 0.958,
+      "box": [
+        112,
+        580,
+        626,
+        1020
+      ]
+    },
+    {
+      "label": "footer_image",
+      "score": 0.659,
+      "box": [
+        1449,
+        1355,
+        1958,
+        1463
+      ]
+    }
+  ]
+}

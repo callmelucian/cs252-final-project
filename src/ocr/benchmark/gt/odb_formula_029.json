@@ -1,0 +1,22 @@
+{
+  "id": "odb_formula_029",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_lecture1_page_009.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Changing the coefficient of   from 2 to 1.\n- The purpose of this step is to simplify the calculation in the next steps.\n- To do it, we multiply the   equation by  .",
+  "formulas": [
+    "\\begin{array}{rrrrr}\nx_1 & -2x_2 & +x_3 & = & 0 \\\\\n    & 2x_2 & -8x_3 & = & 8 \\\\\n    & -3x_2 & +13x_3 & = & -9\n\\end{array}",
+    "\\left[\\begin{array} {cccc}1&-2&1&0\\\\ 0 &2&-8& 8\\\\0 &-3&13& -9\\end{array}\\right]",
+    "x_{2}",
+    "2^{nd}",
+    "\\frac{1}{2}",
+    "\\begin{array}{rrrrr}\nx_1 & -2x_2 & +x_3 & = & 0 \\\\\n    &  x_2  & -4x_3 & = & 4 \\\\\n    & -3x_2 & +13x_3 & = & -9\n\\end{array}",
+    "\\left[ \\begin{array} {cccc}1 &-2 &1& 0\\\\ 0 &1&-4& 4\\\\0 &-3&13& -9\\end{array} \\right]"
+  ]
+}

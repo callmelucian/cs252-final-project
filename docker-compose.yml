@@ -1,0 +1,55 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lecture_nav_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - USE_REAL_SEGMENTER=${USE_REAL_SEGMENTER:-0}
+      - USE_REAL_ASR=${USE_REAL_ASR:-0}
+      - USE_REAL_OCR=${USE_REAL_OCR:-0}
+      - USE_REAL_EMBEDDER=${USE_REAL_EMBEDDER:-0}
+      - USE_REAL_VERIFIER=${USE_REAL_VERIFIER:-0}
+      - ASR_MODEL=${ASR_MODEL:-small.en}
+      - ASR_DEVICE=${ASR_DEVICE:-cuda}
+      - ASR_BEAM_SIZE=${ASR_BEAM_SIZE:-1}
+      - ASR_VAD_FILTER=${ASR_VAD_FILTER:-1}
+      - OCR_DEVICE=${OCR_DEVICE:-cuda}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/uploads:/app/uploads
+      - ./backend/media:/app/media
+      - ./backend/keyframes:/app/keyframes
+      - ./backend/indices:/app/indices
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: lecture_nav_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge

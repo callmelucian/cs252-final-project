@@ -1,0 +1,16 @@
+{
+  "id": "odb_formula_028",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "yanbaopptmerge_PattPatelCh12.pdf_27.jpg",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Copyright   The McGraw-Hill Companies, Inc. Permission required for reproduction or display.\nExample: Symbol Table\nName  Type  Offset  Scope    inGlobal  int  0  global    inLocal  int  0  main    outLocalA  int  -1  main    outLocalB  int  -2  main",
+  "formulas": [
+    "\\copyright"
+  ]
+}

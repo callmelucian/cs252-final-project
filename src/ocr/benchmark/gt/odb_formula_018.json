@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_018",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_english-guidelines-for-humanities-students.zp199743_page_002.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "SOME FACTS\n1. There are 360 million people who speak English\nas a first language. 1.5 billion people worldwide\nspeak it as a second or additional language. The\nBritish Council claims that 25 per cent of the\nworld's population has some understanding of\nEnglish.\n2. Approximately 3 million new books written in\nEnglish are published annually.\n3.   of the internet is in English. The second\nmost popular internet language is Russian at just\nunder  .\n4. In South Africa the best predictor of university\nsuccess regardless of field of study is the matric\nEnglish mark.",
+  "formulas": [
+    "55\\%",
+    "6\\%"
+  ]
+}

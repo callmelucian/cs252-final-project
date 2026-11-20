@@ -1,0 +1,41 @@
+{
+  "id": "odb_formula_031",
+  "width": 2667,
+  "height": 1500,
+  "seconds": 8.6,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.916,
+      "box": [
+        190,
+        162,
+        1557,
+        293
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.635,
+      "box": [
+        189,
+        408,
+        2448,
+        605
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.305,
+      "box": [
+        198,
+        629,
+        2498,
+        1152
+      ],
+      "order": 3
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+import uuid
+from datetime import datetime, timezone
+from sqlalchemy import (
+    Column,
+    String,
+    Float,
+    Integer,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Text,
+)
+from sqlalchemy.orm import relationship
+from app.core.database import Base
+
+def generate_id(prefix: str = "id") -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:8]}"
+
+class CorpusModel(Base):
+    __tablename__ = "corpora"
+
+    id = Column(String(64), primary_key=True, default=lambda: generate_id("corp"))
+    name = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    # Relationships
+    videos = relationship("VideoModel", back_populates="corpus", cascade="all, delete-orphan")
+
+class VideoModel(Base):
+    __tablename__ = "videos"
+
+    id = Column(String(64), primary_key=True, default=lambda: generate_id("vid"))
+    corpus_id = Column(String(64), ForeignKey("corpora.id", ondelete="SET NULL"), nullable=True)
+    title = Column(String(255), nullable=False)
+    filename = Column(String(255), nullable=False)
+    file_path = Column(String(512), nullable=False)
+    duration = Column(Float, default=0.0)
+    resolution = Column(String(32), default="1920x1080")
+    fps = Column(Float, default=30.0)
+    frame_count = Column(Integer, default=0)
+    file_size_bytes = Column(Integer, default=0)
+    status = Column(String(32), default="ready")  # ready, processing, failed
+    slide_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    # Relationships
+    corpus = relationship("CorpusModel", back_populates="videos")
+    segments = relationship("SegmentModel", back_populates="video", cascade="all, delete-orphan", order_by="SegmentModel.start_time")
+    jobs = relationship("JobModel", back_populates="video", cascade="all, delete-orphan")
+
+class SegmentModel(Base):
+    __tablename__ = "segments"
+
+    id = Column(String(64), primary_key=True, default=lambda: generate_id("seg"))
+    video_id = Column(String(64), ForeignKey("videos.id", ondelete="CASCADE"), nullable=False)
+    segment_index = Column(Integer, nullable=False)
+    start_time = Column(Float, nullable=False)
+    end_time = Column(Float, nullable=False)
+    keyframe_hash = Column(String(64), nullable=True)
+    keyframe_path = Column(String(512), nullable=True)
+    ocr_text = Column(Text, default="")
+    ocr_json = Column(Text, default="[]")  # Detailed list of OCR blocks with bounding boxes and confidence
+    asr_transcript = Column(Text, default="")
+    asr_words_json = Column(Text, default="[]")  # Detailed list of word-level timestamps [{word, start, end, confidence}]
+    has_figures = Column(Boolean, default=False)
+    figures_json = Column(Text, default="[]")  # List of figure metadata dictionaries
+
+    # Relationships
+    video = relationship("VideoModel", back_populates="segments")
+
+class JobModel(Base):
+    __tablename__ = "jobs"
+
+    id = Column(String(64), primary_key=True, default=lambda: generate_id("job"))
+    video_id = Column(String(64), ForeignKey("videos.id", ondelete="CASCADE"), nullable=False)
+    mode = Column(String(32), default="basic")  # basic, deep
+    status = Column(String(32), default="queued")  # queued, segmenting, transcribing, ocr, figure_detection, indexing, completed, failed
+    progress_percent = Column(Integer, default=0)
+    detail_message = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    started_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    finished_at = Column(DateTime, nullable=True)
+
+    # Relationships
+    video = relationship("VideoModel", back_populates="jobs")

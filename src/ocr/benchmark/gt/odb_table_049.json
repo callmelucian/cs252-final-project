@@ -1,0 +1,14 @@
+{
+  "id": "odb_table_049",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_8076_MEYER_Chapter_2_-_Language_Change_page_021.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "table"
+  },
+  "text": "CAMBRIDGE\nUNIVERSITY PRESS\nCAMBRIDGE\nSyntax (cont.)\nIn Jack Hawkins' sample of 149 languages, 6 of the 16 possible combinations did not occur:\nVO  Pr  NG  RelN      VO  Pr  GN  RelN    VO  Po  NG  NRel    VO  Po  NG  RelN    OV  Po  NG  RelN    OV  Pr  NG  RelN",
+  "formulas": []
+}

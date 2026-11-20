@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_043",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "yanbaopptmerge_SE17.pdf_10.jpg",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "·      Interface Design Principles- I\n·      Anticipation—A WebApp should be designed so that it anticipates the use's next move.\n-    Communication—The interface should communicate the status of any activity initiated by the user\n-      Consistency—The use of navigation controls, menus, icons, and aesthetics (e.g.,color, shape, layout)\n-      Controlled autonomy—The interface should facilitate user movement throughout the WebApp, but it should do so in a manner that enforces navigation conventions that have been established for the application.\n-     Efficiency-The design of the WebApp and its interface should optimize the user's work efficiency, not the efficiency of the Web engineer who designs and builds it or the client-server environment that executes it.",
+  "formulas": []
+}

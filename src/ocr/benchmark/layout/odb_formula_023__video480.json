@@ -1,0 +1,137 @@
+{
+  "id": "odb_formula_023__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 10.211,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.905,
+      "box": [
+        74,
+        57,
+        436,
+        90
+      ],
+      "order": 1
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.716,
+      "box": [
+        75,
+        106,
+        414,
+        132
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.919,
+      "box": [
+        96,
+        136,
+        503,
+        185
+      ],
+      "order": 3
+    },
+    {
+      "label": "text",
+      "score": 0.865,
+      "box": [
+        94,
+        190,
+        467,
+        215
+      ],
+      "order": 4
+    },
+    {
+      "label": "text",
+      "score": 0.829,
+      "box": [
+        94,
+        219,
+        399,
+        244
+      ],
+      "order": 5
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.673,
+      "box": [
+        71,
+        282,
+        303,
+        308
+      ],
+      "order": 6
+    },
+    {
+      "label": "text",
+      "score": 0.846,
+      "box": [
+        92,
+        312,
+        592,
+        338
+      ],
+      "order": 7
+    },
+    {
+      "label": "text",
+      "score": 0.91,
+      "box": [
+        92,
+        341,
+        527,
+        390
+      ],
+      "order": 8
+    },
+    {
+      "label": "text",
+      "score": 0.863,
+      "box": [
+        90,
+        395,
+        546,
+        422
+      ],
+      "order": 9
+    },
+    {
+      "label": "footer_image",
+      "score": 0.356,
+      "box": [
+        10,
+        426,
+        46,
+        464
+      ]
+    },
+    {
+      "label": "footer",
+      "score": 0.781,
+      "box": [
+        68,
+        434,
+        241,
+        450
+      ]
+    },
+    {
+      "label": "footer",
+      "score": 0.697,
+      "box": [
+        534,
+        438,
+        589,
+        453
+      ]
+    }
+  ]
+}

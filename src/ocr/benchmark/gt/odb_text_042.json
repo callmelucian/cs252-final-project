@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_042",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_Keuk Chan Narith_page_009.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "An Emergence of English language Variety in Cambodia\n●Littlewood (1994): constructivist view: Second[or foreign] language learners, similar to children of their first language, are actively constructing rules of the target language they are exposed to and gradually adapting these rules in order to form the target language system.",
+  "formulas": []
+}

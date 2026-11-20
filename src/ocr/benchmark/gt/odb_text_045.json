@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_045",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_1001115_eng_page_011.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "English Writing\n• You should have received enough grammar knowledge from your high school English classes\n• Never trust Google translation\n\\t–  Better choices out there\n\\t\\t• http://www.grammarly.com/\n\\t\\t• http://www.grammarcheck.net/\n• How to improve your writing\n\\t–  Reading, reading, and more reading\n\\t–  Spelling and grammar check tools are your best friends\n\\t– Imitate Good Sentences\n• Write English emails (and do it w/ care) daily/often to\n\\t– International Pen Pals\n\\t\\t• http://www.interpals.net/\n\\t– Your professors/advisors (and ask them to correct your grammar whenever there is a mistake)",
+  "formulas": []
+}

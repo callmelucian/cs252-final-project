@@ -1,0 +1,41 @@
+{
+  "id": "odb_text_039__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 7.965,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.923,
+      "box": [
+        103,
+        23,
+        524,
+        110
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.931,
+      "box": [
+        35,
+        122,
+        583,
+        189
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.942,
+      "box": [
+        34,
+        196,
+        554,
+        331
+      ],
+      "order": 3
+    }
+  ]
+}

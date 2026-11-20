@@ -1,0 +1,18 @@
+{
+  "id": "odb_formula_014",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_linear-algebra primer_page_016.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "Rensselaer Polytechnic Institute\nShivkumar Kalyanaraman\nGoogle™: \"shiv rpi\"\nDeterminant of a Matrix\nUsed for inversion\nIf det  , then A has no inverse\nhttp://www.euclideanspace.com/maths/algebra/matrix/functions/inverse/threeD/index.htm",
+  "formulas": [
+    "(A) = 0",
+    "A = { \\left[ \\begin{array} { l l } { a } & { b } \\\\ { c } & { d } \\end{array} \\right] }~~\\det( A ) = a d - b c",
+    "A ^ { - 1 } = { \\frac { 1 } { a d - b c } } { \\left[ \\begin{array} { l l } { d } & {-b } \\\\ { - c } & { a } \\end{array} \\right] }"
+  ]
+}

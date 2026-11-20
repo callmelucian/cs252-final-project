@@ -1,0 +1,14 @@
+{
+  "id": "odb_text_040",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "yanbaopptmerge_yanbaoPPT_1120.jpg",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "text"
+  },
+  "text": "Presentation\nListen and say\nHow many teachers are there in the man's school?\nThere are fifty teachers in his school.",
+  "formulas": []
+}

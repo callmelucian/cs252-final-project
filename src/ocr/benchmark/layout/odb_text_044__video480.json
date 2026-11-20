@@ -1,0 +1,162 @@
+{
+  "id": "odb_text_044__video480",
+  "width": 640,
+  "height": 480,
+  "seconds": 8.731,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.88,
+      "box": [
+        106,
+        32,
+        554,
+        58
+      ],
+      "order": 1
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.86,
+      "box": [
+        38,
+        74,
+        329,
+        97
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.77,
+      "box": [
+        56,
+        118,
+        146,
+        154
+      ],
+      "order": 3
+    },
+    {
+      "label": "text",
+      "score": 0.541,
+      "box": [
+        222,
+        98,
+        275,
+        115
+      ],
+      "order": 4
+    },
+    {
+      "label": "text",
+      "score": 0.467,
+      "box": [
+        378,
+        97,
+        442,
+        115
+      ],
+      "order": 5
+    },
+    {
+      "label": "text",
+      "score": 0.527,
+      "box": [
+        220,
+        122,
+        367,
+        143
+      ],
+      "order": 6
+    },
+    {
+      "label": "text",
+      "score": 0.502,
+      "box": [
+        221,
+        154,
+        349,
+        174
+      ],
+      "order": 7
+    },
+    {
+      "label": "text",
+      "score": 0.579,
+      "box": [
+        382,
+        139,
+        449,
+        175
+      ],
+      "order": 8
+    },
+    {
+      "label": "text",
+      "score": 0.517,
+      "box": [
+        222,
+        185,
+        374,
+        205
+      ],
+      "order": 9
+    },
+    {
+      "label": "text",
+      "score": 0.716,
+      "box": [
+        481,
+        138,
+        576,
+        175
+      ],
+      "order": 10
+    },
+    {
+      "label": "text",
+      "score": 0.607,
+      "box": [
+        275,
+        212,
+        394,
+        229
+      ],
+      "order": 11
+    },
+    {
+      "label": "text",
+      "score": 0.942,
+      "box": [
+        48,
+        232,
+        578,
+        337
+      ],
+      "order": 12
+    },
+    {
+      "label": "text",
+      "score": 0.912,
+      "box": [
+        49,
+        342,
+        584,
+        428
+      ],
+      "order": 13
+    },
+    {
+      "label": "number",
+      "score": 0.781,
+      "box": [
+        592,
+        454,
+        627,
+        473
+      ],
+      "order": 14
+    }
+  ]
+}

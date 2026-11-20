@@ -1,0 +1,17 @@
+{
+  "id": "odb_formula_008",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_lecture1_page_022.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "15.\ninconsistent",
+  "formulas": [
+    "\\begin{bmatrix}  1&- 6  &  0  &  0  &  5 \\\\ 0&1&-4 &1 &  0  \\\\ -1  &6 &1 & 5& 3  \\\\0&-1&5&4&0 \\end{bmatrix}  \\to  \\begin{bmatrix}  1&- 6  &  0  &  0  &  5 \\\\ 0&1&-4 &1 &  0  \\\\ 0  &0 &1 & 5& 8 \\\\0&-1& 5 & 4& 0 \\end{bmatrix}\\to",
+    "\\begin{bmatrix}  1&- 6  &  0  &  0  &  5 \\\\ 0&1&-4 &1 &  0  \\\\ 0  &0 &1 & 5& 8 \\\\0&0& 1 & 5& 0 \\end{bmatrix}\\to\\begin{bmatrix}  1&- 6  &  0  &  0  &  5 \\\\ 0&1&-4 &1 &  0  \\\\ 0 &0 &1 & 5& 8 \\\\0&0&0&0&-8 \\end{bmatrix}"
+  ]
+}

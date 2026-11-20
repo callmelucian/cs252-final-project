@@ -1,0 +1,63 @@
+{
+  "id": "odb_formula_018",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 10.37,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.889,
+      "box": [
+        649,
+        47,
+        1336,
+        149
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.96,
+      "box": [
+        123,
+        196,
+        1759,
+        671
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.94,
+      "box": [
+        113,
+        679,
+        1638,
+        833
+      ],
+      "order": 3
+    },
+    {
+      "label": "text",
+      "score": 0.954,
+      "box": [
+        115,
+        839,
+        1783,
+        1068
+      ],
+      "order": 4
+    },
+    {
+      "label": "text",
+      "score": 0.958,
+      "box": [
+        116,
+        1080,
+        1777,
+        1314
+      ],
+      "order": 5
+    }
+  ]
+}

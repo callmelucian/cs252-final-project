@@ -1,0 +1,138 @@
+{
+  "id": "odb_formula_023",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 11.093,
+  "boxes": [
+    {
+      "label": "paragraph_title",
+      "score": 0.923,
+      "box": [
+        210,
+        176,
+        1379,
+        275
+      ],
+      "order": 1
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.613,
+      "box": [
+        215,
+        335,
+        1307,
+        411
+      ],
+      "order": 2
+    },
+    {
+      "label": "text",
+      "score": 0.933,
+      "box": [
+        284,
+        431,
+        1596,
+        586
+      ],
+      "order": 3
+    },
+    {
+      "label": "text",
+      "score": 0.882,
+      "box": [
+        283,
+        604,
+        1481,
+        676
+      ],
+      "order": 4
+    },
+    {
+      "label": "text",
+      "score": 0.865,
+      "box": [
+        284,
+        695,
+        1261,
+        768
+      ],
+      "order": 5
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.577,
+      "box": [
+        214,
+        896,
+        951,
+        973
+      ],
+      "order": 6
+    },
+    {
+      "label": "text",
+      "score": 0.885,
+      "box": [
+        282,
+        993,
+        1883,
+        1064
+      ],
+      "order": 7
+    },
+    {
+      "label": "text",
+      "score": 0.93,
+      "box": [
+        283,
+        1084,
+        1674,
+        1233
+      ],
+      "order": 8
+    },
+    {
+      "label": "text",
+      "score": 0.885,
+      "box": [
+        282,
+        1255,
+        1738,
+        1328
+      ],
+      "order": 9
+    },
+    {
+      "label": "footer",
+      "score": 0.738,
+      "box": [
+        212,
+        1379,
+        764,
+        1422
+      ]
+    },
+    {
+      "label": "footer",
+      "score": 0.816,
+      "box": [
+        1703,
+        1385,
+        1874,
+        1425
+      ]
+    },
+    {
+      "label": "number",
+      "score": 0.578,
+      "box": [
+        54,
+        1388,
+        109,
+        1430
+      ],
+      "order": 10
+    }
+  ]
+}

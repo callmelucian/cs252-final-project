@@ -1,0 +1,21 @@
+{
+  "id": "odb_formula_032",
+  "source": {
+    "dataset": "OmniDocBench",
+    "image_path": "PPT_lay_linalg5_01_05_page_004.png",
+    "license": "OmniDocBench: research use only, no commercial use"
+  },
+  "attrs": {
+    "lang": "en",
+    "content": "formula"
+  },
+  "text": "2016 Pearson Education, Inc\nHOMOGENEOUS LINEAR SYSTEMS\n■ Since   is a free variable,   has nontrivial\nsolutions (one for each choice of  .)\n■ Continue the row reduction of   to reduced\nechelon form:",
+  "formulas": [
+    "\\begin{bmatrix}3&5&-4&0\\\\\n-3 &-2&4 &0\\\\6 &1&-8&0\\end{bmatrix}{\\sim}\\begin{bmatrix}3&5&-4&0\\\\\n0 &3&0 &0\\\\0 &-9&0&0\\end{bmatrix}{\\sim}\\begin{bmatrix}3&5&-4&0\\\\\n0 &3&0 &0\\\\0 &0&0&0\\end{bmatrix}",
+    "x_3",
+    "Ax=0",
+    "x_3",
+    "[A \\quad 0]",
+    "\\begin{bmatrix}1&0&-\\frac{4}{3}&0\\\\\n0 &1&0 &0\\\\0 &0&0&0\\end{bmatrix} \\qquad \\begin{array}{}x_1-\\frac{4}{3}x_3=0\\\\\nx_2=0\\\\\n0=0\\end{array}"
+  ]
+}

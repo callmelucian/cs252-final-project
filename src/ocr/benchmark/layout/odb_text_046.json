@@ -1,0 +1,50 @@
+{
+  "id": "odb_text_046",
+  "width": 2000,
+  "height": 1500,
+  "seconds": 9.638,
+  "boxes": [
+    {
+      "label": "header",
+      "score": 0.775,
+      "box": [
+        62,
+        43,
+        425,
+        100
+      ]
+    },
+    {
+      "label": "paragraph_title",
+      "score": 0.805,
+      "box": [
+        164,
+        291,
+        959,
+        395
+      ],
+      "order": 1
+    },
+    {
+      "label": "text",
+      "score": 0.957,
+      "box": [
+        165,
+        524,
+        1815,
+        965
+      ],
+      "order": 2
+    },
+    {
+      "label": "footer_image",
+      "score": 0.772,
+      "box": [
+        1450,
+        1354,
+        1959,
+        1465
+      ]
+    }
+  ]
+}
