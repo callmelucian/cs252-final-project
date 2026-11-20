@@ -6,6 +6,24 @@ import { VideoSearchLayout } from './components/VideoSearchLayout';
 import { VideoPreview } from './components/VideoPreview';
 import { videoApi, type BackendSegmentSummary } from './services/api';
 
+// Demo/mock data is only used when explicitly enabled (VITE_USE_MOCK=1); otherwise the
+// UI always reflects the real backend, including its failures.
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
+
+function describeApiError(err: unknown): string {
+  const anyErr = err as {
+    response?: { status?: number; data?: { detail?: unknown } };
+    message?: string;
+  };
+  const detail = anyErr?.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (detail && typeof detail === 'object' && 'message' in detail) {
+    return String((detail as { message: unknown }).message);
+  }
+  if (anyErr?.response?.status) return `Server error (HTTP ${anyErr.response.status})`;
+  return anyErr?.message || 'Backend unreachable';
+}
+
 function formatSecondsToTimeString(totalSecs: number): string {
   if (isNaN(totalSecs) || totalSecs < 0) return '00:00';
   const mins = Math.floor(totalSecs / 60);
@@ -29,7 +47,7 @@ function mapBackendSegmentsToEntries(segments: BackendSegmentSummary[]): Timesta
 
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('input');
-  const [videos, setVideos] = useState<VideoItem[]>(INITIAL_VIDEOS);
+  const [videos, setVideos] = useState<VideoItem[]>(USE_MOCK ? INITIAL_VIDEOS : []);
   const [selectedVideo, setSelectedVideo] = useState<VideoItem | null>(
     videos.length > 0 ? videos[0] : null
   );
@@ -38,8 +56,9 @@ export const App: React.FC = () => {
 
   // Collapsible Sidebar & Search Layout States
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
-  const [searchResults, setSearchResults] = useState<SearchHitItem[]>(INITIAL_SEARCH_HITS);
+  const [searchResults, setSearchResults] = useState<SearchHitItem[]>(USE_MOCK ? INITIAL_SEARCH_HITS : []);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -305,6 +324,7 @@ export const App: React.FC = () => {
   // Search Engine Callbacks
   const handleSearch = async (queryText: string) => {
     setSearchQuery(queryText);
+    setSearchError(null);
 
     const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
     if (readyVideos.length === 0) {
@@ -340,24 +360,28 @@ export const App: React.FC = () => {
       }));
 
       setSearchResults(mappedHits);
-      showToast(`Search completed: ${mappedHits.length} matching moments found.`);
-    } catch (err) {
-      console.warn('Backend search unavailable. Filtering local hits:', err);
-      // Filter or update mock hits based on query keywords
-      const lower = queryText.toLowerCase();
-      const filtered = INITIAL_SEARCH_HITS.filter(
-        (hit) =>
-          hit.videoTitle.toLowerCase().includes(lower) ||
-          hit.reason.toLowerCase().includes(lower) ||
-          lower.includes('how') ||
-          lower.includes('prove') ||
-          lower.includes('statement') ||
-          lower.includes('logic') ||
-          lower.includes('number') ||
-          lower.includes('lecture')
+      showToast(
+        mappedHits.length > 0
+          ? `Search completed: ${mappedHits.length} matching moments found.`
+          : 'No matching moments found.'
       );
-      setSearchResults(filtered.length > 0 ? filtered : INITIAL_SEARCH_HITS);
-      showToast(`Search preview: ${filtered.length > 0 ? filtered.length : INITIAL_SEARCH_HITS.length} matching moments.`);
+    } catch (err) {
+      if (USE_MOCK) {
+        console.warn('Backend search unavailable. Filtering mock hits (VITE_USE_MOCK=1):', err);
+        const lower = queryText.toLowerCase();
+        const filtered = INITIAL_SEARCH_HITS.filter(
+          (hit) =>
+            hit.videoTitle.toLowerCase().includes(lower) || hit.reason.toLowerCase().includes(lower)
+        );
+        setSearchResults(filtered);
+        showToast(`[Mock mode] ${filtered.length} mock moments.`);
+        return;
+      }
+      const message = describeApiError(err);
+      console.error('Search request failed:', err);
+      setSearchResults([]);
+      setSearchError(message);
+      showToast(`❌ Search failed: ${message}`);
     }
   };
 
@@ -460,6 +484,7 @@ export const App: React.FC = () => {
               isSidebarCollapsed={isSidebarCollapsed}
               results={searchResults}
               query={searchQuery}
+              errorMessage={searchError}
               onSearch={handleSearch}
               onSelectResult={handleSelectSearchResult}
             />
