@@ -170,8 +170,11 @@ export const App: React.FC = () => {
 
     try {
       await videoApi.deleteVideo(video.id);
-    } catch (e) {
-      // Local deletion fallback
+    } catch (err) {
+      // Keep the video in the list: the backend still has it.
+      console.error('Delete request failed:', err);
+      showToast(`❌ Could not delete "${video.title}": ${describeApiError(err)}`);
+      return;
     }
     setVideos((prev) => prev.filter((v) => v.id !== video.id));
     if (selectedVideo?.id === video.id) {
