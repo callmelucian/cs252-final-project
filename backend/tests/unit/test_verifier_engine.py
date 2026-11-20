@@ -19,10 +19,25 @@ async def test_default_verifier_regression():
     res = await verifier.process(
         keyframe_image="mock_keyframe.png",
         raw_prompt="Show me the VGG-19 architectural comparison table",
+        ocr_context="VGG-19 vs VGG-16 comparison table: depth, parameters, top-5 error",
     )
     assert res.is_verified is True
     assert res.adjusted_confidence == 0.92
     assert "VGG-19" in res.reason
+
+
+@pytest.mark.anyio
+async def test_default_verifier_rejects_zero_overlap():
+    """A2: the mock verifier must not approve out-of-domain candidates."""
+    verifier = DefaultVLMVerifier()
+    res = await verifier.process(
+        keyframe_image="mock_keyframe.png",
+        raw_prompt="what is the derivative of a function",
+        ocr_context="Syntax: phrase structure rules and constituency",
+        asr_context="a sentence is a noun phrase followed by a verb phrase",
+    )
+    assert res.is_verified is False
+    assert res.adjusted_confidence < 0.5
 
 
 @pytest.mark.anyio
@@ -59,32 +74,83 @@ async def test_fast_vlm_verifier_offline_fallback(monkeypatch, tmp_path):
     assert "Perceptually verified" in res.reason
 
 
+class _FakeGeminiClient:
+    """Mimics google-genai's client.aio.models.generate_content; never touches the network."""
+
+    def __init__(self, answer=None, exc=None):
+        self.calls = []
+        response = MagicMock()
+        response.text = answer
+
+        async def generate_content(model, contents):
+            self.calls.append({"model": model, "contents": contents})
+            if exc is not None:
+                raise exc
+            return response
+
+        self.aio = MagicMock()
+        self.aio.models.generate_content = generate_content
+
+
+def _fast_verifier(client, **kw):
+    return FastVLMVerifier(client_factory=lambda api_key: client, **kw)
+
+
 @pytest.mark.anyio
-async def test_fast_vlm_verifier_mocked_gemini_api(monkeypatch):
+async def test_fast_vlm_verifier_gemini_yes(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-mock-api-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-test-flash")
+    client = _FakeGeminiClient(answer="YES. Keyframe clearly displays a ResNet skip connection block.")
+    verifier = _fast_verifier(client)
+    res = await verifier.process(
+        keyframe_image="missing.png",
+        raw_prompt="find ResNet diagram",
+        ocr_context="ResNet skip connection",
+        asr_context="residual learning",
+    )
+    assert res.is_verified is True
+    assert res.adjusted_confidence == FastVLMVerifier.VERIFIED_CONFIDENCE
+    assert "ResNet skip connection" in res.reason
+    assert client.calls[0]["model"] == "gemini-test-flash"
+    assert "YES or NO" in client.calls[0]["contents"][-1]
 
-    mock_model = MagicMock()
-    mock_resp = MagicMock()
-    mock_resp.text = "Verified: Keyframe clearly displays ResNet skip connection block."
-    mock_model.generate_content_async = AsyncMock(return_value=mock_resp)
 
-    mock_genai = MagicMock()
-    mock_genai.GenerativeModel.return_value = mock_model
+@pytest.mark.anyio
+@pytest.mark.parametrize("answer", ["NO - the slide is about syntax.", "**No**, unrelated.", "no"])
+async def test_fast_vlm_verifier_gemini_no_rejects(monkeypatch, answer):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-mock-api-key")
+    verifier = _fast_verifier(_FakeGeminiClient(answer=answer))
+    res = await verifier.process(
+        keyframe_image="missing.png",
+        raw_prompt="find ResNet diagram",
+        ocr_context="ResNet skip connection diagram",
+    )
+    assert res.is_verified is False
+    assert res.adjusted_confidence == FastVLMVerifier.REJECTED_CONFIDENCE
 
-    mock_google = MagicMock()
-    mock_google.generativeai = mock_genai
 
-    with patch.dict("sys.modules", {"google": mock_google, "google.generativeai": mock_genai}):
-        verifier = FastVLMVerifier(model_name="gemini-1.5-flash")
-        res = await verifier.process(
-            keyframe_image="test.png",
-            raw_prompt="find ResNet diagram",
-            ocr_context="ResNet skip connection",
-            asr_context="residual learning",
-        )
-        assert res.is_verified is True
-        assert res.adjusted_confidence == 0.95
-        assert "Verified: Keyframe clearly displays ResNet" in res.reason
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "client",
+    [_FakeGeminiClient(exc=RuntimeError("quota exceeded")), _FakeGeminiClient(answer="Maybe, hard to say.")],
+    ids=["api_error", "unparseable"],
+)
+async def test_fast_vlm_verifier_falls_back_to_perceptual(monkeypatch, client):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-mock-api-key")
+    verifier = _fast_verifier(client)
+    # Out-of-domain candidate: perceptual fallback must reject it.
+    res = await verifier.process(
+        keyframe_image="missing.png",
+        raw_prompt="calculus derivatives",
+        ocr_context="Phonology: vowels and consonants",
+    )
+    assert res.is_verified is False
+    assert "out-of-domain" in res.reason
+
+
+def test_fast_vlm_verifier_default_model(monkeypatch):
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    assert FastVLMVerifier().model_name == "gemini-3.8-flash"
 
 
 def test_orchestrator_verifier_env_flag(monkeypatch):
