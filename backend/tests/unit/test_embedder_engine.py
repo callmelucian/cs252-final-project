@@ -125,6 +125,47 @@ async def test_siglip2_embedder_multimodal_fusion(tmp_path):
 
 
 @pytest.mark.anyio
+async def test_siglip2_embedder_with_base_model_output(tmp_path):
+    """Verify that SigLIP 2 correctly handles BaseModelOutputWithPooling from HuggingFace."""
+    embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
+
+    kf_file = tmp_path / "slide_hf.png"
+    kf_file.write_bytes(
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+
+    mock_model = MagicMock()
+    mock_processor = MagicMock()
+
+    img_tensor = torch.zeros((1, 768), dtype=torch.float32)
+    img_tensor[0, 0] = 1.0
+    mock_img_output = MagicMock(pooler_output=img_tensor, last_hidden_state=None)
+    mock_model.get_image_features.return_value = mock_img_output
+
+    txt_tensor = torch.zeros((1, 768), dtype=torch.float32)
+    txt_tensor[0, 1] = 1.0
+    mock_txt_output = MagicMock(pooler_output=txt_tensor, last_hidden_state=None)
+    mock_model.get_text_features.return_value = mock_txt_output
+
+    mock_processor.return_value = {"input_ids": torch.tensor([[1, 2, 3]])}
+
+    with patch(
+        "app.pipeline.ingestion.embedder.get_siglip2",
+        return_value=(mock_model, mock_processor, "cpu", torch.float32),
+    ):
+        res = await embedder.process(
+            text="Testing HF model output wrapper",
+            image=str(kf_file),
+            dimension=768,
+        )
+        assert res.dimension == 768
+        assert res.target == "multimodal"
+        assert len(res.embedding) == 768
+        vec = np.array(res.embedding, dtype=np.float32)
+        assert abs(float(np.linalg.norm(vec)) - 1.0) < 1e-4
+
+
+@pytest.mark.anyio
 async def test_siglip2_embedder_fallback_on_error():
     """Verify graceful fallback to DefaultDenseEmbedder when model loading fails."""
     mock_fallback = AsyncMock()

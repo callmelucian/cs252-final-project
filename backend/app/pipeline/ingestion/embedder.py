@@ -185,6 +185,21 @@ def get_siglip2(model_name: str = "google/siglip2-base-patch16-224") -> Any:
     return _SIGLIP2_CACHE[model_name]
 
 
+def _extract_feature_tensor(feats: Any) -> Any:
+    """
+    Extract 2D feature tensor [batch, dim] from model outputs.
+    HuggingFace Siglip2Model returns BaseModelOutputWithPooling where
+    the pooled projection is stored in 'pooler_output'.
+    """
+    if hasattr(feats, "pooler_output") and feats.pooler_output is not None:
+        return feats.pooler_output
+    if hasattr(feats, "last_hidden_state") and feats.last_hidden_state is not None:
+        return feats.last_hidden_state[:, -1, :]
+    if isinstance(feats, (list, tuple)):
+        return feats[0]
+    return feats
+
+
 class SigLIP2DenseEmbedder(BaseDenseEmbedder):
     """
     Production Module 5: Vision-Language Dense Embedder using Google SigLIP 2.
@@ -254,8 +269,9 @@ class SigLIP2DenseEmbedder(BaseDenseEmbedder):
                         }
                     with torch.no_grad():
                         feats = model.get_image_features(**inputs)
-                        feats = feats / feats.norm(p=2, dim=-1, keepdim=True)
-                    img_vec = feats[0].cpu().float().numpy()
+                        tensor = _extract_feature_tensor(feats)
+                        tensor = tensor / tensor.norm(p=2, dim=-1, keepdim=True)
+                    img_vec = tensor[0].cpu().float().numpy()
             except Exception as img_exc:
                 logger.warning("Failed to encode keyframe image with SigLIP 2: %s", img_exc)
                 img_vec = None
@@ -269,8 +285,9 @@ class SigLIP2DenseEmbedder(BaseDenseEmbedder):
                 inputs = processor(text=[clean_text], padding="max_length", return_tensors="pt").to(device)
                 with torch.no_grad():
                     feats = model.get_text_features(**inputs)
-                    feats = feats / feats.norm(p=2, dim=-1, keepdim=True)
-                txt_vec = feats[0].cpu().float().numpy()
+                    tensor = _extract_feature_tensor(feats)
+                    tensor = tensor / tensor.norm(p=2, dim=-1, keepdim=True)
+                txt_vec = tensor[0].cpu().float().numpy()
             except Exception as txt_exc:
                 logger.warning("Failed to encode text with SigLIP 2: %s", txt_exc)
                 txt_vec = None
