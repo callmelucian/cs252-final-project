@@ -1,28 +1,33 @@
 """
-Tests for Module 5: Dense Embedding Generator (Default and SentenceTransformerEmbedder).
+Tests for Module 5: Dense Embedding Generator (DefaultDenseEmbedder, SentenceTransformerEmbedder, and SigLIP2DenseEmbedder).
 """
 import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, patch, AsyncMock
 import numpy as np
 import pytest
+import torch
 
 from app.pipeline.ingestion.embedder import (
     DefaultDenseEmbedder,
     SentenceTransformerEmbedder,
+    SigLIP2DenseEmbedder,
     _SENTENCE_TRANSFORMER_CACHE,
+    _SIGLIP2_CACHE,
 )
 from app.pipeline.orchestrator import get_default_embedder_stage
 
 
 @pytest.mark.anyio
-async def test_default_embedder_deterministic():
-    embedder = DefaultDenseEmbedder()
-    res1 = await embedder.process(text="Convolutional neural network architecture", dimension=384)
-    res2 = await embedder.process(text="Convolutional neural network architecture", dimension=384)
+async def test_default_embedder_deterministic_768d():
+    embedder = DefaultDenseEmbedder(dimension=768)
+    assert embedder.dimension == 768
 
-    assert res1.dimension == 384
+    res1 = await embedder.process(text="Convolutional neural network architecture", dimension=768)
+    res2 = await embedder.process(text="Convolutional neural network architecture", dimension=768)
+
+    assert res1.dimension == 768
     assert res1.target == "text"
-    assert len(res1.embedding) == 384
+    assert len(res1.embedding) == 768
     # Deterministic output
     assert res1.embedding == res2.embedding
 
@@ -35,6 +40,7 @@ async def test_default_embedder_deterministic():
 @pytest.mark.anyio
 async def test_sentence_transformer_mocked_execution():
     embedder = SentenceTransformerEmbedder(model_name="all-MiniLM-L6-v2")
+    assert embedder.dimension == 384
 
     mock_model = MagicMock()
     # Mock encode returning 384-d normalized vector
@@ -53,7 +59,7 @@ async def test_sentence_transformer_mocked_execution():
             normalize_embeddings=True,
         )
 
-        # Test empty text fallback (Q1 recommendation)
+        # Test empty text fallback
         mock_model.reset_mock()
         res_empty = await embedder.process(text="", dimension=384)
         mock_model.encode.assert_called_once_with(
@@ -64,19 +70,88 @@ async def test_sentence_transformer_mocked_execution():
 
 
 @pytest.mark.anyio
-async def test_sentence_transformer_missing_dependency():
-    _SENTENCE_TRANSFORMER_CACHE.clear()
-    with patch.dict("sys.modules", {"sentence_transformers": None}):
-        with pytest.raises(ImportError, match="sentence-transformers is not installed"):
-            from app.pipeline.ingestion.embedder import get_sentence_transformer
-            get_sentence_transformer("all-MiniLM-L6-v2")
+async def test_siglip2_embedder_multimodal_fusion(tmp_path):
+    """Verify that SigLIP 2 embeds both keyframe image and text into a 768-d fused vector."""
+    embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
+    assert embedder.dimension == 768
+
+    # Create dummy keyframe image file
+    kf_file = tmp_path / "slide_001.png"
+    # 1x1 black PNG
+    kf_file.write_bytes(
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+
+    mock_model = MagicMock()
+    mock_processor = MagicMock()
+
+    # Mock 768-d image features
+    img_tensor = torch.zeros((1, 768), dtype=torch.float32)
+    img_tensor[0, 0] = 1.0  # unit vector along dim 0
+    mock_model.get_image_features.return_value = img_tensor
+
+    # Mock 768-d text features
+    txt_tensor = torch.zeros((1, 768), dtype=torch.float32)
+    txt_tensor[0, 1] = 1.0  # unit vector along dim 1
+    mock_model.get_text_features.return_value = txt_tensor
+
+    mock_processor.return_value = {"input_ids": torch.tensor([[1, 2, 3]])}
+
+    with patch(
+        "app.pipeline.ingestion.embedder.get_siglip2",
+        return_value=(mock_model, mock_processor, "cpu", torch.float32),
+    ):
+        # 1. Multimodal fusion (both text and image provided)
+        res = await embedder.process(
+            text="Residual connections architecture",
+            image=str(kf_file),
+            dimension=768,
+        )
+        assert res.dimension == 768
+        assert res.target == "multimodal"
+        assert len(res.embedding) == 768
+        # Norm of fused vector must be 1.0
+        vec = np.array(res.embedding, dtype=np.float32)
+        assert abs(float(np.linalg.norm(vec)) - 1.0) < 1e-4
+
+        # 2. Text-only encoding (query path)
+        res_text = await embedder.process(
+            text="Residual connections architecture",
+            dimension=768,
+        )
+        assert res_text.dimension == 768
+        assert res_text.target == "text"
+        assert len(res_text.embedding) == 768
+
+
+@pytest.mark.anyio
+async def test_siglip2_embedder_fallback_on_error():
+    """Verify graceful fallback to DefaultDenseEmbedder when model loading fails."""
+    mock_fallback = AsyncMock()
+    mock_fallback.process.return_value = MagicMock(
+        dimension=768,
+        embedding=[0.0] * 768,
+        target="text",
+    )
+    mock_fallback.name = "mock_fallback"
+
+    embedder = SigLIP2DenseEmbedder(
+        model_name="nonexistent-model",
+        fallback=mock_fallback,
+    )
+
+    with patch("app.pipeline.ingestion.embedder.get_siglip2", side_effect=Exception("Network error")):
+        res = await embedder.process(text="test query", dimension=768)
+        mock_fallback.process.assert_called_once_with(text="test query", image=None, dimension=768)
 
 
 def test_orchestrator_embedder_env_flag(monkeypatch):
     monkeypatch.delenv("USE_REAL_EMBEDDER", raising=False)
     stage_default = get_default_embedder_stage()
     assert isinstance(stage_default, DefaultDenseEmbedder)
+    assert stage_default.dimension == 768
 
     monkeypatch.setenv("USE_REAL_EMBEDDER", "1")
     stage_real = get_default_embedder_stage()
-    assert isinstance(stage_real, SentenceTransformerEmbedder)
+    assert isinstance(stage_real, SigLIP2DenseEmbedder)
+    assert stage_real.dimension == 768

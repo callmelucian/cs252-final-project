@@ -182,22 +182,23 @@ def detect_figures(keyframe_path: str) -> List[FigureRecord]:
 ---
 
 ### Module 5: Dense Embedding Generator
-**Input**: Text string (max 512 tokens) or Keyframe image.  
-**Output**: `DenseEmbeddingRecord` (or float32 numpy array with norm = 1.0).
+**Input**: Text string (max 512 tokens) and/or Keyframe image (file path, array, or PIL Image).  
+**Output**: `DenseEmbeddingRecord` (768-d float32 array with $L_2$ norm = 1.0).
 
 ```python
 import numpy as np
 from app.schemas.pipeline import DenseEmbeddingRecord
 
-def embed_text(text: str) -> DenseEmbeddingRecord:
-    # Example using sentence-transformers (e.g. all-MiniLM-L6-v2)
+def embed_slide(text: str, image_path: str = None) -> DenseEmbeddingRecord:
+    # Example using Google SigLIP 2 (google/siglip2-base-patch16-224)
+    # 768-d joint vision-language representation with balanced multimodal fusion
     # Ensure L2 normalization: v = v / np.linalg.norm(v)
-    raw_vector = np.random.randn(384).astype(np.float32)
+    raw_vector = np.random.randn(768).astype(np.float32)
     unit_vector = raw_vector / np.linalg.norm(raw_vector)
     return DenseEmbeddingRecord(
         embedding=unit_vector.tolist(),
-        dimension=384,
-        target="text",
+        dimension=768,
+        target="multimodal" if text and image_path else ("text" if text else "visual"),
     )
 ```
 

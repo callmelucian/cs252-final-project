@@ -74,9 +74,10 @@ def test_orchestrator_custom_stage_injection():
     ]
 
     mock_embedder = AsyncMock()
+    mock_embedder.dimension = 768
     mock_embedder.process.return_value = DenseEmbeddingRecord(
-        embedding=[0.0] * 384,
-        dimension=384,
+        embedding=[0.0] * 768,
+        dimension=768,
         target="text",
     )
 

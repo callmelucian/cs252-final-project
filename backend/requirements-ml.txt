@@ -21,7 +21,9 @@ paddlepaddle>=3.0.0,<=3.2.2; python_version <= "3.12"
 paddleocr>=3.7.0; python_version <= "3.12"
 paddlex[ocr]>=3.0.0; python_version <= "3.12"
 
-# Module 5: Embeddings & Vector Search
+# Module 5: Embeddings & Vector Search (SigLIP 2 & SentenceTransformers)
 numpy>=1.26.0
 torch
+torchvision
+transformers>=4.49.0
 sentence-transformers>=3.0.0

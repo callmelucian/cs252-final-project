@@ -175,10 +175,11 @@ async def test_empty_slide_fallback_embedding(monkeypatch):
         ]
 
         mock_embedder = AsyncMock()
+        mock_embedder.dimension = 768
         from app.schemas.pipeline import DenseEmbeddingRecord
         mock_embedder.process.return_value = DenseEmbeddingRecord(
-            embedding=[0.0] * 384,
-            dimension=384,
+            embedding=[0.0] * 768,
+            dimension=768,
             target="text",
         )
 

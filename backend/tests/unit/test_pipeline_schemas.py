@@ -87,17 +87,18 @@ def test_figure_record():
 
 def test_dense_embedding_record():
     emb = DenseEmbeddingRecord(
-        embedding=[0.1] * 384,
-        dimension=384,
-        target="text",
+        embedding=[0.1] * 768,
+        dimension=768,
+        target="multimodal",
     )
-    assert len(emb.embedding) == 384
+    assert len(emb.embedding) == 768
+    assert emb.target == "multimodal"
 
     # Dimension mismatch should raise ValidationError
     with pytest.raises(ValidationError):
         DenseEmbeddingRecord(
             embedding=[0.1] * 128,
-            dimension=384,
+            dimension=768,
             target="text",
         )
 

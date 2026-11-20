@@ -78,9 +78,10 @@ def get_default_figures_stage() -> BaseFigureDetector:
 def get_default_embedder_stage() -> BaseDenseEmbedder:
     """Instantiate Dense Embedder stage based on USE_REAL_EMBEDDER env flag."""
     if os.getenv("USE_REAL_EMBEDDER", "0").lower() in ("1", "true", "yes"):
-        from app.pipeline.ingestion.embedder import SentenceTransformerEmbedder
-        return SentenceTransformerEmbedder()
-    return DefaultDenseEmbedder()
+        from app.pipeline.ingestion.embedder import SigLIP2DenseEmbedder
+        model_name = os.getenv("EMBEDDER_MODEL", "google/siglip2-base-patch16-224")
+        return SigLIP2DenseEmbedder(model_name=model_name)
+    return DefaultDenseEmbedder(dimension=768)
 
 
 def get_default_verifier_stage() -> BaseVLMVerifier:
@@ -264,7 +265,8 @@ class PipelineOrchestrator:
             job.progress_percent = 95
             job.detail_message = "Computing dense embeddings and updating search indices..."
             db.commit()
-            logger.info(f"[Stage 5/5: Indexing Start] Computing 384-d dense embeddings for {len(segments)} slides in worker thread...")
+            embed_dim = getattr(self.embedder, "dimension", 768)
+            logger.info(f"[Stage 5/5: Indexing Start] Computing {embed_dim}-d multimodal embeddings for {len(segments)} slides in worker thread...")
 
             created_segments: List[SegmentModel] = []
             seg_ids: List[str] = []
@@ -320,15 +322,16 @@ class PipelineOrchestrator:
                         combined_text = f"Slide {seg.index}: visual figure / diagram"
                 seg_texts.append(combined_text)
 
-            # Compute dense embeddings and build indices in worker thread
+            # Compute dense embeddings (multimodal text + keyframe image) and build indices in worker thread
             def _embed_and_index_batch():
                 async def _inner():
                     embs = []
-                    for txt in seg_texts:
-                        rec = await self.embedder.process(text=txt, dimension=384)
+                    for s_idx, txt in enumerate(seg_texts):
+                        kf_path = segments[s_idx].keyframe_path
+                        rec = await self.embedder.process(text=txt, image=kf_path, dimension=embed_dim)
                         embs.append(rec.embedding)
                     embeddings_matrix = np.array(embs, dtype=np.float32)
-                    index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=384)
+                    index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=embed_dim)
                     index_mgr.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings_matrix)
                     return embs
                 return asyncio.run(_inner())
@@ -431,7 +434,8 @@ class PipelineOrchestrator:
 
         # Dense query vector generated from embedder stage
         query_text = query_schema.topic or req.query
-        emb_record = await self.embedder.process(text=query_text, dimension=384)
+        embed_dim = getattr(self.embedder, "dimension", 768)
+        emb_record = await self.embedder.process(text=query_text, dimension=embed_dim)
         query_vec = np.array(emb_record.embedding, dtype=np.float32)
 
         for vid in video_ids:
