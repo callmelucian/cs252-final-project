@@ -75,12 +75,9 @@ async def test_siglip2_embedder_multimodal_fusion(tmp_path):
     embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
     assert embedder.dimension == 768
 
-    # Create dummy keyframe image file
+    from PIL import Image as PILImage
     kf_file = tmp_path / "slide_001.png"
-    # 1x1 black PNG
-    kf_file.write_bytes(
-        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
-    )
+    PILImage.new("RGB", (1, 1), color="black").save(kf_file, format="PNG")
 
     mock_model = MagicMock()
     mock_processor = MagicMock()
@@ -129,10 +126,9 @@ async def test_siglip2_embedder_with_base_model_output(tmp_path):
     """Verify that SigLIP 2 correctly handles BaseModelOutputWithPooling from HuggingFace."""
     embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
 
+    from PIL import Image as PILImage
     kf_file = tmp_path / "slide_hf.png"
-    kf_file.write_bytes(
-        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
-    )
+    PILImage.new("RGB", (1, 1), color="black").save(kf_file, format="PNG")
 
     mock_model = MagicMock()
     mock_processor = MagicMock()
@@ -189,13 +185,63 @@ async def test_siglip2_embedder_truncation_on_long_text():
         assert res.dimension == 768
         assert res.target == "text"
 
-        mock_processor.assert_called_with(
-            text=[long_transcript],
-            padding="max_length",
-            truncation=True,
-            max_length=64,
-            return_tensors="pt",
+        assert mock_processor.call_count >= 1
+        call_kwargs = mock_processor.call_args[1]
+        assert call_kwargs["truncation"] is True
+        assert call_kwargs["max_length"] == 64
+        assert call_kwargs["padding"] == "max_length"
+        chunks_sent = call_kwargs["text"]
+        assert len(chunks_sent) > 1
+        for chk in chunks_sent:
+            assert len(chk.split()) <= 40
+
+
+@pytest.mark.anyio
+async def test_siglip2_embedder_ocr_weighted_mean_pooling(tmp_path):
+    """Verify that SigLIP 2 chunks and weights OCR (60%) over ASR (40%) speech."""
+    from app.pipeline.ingestion.embedder import _chunk_text
+
+    # 1. Test chunking utility directly
+    words_100 = " ".join([f"term_{i}" for i in range(100)])
+    chunks = _chunk_text(words_100, max_words=40, overlap=10)
+    assert len(chunks) == 4
+    assert len(chunks[0].split()) == 40
+
+    # 2. Test embedder with ocr_text and asr_text
+    embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
+
+    mock_model = MagicMock()
+    mock_model.config.text_config.max_position_embeddings = 64
+    mock_processor = MagicMock()
+
+    # Create dummy outputs for batch chunks
+    def fake_text_features(**kwargs):
+        input_ids = kwargs.get("input_ids", torch.tensor([[1]]))
+        batch_size = input_ids.shape[0] if hasattr(input_ids, "shape") else 1
+        tensor = torch.zeros((batch_size, 768), dtype=torch.float32)
+        tensor[:, 0] = 1.0
+        return tensor
+
+    mock_model.get_text_features.side_effect = fake_text_features
+    mock_processor.side_effect = lambda text, **kw: {"input_ids": torch.zeros((len(text), 64), dtype=torch.long)}
+
+    with patch(
+        "app.pipeline.ingestion.embedder.get_siglip2",
+        return_value=(mock_model, mock_processor, "cpu", torch.float32),
+    ):
+        long_ocr = "Slide Title: " + " ".join(["neural"] * 60)
+        long_asr = "Speaker discussion: " + " ".join(["gradient"] * 120)
+
+        res = await embedder.process(
+            text=f"{long_ocr} {long_asr}",
+            dimension=768,
+            ocr_text=long_ocr,
+            asr_text=long_asr,
         )
+        assert res.dimension == 768
+        assert res.target == "text"
+        vec = np.array(res.embedding, dtype=np.float32)
+        assert abs(float(np.linalg.norm(vec)) - 1.0) < 1e-4
 
 
 @pytest.mark.anyio

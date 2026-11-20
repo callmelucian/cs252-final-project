@@ -271,6 +271,8 @@ class PipelineOrchestrator:
             created_segments: List[SegmentModel] = []
             seg_ids: List[str] = []
             seg_texts: List[str] = []
+            seg_ocr_texts: List[str] = []
+            seg_asr_texts: List[str] = []
 
             for idx, seg in enumerate(segments):
                 seg_id = generate_id("seg")
@@ -310,6 +312,8 @@ class PipelineOrchestrator:
                 db.add(db_seg)
                 created_segments.append(db_seg)
                 seg_ids.append(seg_id)
+                seg_ocr_texts.append(ocr_item.full_text if ocr_item else "")
+                seg_asr_texts.append(seg_asr_text or "")
 
                 combined_text = f"{ocr_item.full_text} {seg_asr_text}".strip()
                 if not combined_text:
@@ -328,7 +332,13 @@ class PipelineOrchestrator:
                     embs = []
                     for s_idx, txt in enumerate(seg_texts):
                         kf_path = segments[s_idx].keyframe_path
-                        rec = await self.embedder.process(text=txt, image=kf_path, dimension=embed_dim)
+                        rec = await self.embedder.process(
+                            text=txt,
+                            image=kf_path,
+                            dimension=embed_dim,
+                            ocr_text=seg_ocr_texts[s_idx],
+                            asr_text=seg_asr_texts[s_idx],
+                        )
                         embs.append(rec.embedding)
                     embeddings_matrix = np.array(embs, dtype=np.float32)
                     index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=embed_dim)

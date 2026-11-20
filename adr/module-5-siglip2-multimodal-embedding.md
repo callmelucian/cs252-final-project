@@ -72,13 +72,18 @@ The transition to multimodal joint embeddings decomposes Module 5 and its downst
   * `USE_REAL_EMBEDDER`: Toggle between test double (`0`) and live model (`1`).
 
 #### 4. Algorithm Design
-* **Balanced Slide Representation Formulation**:
-  Let $T$ denote the combined textual representation (OCR + ASR) and $I$ denote the keyframe image array:
-  $$\mathbf{e}_{\text{raw}} = \begin{cases} 
-  \text{Norm}(\text{Enc}_{\text{text}}(T)) & \text{if } I \text{ is None} \\
-  \text{Norm}(\text{Enc}_{\text{vision}}(I)) & \text{if } T \text{ is empty/None} \\
-  \text{Norm}\left(0.5 \cdot \text{Norm}(\text{Enc}_{\text{text}}(T)) + 0.5 \cdot \text{Norm}(\text{Enc}_{\text{vision}}(I))\right) & \text{otherwise}
-  \end{cases}$$
+* **Balanced Slide Representation Formulation & OCR-Weighted Chunk Pooling**:
+  Let $T_{\text{ocr}}$ denote slide OCR text, $T_{\text{asr}}$ denote aligned speech transcript, and $I$ denote the keyframe image array. To overcome SigLIP 2's 64-token position embedding ceiling without losing context:
+  1. $T_{\text{ocr}}$ and $T_{\text{asr}}$ are split into overlapping sliding-window chunks ($40$ words, $10$-word overlap).
+  2. All chunks are encoded in batched forward passes and mean-pooled into $\mathbf{v}_{\text{ocr}}$ and $\mathbf{v}_{\text{asr}}$.
+  3. Slide text is synthesized via OCR-weighted pooling ($60\%$ OCR slide keywords + $40\%$ ASR spoken commentary) to protect core slide vocabulary from spoken conversational dilution:
+     $$\mathbf{v}_{\text{text}} = \text{Norm}\left(0.6 \cdot \mathbf{v}_{\text{ocr}} + 0.4 \cdot \mathbf{v}_{\text{asr}}\right)$$
+  4. Slide multimodal fusion:
+     $$\mathbf{e}_{\text{raw}} = \begin{cases} 
+     \mathbf{v}_{\text{text}} & \text{if } I \text{ is None} \\
+     \text{Norm}(\text{Enc}_{\text{vision}}(I)) & \text{if } T \text{ is empty/None} \\
+     \text{Norm}\left(0.5 \cdot \mathbf{v}_{\text{text}} + 0.5 \cdot \text{Norm}(\text{Enc}_{\text{vision}}(I))\right) & \text{otherwise}
+     \end{cases}$$
 * **Dimension Adaptation Layer**:
   If a caller explicitly requests a different target dimension $d \ne 768$ (e.g. for ablation testing):
   * If $d < 768$: First $d$ dimensions are sliced and re-normalized.
