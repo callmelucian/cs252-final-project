@@ -39,3 +39,8 @@ rubber.cache
 *.pre
 *.snm
 *.vrb
+
+
+Test_Sample/
+.venv
+output/
