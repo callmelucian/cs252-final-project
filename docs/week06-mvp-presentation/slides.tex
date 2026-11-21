@@ -293,25 +293,24 @@
 
 \begin{frame}{Algorithm design}
   \begin{itemize}
-    \item \stepname{MVP}: parse prompt \textrightarrow{} keyword + semantic search \textrightarrow{} fuse scores \textrightarrow{} rank
-    \item \stepname{Planned}: a \alert{cost ladder}: start cheap, \alert{stop once confidence $\geq \tau$}
+    \item \stepname{Narrow down}: cheap search over all segments, costly check on \alert{only a few}
+    \item \stepname{Retry}: if the check rejects every candidate, \alert{verify the next 10}, at most 2 rounds
   \end{itemize}
-  \vspace{1.2em}
+  \vspace{1.0em}
   \centering
-  \begin{tikzpicture}[node distance=0.3cm,
-      src/.style={box,minimum height=1.0cm,text width=1.55cm,font=\scriptsize}]
-    \node[src] (s1) {Captions\\\& chapters};
-    \node[src,right=of s1] (s2) {Speech\\(ASR)};
-    \node[src,right=of s2] (s3) {Slide text\\(OCR)};
-    \node[src,right=of s3] (s4) {Visual\\embedding};
-    \node[src,right=of s4] (s5) {VLM\\check};
-    \foreach \x/\y in {s1/s2,s2/s3,s3/s4,s4/s5} \draw[arr] (\x) -- (\y);
-    \foreach \n/\c in {s1/{$\approx$0 s},s2/{$\sim$2 min/h (GPU)},s3/{5--15 min/h},
-                       s4/{min/h},s5/{per query}}
-      \node[below=3pt of \n,font=\tiny,color=muted] {\c};
-    \draw[{Stealth[length=6pt]}-,accent,very thick]
-      ($(s5.south east)+(0,-0.7)$) -- ($(s1.south west)+(0,-0.7)$)
-      node[pos=0.5,below,font=\scriptsize,color=accent] {cost increases};
+  \begin{tikzpicture}[node distance=0.35cm,
+      st/.style={box,minimum height=1.1cm,text width=1.75cm,font=\scriptsize}]
+    \node[plain,font=\scriptsize] (p) {Prompt};
+    \node[st,right=of p] (a) {Parse\\prompt};
+    \node[st,right=of a] (b) {Keyword +\\semantic\\top 20};
+    \node[st,right=of b] (c) {Fuse scores\\+ relevance\\gate};
+    \node[st,right=of c] (d) {Gemini\\checks\\10 at once};
+    \node[plain,font=\scriptsize,right=of d] (e) {Ranked\\timestamps};
+    \foreach \x/\y in {p/a,a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
+    \draw[arr,accent] (d.south) -- ++(0,-0.55) -| node[pos=0.25,below,font=\scriptsize,color=accent]
+      {none match \textrightarrow{} next 10 candidates (max 2 rounds)} (c.south);
+    \node[above=2pt of b,font=\tiny,color=muted] {$\sim$0.1 s};
+    \node[above=2pt of d,font=\tiny,color=muted] {$\sim$5--10 s};
   \end{tikzpicture}
 \end{frame}
 
@@ -387,9 +386,11 @@
     \node[plain,font=\scriptsize,right=of ver] (out) {Timestamps};
     \foreach \x/\y in {q/par,par/ret,ret/fus,fus/ver,ver/out} \draw[arr] (\x) -- (\y);
     \draw[arr,dashed] (idx.south) |- ($(ret.north)+(0,0.35)$) -- (ret.north);
+    \draw[arr,accent] (ver.south) -- ++(0,-0.45) -| node[pos=0.25,below,font=\tiny,color=accent]
+      {none match \textrightarrow{} next 10 (max 2 rounds)} (fus.south);
   \end{tikzpicture}
-  \par\vspace{1em}
-  {\small Heavy work \alert{once, offline}; search stays \alert{light}.}
+  \par\vspace{0.6em}
+  {\small Heavy work \alert{once, offline}; online = fast lookups + \alert{one Gemini check}.}
 \end{frame}
 
 \begin{frame}{Architecture}
@@ -399,12 +400,14 @@
       n/.style={box,minimum height=1.1cm,text width=2.3cm,font=\small}]
     \node[plain,minimum height=1.1cm,text width=2.0cm,font=\small] (b) {Browser\\React + TS};
     \node[n,right=of b] (ng) {Nginx};
-    \node[n,right=of ng] (api) {FastAPI\\+ job queue};
+    \node[n,right=of ng] (api) {FastAPI\\+ background\\jobs};
     \node[plain,right=1.2cm of api,yshift=1.0cm,text width=2.2cm,font=\scriptsize] (db) {SQLite\\metadata};
     \node[plain,right=1.2cm of api,text width=2.2cm,font=\scriptsize] (fa) {FAISS + BM25\\search indices};
     \node[plain,right=1.2cm of api,yshift=-1.0cm,text width=2.2cm,font=\scriptsize] (fs) {Files\\videos, keyframes};
+    \node[plain,below=0.8cm of api,text width=2.2cm,font=\scriptsize] (gm) {Gemini API\\verifier};
     \draw[arr] (b) -- (ng); \draw[arr] (ng) -- (api);
     \foreach \t in {db,fa,fs} \draw[arr] (api.east) -- (\t.west);
+    \draw[arr] (api) -- (gm);
   \end{tikzpicture}
   \par\vspace{1.5em}
   {\small Upload returns at once \textrightarrow{} UI polls progress \textperiodcentered{} all in Docker Compose}
@@ -418,10 +421,10 @@
     \textbf{Module} & \textbf{Choice} & \textbf{Key setting} \\
     \midrule
     Segmenter    & PySceneDetect + keyframe hash & $t=8$, 2 fps \\
-    Speech (ASR) & faster-whisper                & word timestamps \\
-    OCR          & PP-StructureV3                & formulas \textrightarrow{} LaTeX \\
-    Figures      & PP-StructureV3 layout         & type + box \\
-    Embedder     & all-MiniLM-L6-v2              & 384-d \\
+    Speech (ASR) & faster-whisper \texttt{small.en} & word timestamps \\
+    OCR          & PP-StructureV3                & text + formulas \textrightarrow{} LaTeX \\
+    Figures      & PP-StructureV3 layout         & type + box {\color{muted}(not yet reliable)} \\
+    Embedder     & SigLIP2 base                  & 768-d, image + text \\
     \bottomrule
   \end{tabularx}
 \end{frame}
@@ -433,11 +436,11 @@
     \toprule
     \textbf{Module} & \textbf{What it does} \\
     \midrule
-    Intent parser   & Finds figure type, quoted text, colours \\
-    Keyword search  & BM25 over slide text + speech \\
-    Semantic search & FAISS cosine similarity \\
-    Score fusion    & \texttt{BM25 + 2$\times$cosine}, \alert{$\times$1.2} if figure type matches \\
-    Verifier        & Optional VLM check on top results \\
+    Intent parser   & Finds figure type and quoted on-screen text \\
+    Keyword search  & BM25 over slide text, formulas + speech \\
+    Semantic search & Prompt \textrightarrow{} SigLIP2 vector, FAISS cosine similarity \\
+    Score fusion    & \texttt{BM25 + 2$\times$cosine}, \alert{$\times$1.2} figure, \alert{$\times$1.25} quote; off-topic gate \\
+    Verifier        & Gemini checks top 10 at once; none match \textrightarrow{} next 10, max 2 rounds \\
     \bottomrule
   \end{tabularx}
 \end{frame}
@@ -527,7 +530,7 @@
   \renewcommand{\arraystretch}{1.5}
   \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
     \toprule
-    Automated  & 67 backend tests: unit \textperiodcentered{} integration \textperiodcentered{} end-to-end \\
+    Automated  & 146 backend tests: unit \textperiodcentered{} integration \textperiodcentered{} end-to-end \\
     OCR        & 50 lecture-slide pages: word F1 \textbf{85\,\%}, formula similarity \textbf{63\,\%} \\
     Segmenter  & F1 \textbf{0.91} vs human-marked page turns \\
     Next       & Retrieval benchmark: Hit@1, Hit@5, MRR vs Twelve Labs \\
@@ -547,18 +550,8 @@
     \item Upload a lecture \textrightarrow{} watch it process
     \item Prompt on \alert{on-screen text}
     \item Prompt on \alert{speech}: ``where the instructor explains \ldots''
-    \item Prompt with a \alert{figure type}: ``the table of \ldots''
     \item Click a result \textrightarrow{} jump to the moment
   \end{enumerate}
-\end{frame}
-
-\begin{frame}{Next steps (Week 10)}
-  \vspace{0.6em}
-  \begin{itemize}\setlength{\itemsep}{1em}
-    \item LLM summary of returned moments
-    \item Search across a whole corpus
-    \item Retrieval benchmark vs baselines
-  \end{itemize}
 \end{frame}
 
 {\setbeamertemplate{footline}{}
