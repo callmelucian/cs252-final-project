@@ -212,16 +212,19 @@ class FastVLMVerifier(BaseVLMVerifier):
     quota (429), overloaded (503/504), unavailable (404) or errors, the next model is tried.
     Only when every model fails does the batch go to the local fallback.
     A model that hits a 429 is skipped until the server-suggested retry delay has passed
-    (404: for MODEL_GONE_COOLDOWN_S); cooldowns are shared across instances in this process.
+    (404: for MODEL_GONE_COOLDOWN_S; 503/504 overloaded: for BUSY_COOLDOWN_S);
+    cooldowns are shared across instances in this process.
 
     Settings:
       GEMINI_MODELS     comma-separated ladder, e.g. "gemini-3.5-flash-lite,gemini-2.5-flash"
       GEMINI_MODEL      first rung when GEMINI_MODELS is unset (DEFAULT_GEMINI_LADDER follows it)
       GEMINI_TIMEOUT_S  per-request cap (default 20)
       GEMINI_LADDER_BUDGET_S  stop climbing the ladder after this many seconds (default 45)
+      GEMINI_BUSY_COOLDOWN_S  how long a model that answered 503/504 is skipped (default 60)
     """
 
     MODEL_GONE_COOLDOWN_S = 3600.0
+    BUSY_COOLDOWN_S = 60.0  # 503/504: overloaded right now; GEMINI_BUSY_COOLDOWN_S overrides
     _cooldowns: dict = {}  # model name -> time.monotonic() until which it is skipped
 
     def __init__(self, model_name: Optional[str] = None, fallback: Optional[BaseVLMVerifier] = _USE_DEFAULT_FALLBACK):
@@ -256,6 +259,13 @@ class FastVLMVerifier(BaseVLMVerifier):
         return cls._cooldowns.get(model, 0.0) - time.monotonic()
 
     @classmethod
+    def _busy_cooldown_s(cls) -> float:
+        try:
+            return float(os.getenv("GEMINI_BUSY_COOLDOWN_S", cls.BUSY_COOLDOWN_S))
+        except ValueError:
+            return cls.BUSY_COOLDOWN_S
+
+    @classmethod
     def _classify_error(cls, model: str, exc: Exception) -> str:
         """Returns a short description of the failure and sets a cooldown where the server asks for one."""
         msg = str(exc)
@@ -268,6 +278,11 @@ class FastVLMVerifier(BaseVLMVerifier):
         if "404" in msg or "NOT_FOUND" in msg:
             cls._cooldowns[model] = time.monotonic() + cls.MODEL_GONE_COOLDOWN_S
             return f"{model}: model not available (404), paused {cls.MODEL_GONE_COOLDOWN_S:.0f}s"
+        if re.search(r"\b50[34]\b", msg) or "UNAVAILABLE" in msg or "DEADLINE_EXCEEDED" in msg:
+            # Overloaded: retrying it on the next search mostly costs another failed round trip.
+            delay = cls._busy_cooldown_s()
+            cls._cooldowns[model] = time.monotonic() + delay
+            return f"{model}: overloaded ({msg[:3] if msg[:3].isdigit() else 'busy'}), paused {delay:.0f}s"
         if isinstance(exc, asyncio.TimeoutError):
             return f"{model}: timed out"
         return f"{model}: {type(exc).__name__}: {msg[:160]}"

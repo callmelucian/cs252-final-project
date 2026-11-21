@@ -11,6 +11,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import shutil
 import time
 from typing import List, Optional, Callable, Dict, Any
 import numpy as np
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 logger = logging.getLogger("app.pipeline.orchestrator")
 
-from app.core.database import SessionLocal, KEYFRAMES_DIR
+from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR
 from app.core.search_index import SearchIndexManager
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.search import (
@@ -30,7 +31,7 @@ from app.schemas.search import (
 from app.services.metadata_service import MetadataService
 
 # Ingestion stages
-from app.pipeline.ingestion.segmenter import BaseVisualSegmenter, DefaultVisualSegmenter
+from app.pipeline.ingestion.segmenter import BaseVisualSegmenter, DefaultVisualSegmenter, _hamming
 from app.pipeline.ingestion.asr import BaseASREngine, DefaultASREngine
 from app.pipeline.ingestion.ocr import BaseOCREngine, DefaultOCREngine
 from app.pipeline.ingestion.figures import BaseFigureDetector, DefaultFigureDetector
@@ -85,12 +86,71 @@ def get_default_embedder_stage() -> BaseDenseEmbedder:
     return DefaultDenseEmbedder(dimension=768)
 
 
+def _flag_on(name: str) -> bool:
+    return os.getenv(name, "0").lower() in ("1", "true", "yes")
+
+
+def preload_models(orchestrator: "PipelineOrchestrator") -> bool:
+    """
+    Load heavy models once at server start so the first search/ingestion does not
+    pay for it (~45 s for SigLIP2 on CPU). Only acts when USE_REAL_EMBEDDER=1.
+    The orchestrator keeps using the same embedder instance whose model was loaded.
+    Returns True when a model was loaded.
+    """
+    if not _flag_on("USE_REAL_EMBEDDER"):
+        return False
+    from app.pipeline.ingestion.embedder import SigLIP2DenseEmbedder
+
+    if not isinstance(orchestrator.embedder, SigLIP2DenseEmbedder):
+        orchestrator.embedder = get_default_embedder_stage()
+    t0 = time.perf_counter()
+    orchestrator.embedder.load()
+    logger.info(f"[Startup] Preloaded SigLIP2 embedder '{orchestrator.embedder.model_name}' in {time.perf_counter() - t0:.1f}s.")
+    return True
+
+
 def get_default_verifier_stage() -> BaseVLMVerifier:
     """Instantiate VLM Verifier stage based on USE_REAL_VERIFIER env flag."""
     if os.getenv("USE_REAL_VERIFIER", "0").lower() in ("1", "true", "yes"):
         from app.pipeline.retrieval.verifier import FastVLMVerifier
         return FastVLMVerifier()
     return DefaultVLMVerifier()
+
+
+# A segment whose keyframe dHash64 is within this many bits of the previous segment's
+# is the same slide shown again: its OCR + figure results are copied instead of
+# re-running PP-StructureV3. Override with OCR_REUSE_MAX_HAMMING (negative disables).
+OCR_REUSE_MAX_HAMMING = 4
+
+
+def _ocr_reuse_max_hamming() -> int:
+    try:
+        return int(os.getenv("OCR_REUSE_MAX_HAMMING", OCR_REUSE_MAX_HAMMING))
+    except ValueError:
+        return OCR_REUSE_MAX_HAMMING
+
+
+def plan_ocr_reuse(keyframe_hashes: List[Optional[str]], max_bits: Optional[int] = None) -> List[Optional[int]]:
+    """
+    For each segment, the index of an earlier segment whose OCR/figure results can be
+    reused (the previous segment, when the two keyframe hashes are within max_bits),
+    else None. Hashes that are not hex dHashes (e.g. mock "hash_vid_001") never match.
+    """
+    limit = _ocr_reuse_max_hamming() if max_bits is None else max_bits
+    plan: List[Optional[int]] = [None] * len(keyframe_hashes)
+    if limit < 0:
+        return plan
+    for i in range(1, len(keyframe_hashes)):
+        prev, cur = keyframe_hashes[i - 1], keyframe_hashes[i]
+        if not prev or not cur:
+            continue
+        try:
+            close = _hamming(prev, cur) <= limit
+        except (ValueError, TypeError):
+            continue
+        if close:
+            plan[i] = plan[i - 1] if plan[i - 1] is not None else i - 1
+    return plan
 
 
 def build_segment_index_text(ocr_text: str, asr_text: str, figure_types: List[str], slide_index: int) -> str:
@@ -101,6 +161,22 @@ def build_segment_index_text(ocr_text: str, asr_text: str, figure_types: List[st
     if figure_types:
         return f"Slide {slide_index}: {', '.join(figure_types)}"
     return f"Slide {slide_index}: visual figure / diagram"
+
+
+VIDEO_DELETED_REASON = "Video was deleted during ingestion; job cancelled."
+
+
+class IngestionCancelled(Exception):
+    """The video row disappeared while its ingestion job was running."""
+
+
+def _video_exists(db_factory: Callable[[], Session], video_id: str) -> bool:
+    """Fresh-session check, so it sees deletes committed by other requests."""
+    s = db_factory()
+    try:
+        return s.query(VideoModel.id).filter(VideoModel.id == video_id).first() is not None
+    finally:
+        s.close()
 
 
 def _run_in_worker_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -181,6 +257,10 @@ class PipelineOrchestrator:
                 f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Mode: '{mode}', Source: '{video_path.name}'"
             )
 
+            def _stop_if_video_deleted(next_stage: str) -> None:
+                if not _video_exists(db_factory, video_id):
+                    raise IngestionCancelled(f"Video '{video_id}' deleted before {next_stage}.")
+
             # Stage 1: Visual Slide Segmentation
             t_parallel = time.perf_counter()
             job.status = "segmenting"
@@ -216,6 +296,8 @@ class PipelineOrchestrator:
                 f"[Stages 1&2 Complete] Extracted {len(segments)} slide keyframes and {len(asr_result.words)} ASR words in {parallel_duration:.2f}s."
             )
 
+            _stop_if_video_deleted("OCR")
+
             # Clear any existing segments for idempotency
             db.query(SegmentModel).filter(SegmentModel.video_id == video_id).delete()
 
@@ -226,11 +308,19 @@ class PipelineOrchestrator:
             job.detail_message = "Running optical character recognition and formula parsing..."
             db.commit()
 
-            logger.info(f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments)} keyframes in worker thread...")
+            reuse_plan = plan_ocr_reuse([seg.keyframe_hash for seg in segments])
+            reused = sum(1 for src in reuse_plan if src is not None)
+            logger.info(
+                f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments) - reused} keyframes in worker thread "
+                f"({reused} repeated slide(s) reuse the previous slide's OCR/figures; skipped {reused} OCR and {reused} figure call(s))..."
+            )
             def _run_ocr_batch():
                 async def _inner():
                     results = []
-                    for seg in segments:
+                    for i, seg in enumerate(segments):
+                        if reuse_plan[i] is not None:
+                            results.append(results[reuse_plan[i]].model_copy(deep=True))
+                            continue
                         ocr_res = await self.ocr.process(
                             keyframe_image=seg.keyframe_path,
                             slide_index=seg.index,
@@ -251,7 +341,10 @@ class PipelineOrchestrator:
             def _run_figures_batch():
                 async def _inner():
                     results = []
-                    for seg in segments:
+                    for i, seg in enumerate(segments):
+                        if reuse_plan[i] is not None:
+                            results.append([f.model_copy(deep=True) for f in results[reuse_plan[i]]])
+                            continue
                         figs = await self.figures.process(
                             keyframe_image=seg.keyframe_path,
                             slide_index=seg.index,
@@ -260,6 +353,7 @@ class PipelineOrchestrator:
                     return results
                 return asyncio.run(_inner())
 
+            _stop_if_video_deleted("figure detection")
             figure_results = await asyncio.to_thread(_run_figures_batch)
 
             ocr_figs_duration = time.perf_counter() - t_ocr_figs
@@ -271,6 +365,7 @@ class PipelineOrchestrator:
             )
 
             # Stage 5: Dense Embedding and Indexing
+            _stop_if_video_deleted("indexing")
             t_index = time.perf_counter()
             job.status = "indexing"
             job.progress_percent = 95
@@ -364,6 +459,8 @@ class PipelineOrchestrator:
                 f"[Stage 5 Complete] Built FAISS & BM25 search indices for {len(created_segments)} slides in {index_duration:.2f}s."
             )
 
+            _stop_if_video_deleted("saving segments")
+
             # Update video metadata
             if not video.duration or video.duration == 0.0:
                 video.duration = max((s.end_time for s in segments), default=len(created_segments) * 180.0)
@@ -391,6 +488,11 @@ class PipelineOrchestrator:
 
         except Exception as exc:
             db.rollback()
+            if isinstance(exc, IngestionCancelled) or not self._video_exists_safe(db_factory, video_id):
+                # Deleted mid-run (an OCR FileNotFoundError, FK error or stale-row error
+                # after the delete all land here): end quietly instead of crashing.
+                self._finish_cancelled_ingestion(db, video_id, job_id, exc)
+                return
             logger.error(
                 f"[Ingestion Failed] Video '{video_id}', Job '{job_id}' encountered exception: {exc}",
                 exc_info=True,
@@ -402,6 +504,31 @@ class PipelineOrchestrator:
             raise
         finally:
             db.close()
+
+    @staticmethod
+    def _video_exists_safe(db_factory: Callable[[], Session], video_id: str) -> bool:
+        try:
+            return _video_exists(db_factory, video_id)
+        except Exception:
+            return True  # cannot tell: treat as a normal failure
+
+    @staticmethod
+    def _finish_cancelled_ingestion(db: Session, video_id: str, job_id: str, exc: Exception) -> None:
+        logger.info(f"[Ingestion Cancelled] Video '{video_id}', Job '{job_id}': video deleted mid-run ({type(exc).__name__}: {exc}).")
+        # Stages may have recreated these after delete_video removed them.
+        for leftover in (KEYFRAMES_DIR / video_id, INDICES_DIR / video_id):
+            shutil.rmtree(leftover, ignore_errors=True)
+        try:
+            job = db.query(JobModel).filter(JobModel.id == job_id).first()
+            if job:  # usually cascaded away together with the video
+                job.status = "failed"
+                job.error = VIDEO_DELETED_REASON
+                job.detail_message = VIDEO_DELETED_REASON
+                job.finished_at = datetime.now(timezone.utc)
+                db.commit()
+        except Exception as job_exc:
+            db.rollback()
+            logger.warning(f"[Ingestion Cancelled] Could not update job '{job_id}': {job_exc}")
 
     async def reindex_video(self, db: Session, video_id: str) -> Dict[str, Any]:
         """

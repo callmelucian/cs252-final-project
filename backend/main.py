@@ -1,5 +1,7 @@
+import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
 # Ensure environment variables are loaded prior to component initialization
@@ -19,7 +21,20 @@ logger = setup_logging()
 Base.metadata.create_all(bind=engine)
 run_schema_migrations(engine)
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Preload heavy models (USE_REAL_EMBEDDER=1) before serving the first request."""
+    from app.pipeline.orchestrator import default_orchestrator, preload_models
+
+    try:
+        await asyncio.to_thread(preload_models, default_orchestrator)
+    except Exception as exc:  # never block startup; the embedder loads lazily / falls back
+        logger.warning(f"[Startup] Model preload failed, will load on first use: {exc}")
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Prompt-Guided Lecture Video Navigation API",
     version="1.0.0",
     description="API server for prompt-guided video retrieval and slide navigation"

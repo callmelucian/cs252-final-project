@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -166,6 +167,8 @@ class SentenceTransformerEmbedder(BaseDenseEmbedder):
 
 
 _SIGLIP2_CACHE: Dict[str, Any] = {}
+# Concurrent ingestion jobs / searches must not load the same model twice at once.
+_SIGLIP2_LOAD_LOCK = threading.Lock()
 
 
 def get_siglip2(model_name: str = "google/siglip2-base-patch16-224") -> Any:
@@ -173,6 +176,13 @@ def get_siglip2(model_name: str = "google/siglip2-base-patch16-224") -> Any:
     Process-level singleton cache for SigLIP 2 model and processor.
     Avoids re-loading ~86M parameters on every slide.
     """
+    if model_name in _SIGLIP2_CACHE:
+        return _SIGLIP2_CACHE[model_name]
+    with _SIGLIP2_LOAD_LOCK:
+        return _load_siglip2_locked(model_name)
+
+
+def _load_siglip2_locked(model_name: str) -> Any:
     if model_name not in _SIGLIP2_CACHE:
         try:
             from transformers import AutoModel, AutoProcessor
@@ -249,6 +259,10 @@ class SigLIP2DenseEmbedder(BaseDenseEmbedder):
     @property
     def dimension(self) -> int:
         return 768
+
+    def load(self) -> None:
+        """Load the model + processor into the process-wide cache now (blocking, ~45 s on CPU)."""
+        get_siglip2(self.model_name)
 
     async def process(
         self,

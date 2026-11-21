@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -121,6 +122,9 @@ def resolve_asr_device(requested: Optional[str] = None) -> str:
     return "cpu"
 
 
+_MODEL_LOAD_LOCK = threading.Lock()
+
+
 class BaseASREngine(BasePipelineStage, ABC):
     """Contract: audio_input, language -> ASRResultRecord."""
 
@@ -189,6 +193,12 @@ class FasterWhisperASREngine(BaseASREngine):
     def _ensure_model(self) -> None:
         if self._model is not None:
             return
+        # Two ingestion jobs can reach this at once; load the model only once.
+        with _MODEL_LOAD_LOCK:
+            if self._model is None:
+                self._load_model()
+
+    def _load_model(self) -> None:
 
         # Preload PyTorch CUDA dynamic libraries and ensure Linux site-packages CUDA dirs are discoverable
         if self._device == "cuda":
