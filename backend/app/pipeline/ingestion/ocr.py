@@ -105,6 +105,37 @@ def split_math_markdown(md: str) -> Tuple[str, List[str]]:
     return text, formulas
 
 
+_LATEX_COMMAND_RE = re.compile(r"\\([A-Za-z]+)")
+# Layout-only commands that carry no searchable meaning.
+_LATEX_LAYOUT_COMMANDS = {
+    "left", "right", "big", "bigl", "bigr", "Big", "Bigl", "Bigr", "mathrm", "mathbf", "mathit",
+    "mathcal", "mathbb", "boldsymbol", "text", "textrm", "textbf", "operatorname", "displaystyle",
+    "begin", "end", "quad", "qquad", "array", "aligned", "hspace", "vspace",
+}
+
+
+def latex_to_search_text(latex: str) -> str:
+    """
+    Turn a LaTeX formula into plain words for keyword search, keeping symbol names:
+    r"\\hat{\\beta}_{1} = \\frac{S_{xy}}{S_{xx}}" -> "hat beta 1 frac S xy S xx".
+    """
+    words = _LATEX_COMMAND_RE.sub(
+        lambda m: " " if m.group(1) in _LATEX_LAYOUT_COMMANDS else f" {m.group(1)} ", latex or ""
+    )
+    words = re.sub(r"[^\w]+|_", " ", words)
+    return " ".join(words.split())
+
+
+def formula_search_text(formulas: List[str]) -> str:
+    """Search words for a slide's formulas (duplicates removed, order kept)."""
+    seen: List[str] = []
+    for f in formulas:
+        f = (f or "").strip()
+        if f and f not in seen:
+            seen.append(f)
+    return " ".join(w for w in (latex_to_search_text(f) for f in seen) if w)
+
+
 def resolve_ocr_device(requested_device: Optional[str] = None) -> str:
     """
     Resolves computation device for PaddleOCR.

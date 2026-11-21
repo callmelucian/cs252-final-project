@@ -33,7 +33,7 @@ from app.services.metadata_service import MetadataService
 # Ingestion stages
 from app.pipeline.ingestion.segmenter import BaseVisualSegmenter, DefaultVisualSegmenter, _hamming
 from app.pipeline.ingestion.asr import BaseASREngine, DefaultASREngine
-from app.pipeline.ingestion.ocr import BaseOCREngine, DefaultOCREngine
+from app.pipeline.ingestion.ocr import BaseOCREngine, DefaultOCREngine, formula_search_text
 from app.pipeline.ingestion.figures import BaseFigureDetector, DefaultFigureDetector
 from app.pipeline.ingestion.embedder import BaseDenseEmbedder, DefaultDenseEmbedder
 
@@ -176,9 +176,36 @@ def plan_ocr_reuse(keyframe_hashes: List[Optional[str]], max_bits: Optional[int]
     return plan
 
 
-def build_segment_index_text(ocr_text: str, asr_text: str, figure_types: List[str], slide_index: int) -> str:
-    """Text stored in the BM25 index / embedded for one segment (shared by ingestion and reindex)."""
-    combined_text = f"{ocr_text or ''} {asr_text or ''}".strip()
+def segment_formulas(ocr_blocks: Any) -> List[str]:
+    """LaTeX strings of a segment's formula blocks (OCRBlockRecord objects, dicts, or their JSON)."""
+    if isinstance(ocr_blocks, str):
+        try:
+            ocr_blocks = json.loads(ocr_blocks or "[]")
+        except Exception:
+            return []
+    formulas: List[str] = []
+    for b in ocr_blocks or []:
+        is_formula = b.get("is_formula") if isinstance(b, dict) else getattr(b, "is_formula", False)
+        latex = b.get("latex") if isinstance(b, dict) else getattr(b, "latex", None)
+        if is_formula and latex:
+            formulas.append(str(latex))
+    return formulas
+
+
+def build_segment_index_text(
+    ocr_text: str,
+    asr_text: str,
+    figure_types: List[str],
+    slide_index: int,
+    formulas: Optional[List[str]] = None,
+) -> str:
+    """Text stored in the BM25 index / embedded for one segment (shared by ingestion and reindex).
+
+    Formulas recognised on the slide (LaTeX) are added as plain words (e.g. "beta 1 frac")
+    so keyword search can match them; the slide's OCR text excludes them.
+    """
+    formula_text = formula_search_text(formulas or [])
+    combined_text = " ".join(t for t in (ocr_text or "", formula_text, asr_text or "") if t).strip()
     if combined_text:
         return combined_text
     if figure_types:
@@ -450,6 +477,7 @@ class PipelineOrchestrator:
                         seg_asr_text,
                         [f.type.value if hasattr(f.type, "value") else str(f.type) for f in figs_item],
                         seg.index,
+                        formulas=segment_formulas(ocr_item.blocks),
                     )
                 )
 
@@ -583,7 +611,9 @@ class PipelineOrchestrator:
                 fig_types = [f.get("type", "") for f in json.loads(seg.figures_json or "[]") if isinstance(f, dict)]
             except Exception:
                 pass
-            text = build_segment_index_text(seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index)
+            text = build_segment_index_text(
+                seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index, formulas=segment_formulas(seg.ocr_json)
+            )
             kf_path = seg.keyframe_path if seg.keyframe_path and Path(seg.keyframe_path).exists() else None
             rec = await self.embedder.process(
                 text=text,
@@ -710,11 +740,12 @@ class PipelineOrchestrator:
                     SegmentModel.ocr_text,
                     SegmentModel.asr_transcript,
                     SegmentModel.figures_json,
+                    SegmentModel.ocr_json,
                 )
                 .filter(SegmentModel.id.in_(all_cand_seg_ids))
                 .all()
             )
-            for s_id, ocr_txt, asr_txt, f_json in seg_rows:
+            for s_id, ocr_txt, asr_txt, f_json, o_json in seg_rows:
                 fig_types: List[str] = []
                 if f_json:
                     try:
@@ -725,7 +756,9 @@ class PipelineOrchestrator:
                         pass
                 segment_figures_map[s_id] = fig_types
                 segment_ocr_map[s_id] = ocr_txt or ""
-                segment_texts_map[s_id] = " ".join([ocr_txt or "", asr_txt or "", *fig_types])
+                segment_texts_map[s_id] = " ".join(
+                    [ocr_txt or "", formula_search_text(segment_formulas(o_json)), asr_txt or "", *fig_types]
+                )
 
         candidates = await self.ranker.process(
             lexical_scores=all_lexical_hits,
