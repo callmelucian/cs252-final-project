@@ -27,4 +27,6 @@ torch
 torchvision
 transformers>=4.49.0
 sentence-transformers>=3.0.0
-google-genai>=1.0
+
+# Module 10: VLM Verifier (Gemini via the google-genai SDK)
+google-genai>=1.0.0

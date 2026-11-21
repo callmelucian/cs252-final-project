@@ -1,6 +1,7 @@
 """
 Abstract base class and default implementation for Module 7 & 8: Search Engines (Lexical & Vector).
 """
+import logging
 from abc import ABC, abstractmethod
 from typing import List, Tuple
 import numpy as np
@@ -8,6 +9,8 @@ import numpy as np
 from app.pipeline.base import BasePipelineStage
 from app.core.search_index import SearchIndexManager
 from app.schemas.pipeline import ScoredCandidate
+
+logger = logging.getLogger("app.pipeline.retrieval.retrievers")
 
 
 class BaseSearchEngine(BasePipelineStage, ABC):
@@ -56,8 +59,13 @@ class DenseVectorSearchEngine(BaseSearchEngine):
         top_k: int = 10,
     ) -> List[ScoredCandidate]:
         try:
-            index_mgr = SearchIndexManager(index_name=video_id)
+            query_dim = int(np.asarray(query_vector).size)
+            # Loading logs a warning naming the video when the stored dimension differs.
+            index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=query_dim)
+            if index_mgr.has_dimension_mismatch:
+                return []
             hits = index_mgr.search_dense(query_vector, top_k=top_k)
             return [ScoredCandidate(segment_id=seg_id, score=float(score)) for seg_id, score in hits]
-        except Exception:
+        except Exception as exc:
+            logger.warning(f"[Dense Search Failed] Video '{video_id}': {type(exc).__name__}: {exc}")
             return []

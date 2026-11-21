@@ -15,6 +15,7 @@ from app.schemas.video import (
     VideoListItem,
     VideoDetailResponse,
     SegmentSummary,
+    ReindexResponse,
 )
 from app.schemas.common import PreprocessingMode, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
@@ -219,3 +220,17 @@ class VideoService:
         db.commit()
         logger.info(f"Video deleted: id='{video_id}', title='{video.title}'")
         return None
+
+    @staticmethod
+    async def reindex_video(db: Session, video_id: str) -> ReindexResponse:
+        """Re-embed a video's stored segments and rebuild its FAISS/BM25 indices (no re-ingestion)."""
+        from app.pipeline.orchestrator import default_orchestrator
+
+        try:
+            result = await default_orchestrator.reindex_video(db=db, video_id=video_id)
+        except LookupError:
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+            )
+        return ReindexResponse(**result)

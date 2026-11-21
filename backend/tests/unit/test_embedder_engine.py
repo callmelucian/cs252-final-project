@@ -5,7 +5,6 @@ import os
 from unittest.mock import MagicMock, patch, AsyncMock
 import numpy as np
 import pytest
-import torch
 
 from app.pipeline.ingestion.embedder import (
     DefaultDenseEmbedder,
@@ -72,6 +71,7 @@ async def test_sentence_transformer_mocked_execution():
 @pytest.mark.anyio
 async def test_siglip2_embedder_multimodal_fusion(tmp_path):
     """Verify that SigLIP 2 embeds both keyframe image and text into a 768-d fused vector."""
+    torch = pytest.importorskip("torch")
     embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
     assert embedder.dimension == 768
 
@@ -124,6 +124,7 @@ async def test_siglip2_embedder_multimodal_fusion(tmp_path):
 @pytest.mark.anyio
 async def test_siglip2_embedder_with_base_model_output(tmp_path):
     """Verify that SigLIP 2 correctly handles BaseModelOutputWithPooling from HuggingFace."""
+    torch = pytest.importorskip("torch")
     embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
 
     from PIL import Image as PILImage
@@ -164,6 +165,7 @@ async def test_siglip2_embedder_with_base_model_output(tmp_path):
 @pytest.mark.anyio
 async def test_siglip2_embedder_truncation_on_long_text():
     """Verify that SigLIP 2 safely truncates long lecture transcripts (>64 tokens)."""
+    torch = pytest.importorskip("torch")
     embedder = SigLIP2DenseEmbedder(model_name="google/siglip2-base-patch16-224")
 
     mock_model = MagicMock()
@@ -199,6 +201,7 @@ async def test_siglip2_embedder_truncation_on_long_text():
 @pytest.mark.anyio
 async def test_siglip2_embedder_ocr_weighted_mean_pooling(tmp_path):
     """Verify that SigLIP 2 chunks and weights OCR (60%) over ASR (40%) speech."""
+    torch = pytest.importorskip("torch")
     from app.pipeline.ingestion.embedder import _chunk_text
 
     # 1. Test chunking utility directly

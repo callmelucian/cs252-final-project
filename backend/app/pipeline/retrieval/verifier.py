@@ -8,10 +8,11 @@ import re
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List, NamedTuple, Union, Optional
+from typing import List, NamedTuple, Optional, Set, Union
 
 from pydantic import BaseModel, Field
 
+from app.core.text_tokenizer import content_terms
 from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import VLMVerificationRecord
 
@@ -22,6 +23,7 @@ logger = logging.getLogger("app.pipeline.verifier")
 DEFAULT_GEMINI_LADDER = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash")
 DEFAULT_GEMINI_MODEL = DEFAULT_GEMINI_LADDER[0]
 _USE_DEFAULT_FALLBACK = object()
+_VISUAL_KEYWORDS = {"diagram", "table", "graph", "chart", "architecture", "figure", "code", "plot", "formula"}
 
 
 class _GeminiVerdict(BaseModel):
@@ -78,11 +80,41 @@ class BaseVLMVerifier(BasePipelineStage, ABC):
         ]
 
 
+def _overlap_stats(raw_prompt: str, ocr_context: str, asr_context: str):
+    """Shared lexical/visual overlap between a prompt and a slide's OCR + ASR context."""
+    prompt_terms: Set[str] = content_terms(raw_prompt)
+    combined_context = f"{ocr_context} {asr_context}".lower()
+    matched_words = prompt_terms & content_terms(combined_context)
+    overlap_ratio = len(matched_words) / max(len(prompt_terms), 1)
+    has_visual_cue = any(vk in raw_prompt.lower() for vk in _VISUAL_KEYWORDS)
+    context_has_visual = any(vk in combined_context for vk in _VISUAL_KEYWORDS)
+    return matched_words, overlap_ratio, has_visual_cue, context_has_visual
+
+
+def zero_overlap_rejection(
+    raw_prompt: str, ocr_context: str = "", asr_context: str = ""
+) -> Optional[VLMVerificationRecord]:
+    """
+    Out-of-domain check shared by the local verifiers (mock and perceptual): returns a
+    rejection record when the prompt shares no content word with the slide context and
+    there is no matching visual cue; returns None when the candidate may be relevant.
+    FastVLMVerifier leaves this judgement to Gemini, which also sees the keyframe image.
+    """
+    _, overlap_ratio, has_visual_cue, context_has_visual = _overlap_stats(raw_prompt, ocr_context, asr_context)
+    if overlap_ratio == 0.0 and not (has_visual_cue and context_has_visual):
+        return VLMVerificationRecord(
+            is_verified=False,
+            adjusted_confidence=0.20,
+            reason=f"No lexical overlap with query '{raw_prompt[:40]}'; likely out-of-domain.",
+        )
+    return None
+
+
 class DefaultVLMVerifier(BaseVLMVerifier):
     """
-    Default visual verifier.
-    Inspects keyframe and context to confirm visual match intent.
-    Teammates can swap this with Gemini 1.5 Flash / Qwen2-VL / GPT-4o-mini API calls.
+    Default (mock) visual verifier used when USE_REAL_VERIFIER=0.
+    Applies the same zero-overlap out-of-domain rejection as PerceptualVisualVerifier,
+    then approves remaining candidates with a fixed confidence.
     """
 
     async def process(
@@ -92,6 +124,10 @@ class DefaultVLMVerifier(BaseVLMVerifier):
         ocr_context: str = "",
         asr_context: str = "",
     ) -> VLMVerificationRecord:
+        rejection = zero_overlap_rejection(raw_prompt, ocr_context, asr_context)
+        if rejection is not None:
+            return rejection
+
         reason = f"Verified visual alignment for query '{raw_prompt[:40]}'."
         if "vgg" in raw_prompt.lower() or "vgg-19" in raw_prompt.lower():
             reason = "Keyframe visually depicts VGG-19 architectural comparison table."
@@ -131,29 +167,14 @@ class PerceptualVisualVerifier(BaseVLMVerifier):
         elif isinstance(keyframe_image, bytes):
             has_keyframe = len(keyframe_image) > 0
 
-        # Calculate word overlap ratio
-        prompt_words = set(raw_prompt.lower().split())
-        stop_words = {"the", "a", "an", "is", "in", "on", "at", "for", "to", "of", "and", "or", "show", "me", "find", "slide"}
-        filtered_prompt_words = {w for w in prompt_words if w not in stop_words and len(w) > 2}
-
-        combined_context = f"{ocr_context} {asr_context}".lower()
-        context_words = set(combined_context.split())
-
-        matched_words = filtered_prompt_words.intersection(context_words)
-        overlap_ratio = len(matched_words) / max(len(filtered_prompt_words), 1)
-
-        # Visual cues check
-        visual_keywords = {"diagram", "table", "graph", "chart", "architecture", "figure", "code", "plot", "formula"}
-        has_visual_cue = any(vk in raw_prompt.lower() for vk in visual_keywords)
-        context_has_visual = any(vk in combined_context for vk in visual_keywords)
-
         # Reject out-of-domain candidates with zero lexical and visual overlap
-        if overlap_ratio == 0.0 and not (has_visual_cue and context_has_visual):
-            return VLMVerificationRecord(
-                is_verified=False,
-                adjusted_confidence=0.20,
-                reason=f"No lexical overlap with query '{raw_prompt[:40]}'; likely out-of-domain.",
-            )
+        rejection = zero_overlap_rejection(raw_prompt, ocr_context, asr_context)
+        if rejection is not None:
+            return rejection
+
+        matched_words, overlap_ratio, has_visual_cue, context_has_visual = _overlap_stats(
+            raw_prompt, ocr_context, asr_context
+        )
 
         # Compute adjusted confidence
         base_confidence = 0.70
@@ -168,7 +189,7 @@ class PerceptualVisualVerifier(BaseVLMVerifier):
         is_verified = adjusted_conf >= 0.50
 
         # Build informative rationale
-        matched_str = ", ".join(list(matched_words)[:3]) if matched_words else "semantic intent"
+        matched_str = ", ".join(sorted(matched_words)[:3]) if matched_words else "semantic intent"
         reason = f"Perceptually verified keyframe alignment with '{matched_str}' (overlap: {overlap_ratio:.1%})."
 
         return VLMVerificationRecord(

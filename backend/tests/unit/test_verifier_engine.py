@@ -19,10 +19,25 @@ async def test_default_verifier_regression():
     res = await verifier.process(
         keyframe_image="mock_keyframe.png",
         raw_prompt="Show me the VGG-19 architectural comparison table",
+        ocr_context="VGG-19 vs VGG-16 comparison table: depth, parameters, top-5 error",
     )
     assert res.is_verified is True
     assert res.adjusted_confidence == 0.92
     assert "VGG-19" in res.reason
+
+
+@pytest.mark.anyio
+async def test_default_verifier_rejects_zero_overlap():
+    """A2: the mock verifier must not approve out-of-domain candidates."""
+    verifier = DefaultVLMVerifier()
+    res = await verifier.process(
+        keyframe_image="mock_keyframe.png",
+        raw_prompt="what is the derivative of a function",
+        ocr_context="Syntax: phrase structure rules and constituency",
+        asr_context="a sentence is a noun phrase followed by a verb phrase",
+    )
+    assert res.is_verified is False
+    assert res.adjusted_confidence < 0.5
 
 
 @pytest.mark.anyio

@@ -6,6 +6,8 @@ export interface VideoSearchLayoutProps {
   isSidebarCollapsed: boolean;
   results: SearchHitItem[];
   query: string;
+  /** Set when the last search request failed; shown instead of the "no matches" state. */
+  errorMessage?: string | null;
   isSearching?: boolean;
   onSearch: (query: string) => void;
   onSelectResult: (hit: SearchHitItem) => void;
@@ -49,6 +51,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   isSidebarCollapsed,
   results,
   query,
+  errorMessage,
   isSearching = false,
   onSearch,
   onSelectResult,
@@ -128,7 +131,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                 Confidence: high to low ↓
               </span>
             </div>
-          ) : query ? (
+          ) : query && !errorMessage ? (
             <div className="results-meta-row" data-node-id="91:231">
               <span className="results-count" data-node-id="91:232">
                 0 matching moments
@@ -141,7 +144,14 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
             {isSearching ? (
               <SearchWaiting query={query} />
             ) : results.length === 0 ? (
-              query ? (
+              errorMessage ? (
+                <div className="empty-search-state" role="alert">
+                  <p className="empty-search-title">Search failed</p>
+                  <p className="empty-search-desc">
+                    Could not search for "{query}": {errorMessage}. Check that the backend is running and try again.
+                  </p>
+                </div>
+              ) : query ? (
                 <div className="empty-search-state">
                   <p className="empty-search-title">No matching moments found</p>
                   <p className="empty-search-desc">

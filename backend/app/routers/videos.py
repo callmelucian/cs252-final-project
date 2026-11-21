@@ -7,6 +7,7 @@ from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
     VideoDetailResponse,
+    ReindexResponse,
 )
 from app.schemas.job import ReprocessRequest, ReprocessResponse
 from app.schemas.common import PreprocessingMode
@@ -90,3 +91,16 @@ def delete_video(video_id: str, db: Session = Depends(get_db)):
 )
 def reprocess_video(video_id: str, req: ReprocessRequest, db: Session = Depends(get_db)):
     return JobService.reprocess_video(db=db, video_id=video_id, req=req)
+
+@router.post(
+    "/{video_id}/reindex",
+    response_model=ReindexResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Reindex Video",
+    description=(
+        "Re-embed a video's stored segment text with the current embedder and rebuild its FAISS "
+        "and BM25 indices, without re-running segmentation/ASR/OCR (e.g. migrate 384-d indices to 768-d)."
+    ),
+)
+async def reindex_video(video_id: str, db: Session = Depends(get_db)):
+    return await VideoService.reindex_video(db=db, video_id=video_id)

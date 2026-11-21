@@ -44,3 +44,9 @@ class VideoDetailResponse(BaseModel):
     slide_count: int
     segments: List[SegmentSummary]
     created_at: datetime
+
+class ReindexResponse(BaseModel):
+    video_id: str
+    segments_indexed: int
+    previous_embedding_dim: Optional[int] = None
+    embedding_dim: int

@@ -255,4 +255,4 @@ $$\text{confidence}(s) = \min\left(0.99, \max\left(0.40, \frac{S(s)}{\max_{s'} S
 | **M9 Ranker** | `figure_type_boost` | `1.20` | Boost factor (+20%) for visual figure queries. Increase to 1.50 for strict visual search. |
 | **M9 Ranker** | `dense_weight` | `2.0` | Balance between exact keyword match (BM25) and conceptual similarity (dense vectors). |
 | **M9 Ranker** | `min_confidence`| `0.40` | Minimum score threshold for search hit results. |
-| **M10 Verifier** | `model_name` | `"gemini-1.5-flash"`| Set `GEMINI_API_KEY` for live VLM reasoning; runs offline via perceptual fallback otherwise. |
+| **M10 Verifier** | `model_name` | `GEMINI_MODEL` env (default `"gemini-3.8-flash"`) | Set `GEMINI_API_KEY` for a live YES/NO VLM verdict (google-genai SDK); perceptual fallback when no key, on API errors or on an unparseable answer. |
