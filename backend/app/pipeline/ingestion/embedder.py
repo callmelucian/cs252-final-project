@@ -260,6 +260,10 @@ class SigLIP2DenseEmbedder(BaseDenseEmbedder):
     def dimension(self) -> int:
         return 768
 
+    def load(self) -> None:
+        """Load the model + processor into the process-wide cache now (blocking, ~45 s on CPU)."""
+        get_siglip2(self.model_name)
+
     async def process(
         self,
         text: Optional[str] = None,

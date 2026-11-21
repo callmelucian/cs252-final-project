@@ -85,6 +85,29 @@ def get_default_embedder_stage() -> BaseDenseEmbedder:
     return DefaultDenseEmbedder(dimension=768)
 
 
+def _flag_on(name: str) -> bool:
+    return os.getenv(name, "0").lower() in ("1", "true", "yes")
+
+
+def preload_models(orchestrator: "PipelineOrchestrator") -> bool:
+    """
+    Load heavy models once at server start so the first search/ingestion does not
+    pay for it (~45 s for SigLIP2 on CPU). Only acts when USE_REAL_EMBEDDER=1.
+    The orchestrator keeps using the same embedder instance whose model was loaded.
+    Returns True when a model was loaded.
+    """
+    if not _flag_on("USE_REAL_EMBEDDER"):
+        return False
+    from app.pipeline.ingestion.embedder import SigLIP2DenseEmbedder
+
+    if not isinstance(orchestrator.embedder, SigLIP2DenseEmbedder):
+        orchestrator.embedder = get_default_embedder_stage()
+    t0 = time.perf_counter()
+    orchestrator.embedder.load()
+    logger.info(f"[Startup] Preloaded SigLIP2 embedder '{orchestrator.embedder.model_name}' in {time.perf_counter() - t0:.1f}s.")
+    return True
+
+
 def get_default_verifier_stage() -> BaseVLMVerifier:
     """Instantiate VLM Verifier stage based on USE_REAL_VERIFIER env flag."""
     if os.getenv("USE_REAL_VERIFIER", "0").lower() in ("1", "true", "yes"):
