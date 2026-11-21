@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -134,9 +135,18 @@ class _PPStructureV3Singleton:
     _loaded_device: Optional[str] = None
     _cached_key: Optional[str] = None
     _cached_result: Optional[Dict[str, Any]] = None
+    # One model + one-entry cache are shared by every ingestion job in the process.
+    # Paddle predictors are not re-entrant, and the cache key/result pair must be
+    # read and written together, so two jobs OCR-ing at once take turns here.
+    _lock = threading.RLock()
 
     @classmethod
     def get_engine(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
+        with cls._lock:
+            return cls._get_engine_locked(formula_model=formula_model, device=device)
+
+    @classmethod
+    def _get_engine_locked(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
         target_model = (formula_model or os.getenv("OCR_FORMULA_MODEL", "S")).strip().upper()
         target_device = resolve_ocr_device(device)
 
@@ -182,7 +192,18 @@ class _PPStructureV3Singleton:
         """
         Executes prediction on a keyframe with caching for identical images across stages.
         Returns a dictionary containing 'full_text', 'blocks', and 'figures'.
+        Serialized process-wide (see _lock): concurrent ingestion jobs share this model.
         """
+        with cls._lock:
+            return cls._process_keyframe_locked(image, formula_model=formula_model, device=device)
+
+    @classmethod
+    def _process_keyframe_locked(
+        cls,
+        image: Union[str, Path, np.ndarray],
+        formula_model: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> Dict[str, Any]:
         if isinstance(image, (str, Path)):
             cache_key = str(Path(image).resolve())
         elif isinstance(image, np.ndarray):
