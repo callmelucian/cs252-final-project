@@ -118,7 +118,16 @@ export const App: React.FC = () => {
         setVideos((prev) =>
           prev.map((v) => (v.id === video.id ? targetVideo : v))
         );
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.response?.status === 404) {
+          setVideos((prev) => prev.filter((v) => v.id !== video.id));
+          if (selectedVideo?.id === video.id) {
+            setSelectedVideo(null);
+          }
+          setActiveScreen('input');
+          showToast(`"${video.title}" not found on server (404). Removed from list.`);
+          return;
+        }
         console.warn('Could not fetch video details from backend:', err);
       }
     }
@@ -207,6 +216,7 @@ export const App: React.FC = () => {
       file,
       selected: true,
       status: 'processing',
+      progressPercent: 0,
       entries: [],
     };
 
@@ -221,12 +231,12 @@ export const App: React.FC = () => {
       setVideos((prev) =>
         prev.map((v) =>
           v.id === localId
-            ? { ...v, id: assignedId, jobId, status: 'processing' }
+            ? { ...v, id: assignedId, jobId, status: 'processing', progressPercent: 0 }
             : v
         )
       );
       if (selectedVideo?.id === localId) {
-        setSelectedVideo((prev) => (prev ? { ...prev, id: assignedId, jobId, status: 'processing' } : null));
+        setSelectedVideo((prev) => (prev ? { ...prev, id: assignedId, jobId, status: 'processing', progressPercent: 0 } : null));
       }
       showToast(`Uploaded to server. Indexing initiated...`);
 
@@ -248,7 +258,12 @@ export const App: React.FC = () => {
                   durationSecs = Math.floor(details.duration);
                   durationStr = formatSecondsToTimeString(durationSecs);
                 }
-              } catch (e) {
+              } catch (e: any) {
+                if (e?.response?.status === 404) {
+                  setVideos((prev) => prev.filter((v) => v.id !== assignedId && v.id !== localId));
+                  showToast(`Video "${cleanName}" not found on server (404). Removed from list.`);
+                  return;
+                }
                 console.warn('Could not fetch segments immediately upon job completion:', e);
               }
 
@@ -262,6 +277,7 @@ export const App: React.FC = () => {
                         entries: fetchedEntries,
                         duration: durationStr,
                         durationSecs,
+                        progressPercent: 100,
                       }
                     : v
                 )
@@ -277,6 +293,7 @@ export const App: React.FC = () => {
                         entries: fetchedEntries,
                         duration: durationStr,
                         durationSecs,
+                        progressPercent: 100,
                       }
                     : null
                 );
@@ -288,11 +305,31 @@ export const App: React.FC = () => {
                 prev.map((v) => (v.id === assignedId ? { ...v, status: 'failed' } : v))
               );
               showToast(`Indexing failed for: ${cleanName}`);
+            } else {
+              // Update indexing progress percent
+              if (typeof statusRes.progress_percent === 'number') {
+                setVideos((prev) =>
+                  prev.map((v) =>
+                    v.id === assignedId
+                      ? { ...v, progressPercent: statusRes.progress_percent }
+                      : v
+                  )
+                );
+              }
             }
-          } catch (e) {
-            // Keep polling
+          } catch (e: any) {
+            if (e?.response?.status === 404) {
+              window.clearInterval(intervalId);
+              setVideos((prev) => prev.filter((v) => v.id !== assignedId && v.id !== localId));
+              if (selectedVideo?.id === assignedId || selectedVideo?.id === localId) {
+                setSelectedVideo(null);
+              }
+              showToast(`"${cleanName}" job not found on server (404). Removed from list.`);
+              return;
+            }
+            // Other network error: keep polling
           }
-        }, 2000);
+        }, 10000);
       }
     } catch (err) {
       console.warn('Backend upload failed or offline. Retaining local video mode:', err);
@@ -342,22 +379,9 @@ export const App: React.FC = () => {
       setSearchResults(mappedHits);
       showToast(`Search completed: ${mappedHits.length} matching moments found.`);
     } catch (err) {
-      console.warn('Backend search unavailable. Filtering local hits:', err);
-      // Filter or update mock hits based on query keywords
-      const lower = queryText.toLowerCase();
-      const filtered = INITIAL_SEARCH_HITS.filter(
-        (hit) =>
-          hit.videoTitle.toLowerCase().includes(lower) ||
-          hit.reason.toLowerCase().includes(lower) ||
-          lower.includes('how') ||
-          lower.includes('prove') ||
-          lower.includes('statement') ||
-          lower.includes('logic') ||
-          lower.includes('number') ||
-          lower.includes('lecture')
-      );
-      setSearchResults(filtered.length > 0 ? filtered : INITIAL_SEARCH_HITS);
-      showToast(`Search preview: ${filtered.length > 0 ? filtered.length : INITIAL_SEARCH_HITS.length} matching moments.`);
+      console.warn('Backend search unavailable or failed:', err);
+      setSearchResults([]);
+      showToast('Backend search unavailable or no results found.');
     }
   };
 
@@ -395,7 +419,12 @@ export const App: React.FC = () => {
           durationSecs = Math.floor(details.duration);
           durationStr = formatSecondsToTimeString(durationSecs);
         }
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.response?.status === 404) {
+          setVideos((prev) => prev.filter((v) => v.id !== target.id));
+          showToast(`"${target.title}" not found on server (404). Removed from list.`);
+          return;
+        }
         console.warn('Could not fetch video details from backend:', err);
       }
     }

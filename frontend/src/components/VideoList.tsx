@@ -40,6 +40,15 @@ export const VideoList: React.FC<VideoListProps> = ({
     }
   };
 
+  const handleTitleMouseEnter = (e: React.MouseEvent<HTMLDivElement>, fullTitle: string) => {
+    const el = e.currentTarget;
+    if (el.scrollWidth > el.clientWidth) {
+      el.title = fullTitle;
+    } else {
+      el.removeAttribute('title');
+    }
+  };
+
   return (
     <>
       {/* Floating Expand Tab Handle (Visible when collapsed) */}
@@ -153,9 +162,19 @@ export const VideoList: React.FC<VideoListProps> = ({
 
                   {/* Title & Duration */}
                   <div className="video-info">
-                    <div className="video-title">{video.title}</div>
+                    <div
+                      className="video-title"
+                      onMouseEnter={(e) => handleTitleMouseEnter(e, video.title)}
+                    >
+                      {video.title}
+                    </div>
                     <div className="video-duration">
                       <span>{isProcessing ? 'Processing indexing...' : video.duration}</span>
+                      {isProcessing && (
+                        <span className="indexing-progress-badge">
+                          {video.progressPercent !== undefined ? video.progressPercent : 0}%
+                        </span>
+                      )}
                       {isFailed && (
                         <div
                           className="indexing-failed-badge"

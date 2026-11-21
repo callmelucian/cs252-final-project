@@ -77,21 +77,15 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
               Find the exact moment across your uploaded lectures.
             </p>
           </div>
-          <span className="search-preview-badge" data-node-id="91:229">
-            RESULTS PREVIEW
-          </span>
         </div>
 
         {/* Results Container */}
         <div className="ranked-video-results" data-node-id="91:230">
-          {/* Result Count & Sorting (Only visible when results exist or after a search) */}
+          {/* Result Count (Only visible when results exist or after a search) */}
           {results.length > 0 ? (
             <div className="results-meta-row" data-node-id="91:231">
               <span className="results-count" data-node-id="91:232">
                 {results.length} matching {results.length === 1 ? 'moment' : 'moments'}
-              </span>
-              <span className="results-sorting" data-node-id="91:233">
-                Confidence: high to low ↓
               </span>
             </div>
           ) : query ? (
@@ -210,7 +204,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                             background: 'rgba(255, 255, 255, 0.04)',
                             borderRadius: '6px',
                             borderLeft: '2px solid rgba(255, 255, 255, 0.2)',
-                            fontSize: '12px',
+                            fontSize: '14px',
                             color: '#9ca3af',
                           }}
                         >

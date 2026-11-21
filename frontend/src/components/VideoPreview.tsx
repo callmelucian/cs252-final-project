@@ -535,7 +535,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                         marginTop: '8px',
                         paddingTop: '8px',
                         borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                        fontSize: '12px',
+                        fontSize: '14px',
                         color: '#9ca3af',
                       }}
                     >

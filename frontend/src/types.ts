@@ -22,6 +22,7 @@ export interface VideoItem {
   selected?: boolean;
   status?: VideoProcessingStatus;
   jobId?: string;
+  progressPercent?: number;
   entries?: TimestampEntry[];
 }
 
