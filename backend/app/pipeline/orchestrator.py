@@ -117,6 +117,29 @@ def get_default_verifier_stage() -> BaseVLMVerifier:
     return DefaultVLMVerifier()
 
 
+# Search verification runs in rounds. Each round sends up to SEARCH_VERIFY_BATCH_SIZE
+# ranked candidates (never fewer than the request's max_results) to the verifier in one
+# request; when it rejects all of them, the next batch is verified, for at most
+# SEARCH_MAX_VERIFY_ROUNDS rounds in total (1 = no retry round). Both are env-overridable.
+SEARCH_VERIFY_BATCH_SIZE = 10
+SEARCH_MAX_VERIFY_ROUNDS = 2
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.getenv(name, default)))
+    except ValueError:
+        return default
+
+
+def _search_max_verify_rounds() -> int:
+    return _env_int("SEARCH_MAX_VERIFY_ROUNDS", SEARCH_MAX_VERIFY_ROUNDS)
+
+
+def _search_verify_batch_size(max_results: int) -> int:
+    return max(max_results, _env_int("SEARCH_VERIFY_BATCH_SIZE", SEARCH_VERIFY_BATCH_SIZE))
+
+
 # A segment whose keyframe dHash64 is within this many bits of the previous segment's
 # is the same slide shown again: its OCR + figure results are copied instead of
 # re-running PP-StructureV3. Override with OCR_REUSE_MAX_HAMMING (negative disables).
@@ -641,6 +664,13 @@ class PipelineOrchestrator:
         all_lexical_hits = []
         all_dense_hits = []
 
+        # With verification on, retrieve and rank enough candidates for every round
+        # (round k verifies ranked candidates k*batch_size .. (k+1)*batch_size - 1).
+        verifying = bool(req.enable_vlm_verification and self.verifier is not None)
+        max_rounds = _search_max_verify_rounds() if verifying else 1
+        batch_size = _search_verify_batch_size(req.max_results) if verifying else req.max_results
+        pool_size = batch_size * max_rounds
+
         # Dense query vector generated from embedder stage
         query_text = query_schema.topic or req.query
         embed_dim = getattr(self.embedder, "dimension", 768)
@@ -651,12 +681,12 @@ class PipelineOrchestrator:
             lexical_hits = await self.lexical_search.process(
                 query=req.query,
                 video_id=vid,
-                top_k=req.max_results,
+                top_k=pool_size,
             )
             dense_hits = await self.dense_search.process(
                 query_vector=query_vec,
                 video_id=vid,
-                top_k=req.max_results,
+                top_k=pool_size,
             )
             all_lexical_hits.extend(lexical_hits)
             all_dense_hits.extend(dense_hits)
@@ -702,7 +732,7 @@ class PipelineOrchestrator:
             dense_scores=all_dense_hits,
             query_schema=query_schema,
             min_confidence=req.min_confidence,
-            max_results=req.max_results,
+            max_results=pool_size,
             segment_figures_map=segment_figures_map,
             segment_texts_map=segment_texts_map,
             segment_ocr_map=segment_ocr_map,
@@ -718,9 +748,45 @@ class PipelineOrchestrator:
                 hits=[],
             )
 
-        logger.info(f"[Fusion & Ranker] Selected top {len(candidates)} candidate(s) for verification.")
+        logger.info(
+            f"[Fusion & Ranker] Ranked {len(candidates)} candidate(s); verifying up to {batch_size} "
+            f"per round, at most {max_rounds} round(s)."
+        )
 
-        # Step 4: VLM Visual Verification & Hit Construction
+        # Step 4: VLM Visual Verification & Hit Construction, in rounds.
+        # Round 1 verifies the top `batch_size` candidates. When it yields no hit, the next
+        # `batch_size` candidates in the ranked list are verified, up to `max_rounds` rounds.
+        # At most `max_results` hits are returned, in ranked order.
+        hits: List[SearchHit] = []
+        rounds_run = 0
+        for round_idx in range(max_rounds):
+            batch = candidates[round_idx * batch_size:(round_idx + 1) * batch_size]
+            if not batch:
+                break
+            rounds_run += 1
+            hits = (await self._verify_candidates(db, req, batch))[:req.max_results]
+            if hits:
+                break
+            if round_idx + 1 < max_rounds and len(candidates) > (round_idx + 1) * batch_size:
+                logger.info(
+                    f"[Verify Round {round_idx + 1}/{max_rounds}] No candidate verified; "
+                    f"trying the next {batch_size} ranked candidate(s)."
+                )
+
+        search_duration_ms = (time.perf_counter() - t_search_start) * 1000
+        logger.info(
+            f"[Search Complete] Returning {len(hits)} verified hit(s) after {rounds_run} verification round(s) "
+            f"in {search_duration_ms:.2f}ms for prompt: '{req.query}'"
+        )
+        return SearchResponse(
+            query=req.query,
+            parsed_schema=query_schema,
+            results_count=len(hits),
+            hits=hits,
+        )
+
+    async def _verify_candidates(self, db: Session, req: SearchRequest, candidates) -> List[SearchHit]:
+        """Verify one round of candidates and build the hits that pass verification and the cutoff."""
         cand_segs = []
         for cand in candidates:
             seg = db.query(SegmentModel).filter(SegmentModel.id == cand.segment_id).first()
@@ -790,17 +856,7 @@ class PipelineOrchestrator:
                     speech_snippet=speech_snippet,
                 )
             )
-
-        search_duration_ms = (time.perf_counter() - t_search_start) * 1000
-        logger.info(
-            f"[Search Complete] Returning {len(hits)} verified hit(s) in {search_duration_ms:.2f}ms for prompt: '{req.query}'"
-        )
-        return SearchResponse(
-            query=req.query,
-            parsed_schema=query_schema,
-            results_count=len(hits),
-            hits=hits,
-        )
+        return hits
 
 
 # Global default instance of the orchestrator
