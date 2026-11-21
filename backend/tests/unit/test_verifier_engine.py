@@ -268,8 +268,41 @@ async def test_ladder_skips_busy_and_retired_models(monkeypatch, keyframe):
 
     assert res.reason == "Gemini: ok"
     assert _models_called(client) == ["m1", "m2", "m3"]
-    assert FastVLMVerifier._cooldown_left("m1") <= 0  # 503 is transient: no pause
-    assert FastVLMVerifier._cooldown_left("m2") > 0  # 404: paused
+    assert 0 < FastVLMVerifier._cooldown_left("m1") <= FastVLMVerifier.BUSY_COOLDOWN_S  # 503: short pause
+    assert FastVLMVerifier._cooldown_left("m2") > FastVLMVerifier.BUSY_COOLDOWN_S  # 404: long pause
+
+    # m1 (busy) and m2 (retired) are both skipped on the next search.
+    await verifier.process(keyframe_image=keyframe, raw_prompt="q")
+    assert _models_called(client) == ["m1", "m2", "m3", "m3"]
+
+
+@pytest.mark.parametrize("msg", [
+    "503 UNAVAILABLE. {'message': 'The model is overloaded. Please try again later.'}",
+    "504 DEADLINE_EXCEEDED. upstream timeout",
+])
+def test_busy_model_is_paused_for_busy_cooldown(monkeypatch, msg):
+    monkeypatch.setattr(FastVLMVerifier, "_cooldowns", {})
+    monkeypatch.delenv("GEMINI_BUSY_COOLDOWN_S", raising=False)
+    why = FastVLMVerifier._classify_error("m-busy", RuntimeError(msg))
+    assert "paused 60s" in why
+    left = FastVLMVerifier._cooldown_left("m-busy")
+    assert FastVLMVerifier.BUSY_COOLDOWN_S == 60.0
+    assert 55 < left <= 60
+
+
+def test_busy_cooldown_is_overridable_by_env(monkeypatch):
+    monkeypatch.setattr(FastVLMVerifier, "_cooldowns", {})
+    monkeypatch.setenv("GEMINI_BUSY_COOLDOWN_S", "5")
+    FastVLMVerifier._classify_error("m-busy", RuntimeError("503 UNAVAILABLE"))
+    assert 0 < FastVLMVerifier._cooldown_left("m-busy") <= 5
+
+
+def test_other_errors_do_not_pause(monkeypatch):
+    monkeypatch.setattr(FastVLMVerifier, "_cooldowns", {})
+    FastVLMVerifier._classify_error("m-x", ValueError("bad JSON in response"))
+    FastVLMVerifier._classify_error("m-y", RuntimeError("500 INTERNAL. Request id 5034"))
+    assert FastVLMVerifier._cooldown_left("m-x") <= 0
+    assert FastVLMVerifier._cooldown_left("m-y") <= 0
 
 
 @pytest.mark.anyio
