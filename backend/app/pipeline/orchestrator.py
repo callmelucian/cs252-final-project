@@ -31,7 +31,7 @@ from app.schemas.search import (
 from app.services.metadata_service import MetadataService
 
 # Ingestion stages
-from app.pipeline.ingestion.segmenter import BaseVisualSegmenter, DefaultVisualSegmenter
+from app.pipeline.ingestion.segmenter import BaseVisualSegmenter, DefaultVisualSegmenter, _hamming
 from app.pipeline.ingestion.asr import BaseASREngine, DefaultASREngine
 from app.pipeline.ingestion.ocr import BaseOCREngine, DefaultOCREngine
 from app.pipeline.ingestion.figures import BaseFigureDetector, DefaultFigureDetector
@@ -115,6 +115,42 @@ def get_default_verifier_stage() -> BaseVLMVerifier:
         from app.pipeline.retrieval.verifier import FastVLMVerifier
         return FastVLMVerifier()
     return DefaultVLMVerifier()
+
+
+# A segment whose keyframe dHash64 is within this many bits of the previous segment's
+# is the same slide shown again: its OCR + figure results are copied instead of
+# re-running PP-StructureV3. Override with OCR_REUSE_MAX_HAMMING (negative disables).
+OCR_REUSE_MAX_HAMMING = 4
+
+
+def _ocr_reuse_max_hamming() -> int:
+    try:
+        return int(os.getenv("OCR_REUSE_MAX_HAMMING", OCR_REUSE_MAX_HAMMING))
+    except ValueError:
+        return OCR_REUSE_MAX_HAMMING
+
+
+def plan_ocr_reuse(keyframe_hashes: List[Optional[str]], max_bits: Optional[int] = None) -> List[Optional[int]]:
+    """
+    For each segment, the index of an earlier segment whose OCR/figure results can be
+    reused (the previous segment, when the two keyframe hashes are within max_bits),
+    else None. Hashes that are not hex dHashes (e.g. mock "hash_vid_001") never match.
+    """
+    limit = _ocr_reuse_max_hamming() if max_bits is None else max_bits
+    plan: List[Optional[int]] = [None] * len(keyframe_hashes)
+    if limit < 0:
+        return plan
+    for i in range(1, len(keyframe_hashes)):
+        prev, cur = keyframe_hashes[i - 1], keyframe_hashes[i]
+        if not prev or not cur:
+            continue
+        try:
+            close = _hamming(prev, cur) <= limit
+        except (ValueError, TypeError):
+            continue
+        if close:
+            plan[i] = plan[i - 1] if plan[i - 1] is not None else i - 1
+    return plan
 
 
 def build_segment_index_text(ocr_text: str, asr_text: str, figure_types: List[str], slide_index: int) -> str:
@@ -272,11 +308,19 @@ class PipelineOrchestrator:
             job.detail_message = "Running optical character recognition and formula parsing..."
             db.commit()
 
-            logger.info(f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments)} keyframes in worker thread...")
+            reuse_plan = plan_ocr_reuse([seg.keyframe_hash for seg in segments])
+            reused = sum(1 for src in reuse_plan if src is not None)
+            logger.info(
+                f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments) - reused} keyframes in worker thread "
+                f"({reused} repeated slide(s) reuse the previous slide's OCR/figures; skipped {reused} OCR and {reused} figure call(s))..."
+            )
             def _run_ocr_batch():
                 async def _inner():
                     results = []
-                    for seg in segments:
+                    for i, seg in enumerate(segments):
+                        if reuse_plan[i] is not None:
+                            results.append(results[reuse_plan[i]].model_copy(deep=True))
+                            continue
                         ocr_res = await self.ocr.process(
                             keyframe_image=seg.keyframe_path,
                             slide_index=seg.index,
@@ -297,7 +341,10 @@ class PipelineOrchestrator:
             def _run_figures_batch():
                 async def _inner():
                     results = []
-                    for seg in segments:
+                    for i, seg in enumerate(segments):
+                        if reuse_plan[i] is not None:
+                            results.append([f.model_copy(deep=True) for f in results[reuse_plan[i]]])
+                            continue
                         figs = await self.figures.process(
                             keyframe_image=seg.keyframe_path,
                             slide_index=seg.index,
