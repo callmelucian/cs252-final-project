@@ -11,6 +11,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import shutil
 import time
 from typing import List, Optional, Callable, Dict, Any
 import numpy as np
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 logger = logging.getLogger("app.pipeline.orchestrator")
 
-from app.core.database import SessionLocal, KEYFRAMES_DIR
+from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR
 from app.core.search_index import SearchIndexManager
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.search import (
@@ -126,6 +127,22 @@ def build_segment_index_text(ocr_text: str, asr_text: str, figure_types: List[st
     return f"Slide {slide_index}: visual figure / diagram"
 
 
+VIDEO_DELETED_REASON = "Video was deleted during ingestion; job cancelled."
+
+
+class IngestionCancelled(Exception):
+    """The video row disappeared while its ingestion job was running."""
+
+
+def _video_exists(db_factory: Callable[[], Session], video_id: str) -> bool:
+    """Fresh-session check, so it sees deletes committed by other requests."""
+    s = db_factory()
+    try:
+        return s.query(VideoModel.id).filter(VideoModel.id == video_id).first() is not None
+    finally:
+        s.close()
+
+
 def _run_in_worker_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     """Executes an async stage process coroutine in an isolated thread worker with its own event loop."""
     return asyncio.run(coro_fn(*args, **kwargs))
@@ -204,6 +221,10 @@ class PipelineOrchestrator:
                 f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Mode: '{mode}', Source: '{video_path.name}'"
             )
 
+            def _stop_if_video_deleted(next_stage: str) -> None:
+                if not _video_exists(db_factory, video_id):
+                    raise IngestionCancelled(f"Video '{video_id}' deleted before {next_stage}.")
+
             # Stage 1: Visual Slide Segmentation
             t_parallel = time.perf_counter()
             job.status = "segmenting"
@@ -238,6 +259,8 @@ class PipelineOrchestrator:
             logger.info(
                 f"[Stages 1&2 Complete] Extracted {len(segments)} slide keyframes and {len(asr_result.words)} ASR words in {parallel_duration:.2f}s."
             )
+
+            _stop_if_video_deleted("OCR")
 
             # Clear any existing segments for idempotency
             db.query(SegmentModel).filter(SegmentModel.video_id == video_id).delete()
@@ -283,6 +306,7 @@ class PipelineOrchestrator:
                     return results
                 return asyncio.run(_inner())
 
+            _stop_if_video_deleted("figure detection")
             figure_results = await asyncio.to_thread(_run_figures_batch)
 
             ocr_figs_duration = time.perf_counter() - t_ocr_figs
@@ -294,6 +318,7 @@ class PipelineOrchestrator:
             )
 
             # Stage 5: Dense Embedding and Indexing
+            _stop_if_video_deleted("indexing")
             t_index = time.perf_counter()
             job.status = "indexing"
             job.progress_percent = 95
@@ -387,6 +412,8 @@ class PipelineOrchestrator:
                 f"[Stage 5 Complete] Built FAISS & BM25 search indices for {len(created_segments)} slides in {index_duration:.2f}s."
             )
 
+            _stop_if_video_deleted("saving segments")
+
             # Update video metadata
             if not video.duration or video.duration == 0.0:
                 video.duration = max((s.end_time for s in segments), default=len(created_segments) * 180.0)
@@ -414,6 +441,11 @@ class PipelineOrchestrator:
 
         except Exception as exc:
             db.rollback()
+            if isinstance(exc, IngestionCancelled) or not self._video_exists_safe(db_factory, video_id):
+                # Deleted mid-run (an OCR FileNotFoundError, FK error or stale-row error
+                # after the delete all land here): end quietly instead of crashing.
+                self._finish_cancelled_ingestion(db, video_id, job_id, exc)
+                return
             logger.error(
                 f"[Ingestion Failed] Video '{video_id}', Job '{job_id}' encountered exception: {exc}",
                 exc_info=True,
@@ -425,6 +457,31 @@ class PipelineOrchestrator:
             raise
         finally:
             db.close()
+
+    @staticmethod
+    def _video_exists_safe(db_factory: Callable[[], Session], video_id: str) -> bool:
+        try:
+            return _video_exists(db_factory, video_id)
+        except Exception:
+            return True  # cannot tell: treat as a normal failure
+
+    @staticmethod
+    def _finish_cancelled_ingestion(db: Session, video_id: str, job_id: str, exc: Exception) -> None:
+        logger.info(f"[Ingestion Cancelled] Video '{video_id}', Job '{job_id}': video deleted mid-run ({type(exc).__name__}: {exc}).")
+        # Stages may have recreated these after delete_video removed them.
+        for leftover in (KEYFRAMES_DIR / video_id, INDICES_DIR / video_id):
+            shutil.rmtree(leftover, ignore_errors=True)
+        try:
+            job = db.query(JobModel).filter(JobModel.id == job_id).first()
+            if job:  # usually cascaded away together with the video
+                job.status = "failed"
+                job.error = VIDEO_DELETED_REASON
+                job.detail_message = VIDEO_DELETED_REASON
+                job.finished_at = datetime.now(timezone.utc)
+                db.commit()
+        except Exception as job_exc:
+            db.rollback()
+            logger.warning(f"[Ingestion Cancelled] Could not update job '{job_id}': {job_exc}")
 
     async def reindex_video(self, db: Session, video_id: str) -> Dict[str, Any]:
         """
