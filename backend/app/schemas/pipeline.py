@@ -129,8 +129,8 @@ class FigureRecord(BaseModel):
 class DenseEmbeddingRecord(BaseModel):
     """Output contract for Module 5: Dense Embedding Generator."""
     embedding: List[float] = Field(..., description="L2-normalized dense vector float array")
-    dimension: int = Field(..., description="Vector dimensionality (e.g., 384 or 512)")
-    target: str = Field(..., description="Embedding target: 'text' or 'visual'")
+    dimension: int = Field(..., description="Vector dimensionality (e.g., 768 for SigLIP 2 or 384 for MiniLM)")
+    target: str = Field(..., description="Embedding target: 'multimodal', 'text', or 'visual'")
 
     @field_validator("dimension")
     @classmethod

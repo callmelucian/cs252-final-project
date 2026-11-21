@@ -12,7 +12,7 @@ class SearchIndexManager:
     Embeddings and tokenized documents are saved per video/corpus under backend/indices/.
     """
 
-    def __init__(self, index_name: str, embedding_dim: int = 384):
+    def __init__(self, index_name: str, embedding_dim: int = 768):
         self.index_name = index_name
         self.embedding_dim = embedding_dim
         self.index_dir = INDICES_DIR / index_name
@@ -108,7 +108,7 @@ class SearchIndexManager:
                 data = json.load(f)
                 self.segment_ids = data.get("segment_ids", [])
                 self.corpus_texts = data.get("corpus_texts", [])
-                self.embedding_dim = data.get("embedding_dim", 384)
+                self.embedding_dim = data.get("embedding_dim", 768)
             if self.corpus_texts:
                 self.tokenized_corpus = [t.lower().split() for t in self.corpus_texts]
                 self.bm25 = BM25Plus(self.tokenized_corpus)

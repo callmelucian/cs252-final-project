@@ -40,7 +40,8 @@ from app.pipeline.ingestion.embedder import BaseDenseEmbedder, DefaultDenseEmbed
 from app.pipeline.retrieval.intent_parser import BaseIntentParser, DefaultIntentParser
 from app.pipeline.retrieval.retrievers import LexicalSearchEngine, DenseVectorSearchEngine
 from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankFusionRanker
-from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier
+from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier, VerificationItem
+from app.schemas.pipeline import VLMVerificationRecord
 
 
 def get_default_segmenter_stage() -> BaseVisualSegmenter:
@@ -78,9 +79,10 @@ def get_default_figures_stage() -> BaseFigureDetector:
 def get_default_embedder_stage() -> BaseDenseEmbedder:
     """Instantiate Dense Embedder stage based on USE_REAL_EMBEDDER env flag."""
     if os.getenv("USE_REAL_EMBEDDER", "0").lower() in ("1", "true", "yes"):
-        from app.pipeline.ingestion.embedder import SentenceTransformerEmbedder
-        return SentenceTransformerEmbedder()
-    return DefaultDenseEmbedder()
+        from app.pipeline.ingestion.embedder import SigLIP2DenseEmbedder
+        model_name = os.getenv("EMBEDDER_MODEL", "google/siglip2-base-patch16-224")
+        return SigLIP2DenseEmbedder(model_name=model_name)
+    return DefaultDenseEmbedder(dimension=768)
 
 
 def get_default_verifier_stage() -> BaseVLMVerifier:
@@ -264,11 +266,14 @@ class PipelineOrchestrator:
             job.progress_percent = 95
             job.detail_message = "Computing dense embeddings and updating search indices..."
             db.commit()
-            logger.info(f"[Stage 5/5: Indexing Start] Computing 384-d dense embeddings for {len(segments)} slides in worker thread...")
+            embed_dim = getattr(self.embedder, "dimension", 768)
+            logger.info(f"[Stage 5/5: Indexing Start] Computing {embed_dim}-d multimodal embeddings for {len(segments)} slides in worker thread...")
 
             created_segments: List[SegmentModel] = []
             seg_ids: List[str] = []
             seg_texts: List[str] = []
+            seg_ocr_texts: List[str] = []
+            seg_asr_texts: List[str] = []
 
             for idx, seg in enumerate(segments):
                 seg_id = generate_id("seg")
@@ -308,6 +313,8 @@ class PipelineOrchestrator:
                 db.add(db_seg)
                 created_segments.append(db_seg)
                 seg_ids.append(seg_id)
+                seg_ocr_texts.append(ocr_item.full_text if ocr_item else "")
+                seg_asr_texts.append(seg_asr_text or "")
 
                 combined_text = f"{ocr_item.full_text} {seg_asr_text}".strip()
                 if not combined_text:
@@ -320,15 +327,22 @@ class PipelineOrchestrator:
                         combined_text = f"Slide {seg.index}: visual figure / diagram"
                 seg_texts.append(combined_text)
 
-            # Compute dense embeddings and build indices in worker thread
+            # Compute dense embeddings (multimodal text + keyframe image) and build indices in worker thread
             def _embed_and_index_batch():
                 async def _inner():
                     embs = []
-                    for txt in seg_texts:
-                        rec = await self.embedder.process(text=txt, dimension=384)
+                    for s_idx, txt in enumerate(seg_texts):
+                        kf_path = segments[s_idx].keyframe_path
+                        rec = await self.embedder.process(
+                            text=txt,
+                            image=kf_path,
+                            dimension=embed_dim,
+                            ocr_text=seg_ocr_texts[s_idx],
+                            asr_text=seg_asr_texts[s_idx],
+                        )
                         embs.append(rec.embedding)
                     embeddings_matrix = np.array(embs, dtype=np.float32)
-                    index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=384)
+                    index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=embed_dim)
                     index_mgr.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings_matrix)
                     return embs
                 return asyncio.run(_inner())
@@ -431,7 +445,8 @@ class PipelineOrchestrator:
 
         # Dense query vector generated from embedder stage
         query_text = query_schema.topic or req.query
-        emb_record = await self.embedder.process(text=query_text, dimension=384)
+        embed_dim = getattr(self.embedder, "dimension", 768)
+        emb_record = await self.embedder.process(text=query_text, dimension=embed_dim)
         query_vec = np.array(emb_record.embedding, dtype=np.float32)
 
         for vid in video_ids:
@@ -495,22 +510,42 @@ class PipelineOrchestrator:
         logger.info(f"[Fusion & Ranker] Selected top {len(candidates)} candidate(s) for verification.")
 
         # Step 4: VLM Visual Verification & Hit Construction
-        hits: List[SearchHit] = []
-        for rank, cand in enumerate(candidates, start=1):
+        cand_segs = []
+        for cand in candidates:
             seg = db.query(SegmentModel).filter(SegmentModel.id == cand.segment_id).first()
-            if not seg:
-                continue
+            if seg:
+                cand_segs.append((cand, seg))
 
-            reason = f"Matched via {', '.join(m.value.upper() for m in cand.matched_modalities)} search."
-            final_conf = cand.confidence
-
-            if req.enable_vlm_verification and self.verifier is not None:
-                vlm_res = await self.verifier.process(
+        vlm_results: List[Optional[VLMVerificationRecord]] = [None] * len(cand_segs)
+        if req.enable_vlm_verification and self.verifier is not None and cand_segs:
+            items = [
+                VerificationItem(
                     keyframe_image=seg.keyframe_path or "",
-                    raw_prompt=req.query,
                     ocr_context=seg.ocr_text or "",
                     asr_context=seg.asr_transcript or "",
                 )
+                for _, seg in cand_segs
+            ]
+            if isinstance(self.verifier, BaseVLMVerifier):
+                # One call for all candidates (a single API request for API-backed verifiers).
+                vlm_results = list(await self.verifier.process_batch(items, req.query))
+            else:
+                vlm_results = [
+                    await self.verifier.process(
+                        keyframe_image=it.keyframe_image,
+                        raw_prompt=req.query,
+                        ocr_context=it.ocr_context,
+                        asr_context=it.asr_context,
+                    )
+                    for it in items
+                ]
+
+        hits: List[SearchHit] = []
+        for (cand, seg), vlm_res in zip(cand_segs, vlm_results):
+            reason = f"Matched via {', '.join(m.value.upper() for m in cand.matched_modalities)} search."
+            final_conf = cand.confidence
+
+            if vlm_res is not None:
                 if not vlm_res.is_verified:
                     logger.info(f"[Verifier Rejected] Candidate '{cand.segment_id}' rejected by verifier: {vlm_res.reason}")
                     continue

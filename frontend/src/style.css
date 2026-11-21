@@ -679,6 +679,53 @@ html, body {
   line-height: 1.55;
 }
 
+/* Waiting state while a search runs */
+.search-waiting-state {
+  margin: auto;
+  text-align: center;
+  padding: 40px 20px;
+  max-width: 540px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.search-waiting-spinner {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.12);
+  border-top-color: rgba(255, 255, 255, 0.85);
+  animation: searchSpin 0.9s linear infinite;
+}
+
+.search-waiting-elapsed {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.3);
+  margin: 10px 0 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes searchSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-waiting-spinner {
+    animation-duration: 2.5s;
+  }
+}
+
+.search-bar-button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+  transform: none;
+}
+
 /* Individual Search Result Card */
 .search-result-card {
   display: flex;

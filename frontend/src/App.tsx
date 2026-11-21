@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { VideoItem, ActiveScreen, TimestampEntry, SearchHitItem } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { VideoList } from './components/VideoList';
@@ -40,6 +40,9 @@ export const App: React.FC = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [searchResults, setSearchResults] = useState<SearchHitItem[]>(INITIAL_SEARCH_HITS);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isSearching, setIsSearching] = useState<boolean>(false);
+  // Only the latest search may update the results (older, slower responses are ignored).
+  const latestSearchId = useRef(0);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -319,9 +322,12 @@ export const App: React.FC = () => {
       readyVideos[0];
 
     const targetVideoId = targetVideo.id;
+    const searchId = ++latestSearchId.current;
+    setIsSearching(true);
 
     try {
       const searchRes = await videoApi.search(queryText, targetVideoId, 'video', 5, 0.4);
+      if (searchId !== latestSearchId.current) return; // a newer search has started
       const mappedHits: SearchHitItem[] = searchRes.hits.map((h) => ({
         hitRank: h.hit_rank,
         videoId: h.video_id,
@@ -342,6 +348,7 @@ export const App: React.FC = () => {
       setSearchResults(mappedHits);
       showToast(`Search completed: ${mappedHits.length} matching moments found.`);
     } catch (err) {
+      if (searchId !== latestSearchId.current) return;
       console.warn('Backend search unavailable. Filtering local hits:', err);
       // Filter or update mock hits based on query keywords
       const lower = queryText.toLowerCase();
@@ -358,6 +365,8 @@ export const App: React.FC = () => {
       );
       setSearchResults(filtered.length > 0 ? filtered : INITIAL_SEARCH_HITS);
       showToast(`Search preview: ${filtered.length > 0 ? filtered.length : INITIAL_SEARCH_HITS.length} matching moments.`);
+    } finally {
+      if (searchId === latestSearchId.current) setIsSearching(false);
     }
   };
 
@@ -460,6 +469,7 @@ export const App: React.FC = () => {
               isSidebarCollapsed={isSidebarCollapsed}
               results={searchResults}
               query={searchQuery}
+              isSearching={isSearching}
               onSearch={handleSearch}
               onSelectResult={handleSelectSearchResult}
             />

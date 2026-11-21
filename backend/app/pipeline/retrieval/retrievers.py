@@ -32,7 +32,7 @@ class LexicalSearchEngine(BaseSearchEngine):
         top_k: int = 10,
     ) -> List[ScoredCandidate]:
         try:
-            index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=384)
+            index_mgr = SearchIndexManager(index_name=video_id)
             hits = index_mgr.search_lexical(query, top_k=top_k)
             return [ScoredCandidate(segment_id=seg_id, score=float(score)) for seg_id, score in hits]
         except Exception:
@@ -56,7 +56,7 @@ class DenseVectorSearchEngine(BaseSearchEngine):
         top_k: int = 10,
     ) -> List[ScoredCandidate]:
         try:
-            index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=384)
+            index_mgr = SearchIndexManager(index_name=video_id)
             hits = index_mgr.search_dense(query_vector, top_k=top_k)
             return [ScoredCandidate(segment_id=seg_id, score=float(score)) for seg_id, score in hits]
         except Exception:

@@ -301,8 +301,8 @@ class MetadataService:
         if seg_ids:
             try:
                 np.random.seed(42)
-                embeddings = np.random.randn(len(seg_ids), 384).astype(np.float32)
-                index_manager = SearchIndexManager(index_name=video_id, embedding_dim=384)
+                embeddings = np.random.randn(len(seg_ids), 768).astype(np.float32)
+                index_manager = SearchIndexManager(index_name=video_id, embedding_dim=768)
                 index_manager.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings)
             except Exception as e:
                 logger.error(f"Error updating search index for video '{video_id}': {e}")

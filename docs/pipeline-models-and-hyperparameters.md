@@ -15,7 +15,7 @@ flowchart LR
         M2["M2: Speech ASR<br/>(faster-whisper int8)"]
         M3["M3: OCR & Formula<br/>(PP-StructureV3)"]
         M4["M4: Figure Detector<br/>(PP-StructureV3 Layout)"]
-        M5["M5: Dense Embedder<br/>(all-MiniLM-L6-v2)"]
+        M5["M5: Dense Embedder<br/>(Google SigLIP 2 768-d)"]
         
         M1 --> M3 & M4
         M1 & M2 & M3 & M4 --> M5
@@ -117,21 +117,23 @@ flowchart LR
 ---
 
 ### Module 5: Dense Embedding Generator
-* **Implementation Class**: `SentenceTransformerEmbedder` (Fallback: `DefaultDenseEmbedder`)
-* **Underlying Model**: `sentence-transformers/all-MiniLM-L6-v2`
-* **Input Contract**: `text: Optional[str]`, `image: Optional[np.ndarray]`, `dimension: int = 384`
-* **Output Contract**: `DenseEmbeddingRecord` (`embedding: List[float]`, `dimension: 384`, `target: str`)
+* **Implementation Class**: `SigLIP2DenseEmbedder` (Fallback: `DefaultDenseEmbedder`, Legacy: `SentenceTransformerEmbedder`)
+* **Underlying Model**: `google/siglip2-base-patch16-224`
+* **Input Contract**: `text: Optional[str]`, `image: Optional[Union[str, Path, np.ndarray, Image.Image]]`, `dimension: int = 768`
+* **Output Contract**: `DenseEmbeddingRecord` (`embedding: List[float]`, `dimension: 768`, `target: str` ['multimodal', 'text', 'visual'])
 
 #### Hyperparameters
 | Parameter | Type | Default | Allowed Values | Rationale for Default Choice |
 | :--- | :--- | :--- | :--- | :--- |
-| `model_name` | `str` | `"all-MiniLM-L6-v2"` | Any HuggingFace sentence-transformer | 22.7M parameters with 384-dimensional output. Exceptionally fast on CPU (~15ms per slide) while maintaining high semantic retrieval accuracy (68.1 nDCG on BEIR benchmark). |
-| `dimension` | `int` | `384` | `384` | Strictly matches FAISS index configuration in `SearchIndexManager`. |
+| `model_name` | `str` | `"google/siglip2-base-patch16-224"` | HuggingFace SigLIP 2 or sentence-transformer model | Base Vision-Language Transformer (ViT + Text Transformer) with 768-d native joint representation. Trained with sigmoid loss, providing superior fine-grained text-to-slide visual retrieval. |
+| `dimension` | `int` | `768` | `768` (or dynamic projection) | Strictly matches FAISS index configuration in `SearchIndexManager`. |
+| `multimodal_fusion` | `str` | `"balanced"` | `"balanced"`, `"text_only"`, `"visual_only"` | Equal weighted late fusion: $\frac{1}{2}(\text{Norm}(\mathbf{v}_{\text{text}}) + \text{Norm}(\mathbf{v}_{\text{vis}}))$. Maintains balanced sensitivity across both visual figures and speech/OCR transcripts. |
+| `text_chunk_strategy` | `str` | `"ocr_weighted_mean"` | `"ocr_weighted_mean"`, `"unweighted_mean"` | Splits text into 40-word sliding windows (10-word overlap) to respect 64-token limit with zero context loss. Weights OCR (60%) over ASR speech (40%) to prevent conversational dilution of technical slide vocabulary. |
 | `normalize_embeddings` | `bool` | `True` | `True`, `False` | Computes $\|v\|_2 = 1.0$ unit vectors, allowing FAISS `IndexFlatIP` (inner product) to compute exact cosine similarity without division operations. |
-| `batch_size` | `int` | `32` | `1` - `128` | Ingestion batch size for embedding text across slide segments concurrently. |
+| `batch_size` | `int` | `32` | `1` - `128` | Ingestion batch size for embedding text and keyframe slides concurrently. |
 | `fallback_text` | `str` | `"Slide {index}: visual figure / diagram"` | Any valid string | Injected when a segment has zero OCR text and zero speech audio to ensure valid tokenization and non-zero embedding vectors. |
 
-* **Hardware & Latency**: CPU / GPU. Generates 384-d embeddings in ~12–18ms per slide on CPU.
+* **Hardware & Latency**: CPU / GPU. Generates 768-d multimodal embeddings in ~25–40ms per slide on CPU or ~5ms on CUDA GPU.
 * **Env Flag**: `USE_REAL_EMBEDDER=1`
 
 ---
@@ -175,14 +177,14 @@ flowchart LR
 
 ### Module 8: Dense Vector Retrieval Engine
 * **Implementation Class**: `DenseVectorSearchEngine`
-* **Underlying Algorithm**: FAISS `IndexFlatIP` (inner product on $L_2$-normalized vectors).
-* **Input Contract**: `query_vector: np.ndarray` (384-d float32), `video_id: str`, `top_k: int = 10`
+* **Underlying Algorithm**: FAISS `IndexFlatIP` (inner product on 768-d $L_2$-normalized vectors).
+* **Input Contract**: `query_vector: np.ndarray` (768-d float32), `video_id: str`, `top_k: int = 10`
 * **Output Contract**: `List[ScoredCandidate]` (`segment_id: str`, `score: float`)
 
 #### Hyperparameters
 | Parameter | Type | Default | Allowed Values | Rationale for Default Choice |
 | :--- | :--- | :--- | :--- | :--- |
-| `dimension` | `int` | `384` | `384` | Vector dimensionality matching `all-MiniLM-L6-v2`. |
+| `dimension` | `int` | `768` | `768` | Vector dimensionality matching Google SigLIP 2 (`google/siglip2-base-patch16-224`). |
 | `metric` | `faiss.MetricType` | `METRIC_INNER_PRODUCT` | Inner Product | On $L_2$-normalized vectors ($\|v\|_2 = 1.0$), inner product is mathematically identical to cosine similarity: $\langle u, v \rangle = \cos(\theta)$. |
 | `top_k` | `int` | `10` | `1` - `50` | Top dense vector candidates retrieved. |
 

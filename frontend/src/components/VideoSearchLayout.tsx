@@ -6,9 +6,38 @@ export interface VideoSearchLayoutProps {
   isSidebarCollapsed: boolean;
   results: SearchHitItem[];
   query: string;
+  isSearching?: boolean;
   onSearch: (query: string) => void;
   onSelectResult: (hit: SearchHitItem) => void;
 }
+
+// Shown in turn while a search runs; the last one stays until the response arrives.
+const SEARCH_STAGES: { after: number; text: string }[] = [
+  { after: 0, text: 'Finding candidate moments in slides and speech…' },
+  { after: 2, text: 'Checking candidate slides with the AI verifier…' },
+  { after: 10, text: 'Still verifying — the AI model is busy, trying a backup model…' },
+];
+
+const SearchWaiting: React.FC<{ query: string }> = ({ query }) => {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const stage = [...SEARCH_STAGES].reverse().find((s) => elapsed >= s.after) ?? SEARCH_STAGES[0];
+
+  return (
+    <div className="search-waiting-state" role="status" aria-live="polite">
+      <div className="search-waiting-spinner" aria-hidden="true" />
+      <p className="empty-search-title">Searching for “{query}”</p>
+      <p className="empty-search-desc">{stage.text}</p>
+      <p className="search-waiting-elapsed">{elapsed}s</p>
+    </div>
+  );
+};
 
 function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -20,6 +49,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   isSidebarCollapsed,
   results,
   query,
+  isSearching = false,
   onSearch,
   onSelectResult,
 }) => {
@@ -43,7 +73,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = inputValue.trim();
-    if (trimmed) {
+    if (trimmed && !isSearching) {
       onSearch(trimmed);
     }
   };
@@ -85,7 +115,11 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
         {/* Results Container */}
         <div className="ranked-video-results" data-node-id="91:230">
           {/* Result Count & Sorting (Only visible when results exist or after a search) */}
-          {results.length > 0 ? (
+          {isSearching ? (
+            <div className="results-meta-row">
+              <span className="results-count">Searching…</span>
+            </div>
+          ) : results.length > 0 ? (
             <div className="results-meta-row" data-node-id="91:231">
               <span className="results-count" data-node-id="91:232">
                 {results.length} matching {results.length === 1 ? 'moment' : 'moments'}
@@ -104,7 +138,9 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
 
           {/* Cards List */}
           <div className="search-cards-list">
-            {results.length === 0 ? (
+            {isSearching ? (
+              <SearchWaiting query={query} />
+            ) : results.length === 0 ? (
               query ? (
                 <div className="empty-search-state">
                   <p className="empty-search-title">No matching moments found</p>
@@ -269,8 +305,8 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
           />
-          <button type="submit" className="search-bar-button">
-            Search
+          <button type="submit" className="search-bar-button" disabled={isSearching}>
+            {isSearching ? 'Searching…' : 'Search'}
           </button>
         </form>
       </div>
