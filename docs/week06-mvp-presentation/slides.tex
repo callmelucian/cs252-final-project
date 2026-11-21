@@ -193,8 +193,12 @@
   General-purpose tools \textrightarrow{} we build for \alert{lecture structure} on \alert{your own videos}.
 \end{frame}
 
-\begin{frame}{The problem, in plain words}
-  \vspace{1.2em}
+\begin{frame}{Plain problem description}
+  \vspace{0.6em}
+  Given a collection of lecture videos, preloaded or uploaded by the user, the user
+  \alert{describes a moment they remember}. The system finds the \alert{matching moments},
+  and the user \alert{jumps to one with a single click}.
+  \par\vspace{2em}
   \centering
   \begin{tikzpicture}
     \node[draw=accent,fill=accentlight,rectangle callout,rounded corners=4pt,
@@ -205,12 +209,6 @@
       {\large$\blacktriangleright$\\[0.3em]\textbf{\color{accent}jump to 12:54}};
     \draw[arr,very thick] (q) -- (p);
   \end{tikzpicture}
-  \par\vspace{1.6em}
-  \renewcommand{\arraystretch}{1.5}
-  \begin{tabular}{@{}>{\bfseries\color{accent}}l l@{}}
-    Input  & A lecture video + what you remember, \alert{in your own words} \\
-    Output & The matching moments, best first: \alert{click to jump there} \\
-  \end{tabular}
 \end{frame}
 
 \begin{frame}{Problem definition}
