@@ -74,83 +74,241 @@ async def test_fast_vlm_verifier_offline_fallback(monkeypatch, tmp_path):
     assert "Perceptually verified" in res.reason
 
 
-class _FakeGeminiClient:
-    """Mimics google-genai's client.aio.models.generate_content; never touches the network."""
-
-    def __init__(self, answer=None, exc=None):
-        self.calls = []
-        response = MagicMock()
-        response.text = answer
-
-        async def generate_content(model, contents):
-            self.calls.append({"model": model, "contents": contents})
-            if exc is not None:
-                raise exc
-            return response
-
-        self.aio = MagicMock()
-        self.aio.models.generate_content = generate_content
+def _fake_gemini_client(parsed=None, text=None, exc=None):
+    """Fake google-genai client: client.aio.models.generate_content(...) -> response."""
+    resp = MagicMock()
+    resp.parsed = parsed
+    resp.text = text
+    gen = AsyncMock(side_effect=exc) if exc else AsyncMock(return_value=resp)
+    client = MagicMock()
+    client.aio.models.generate_content = gen
+    return client
 
 
-def _fast_verifier(client, **kw):
-    return FastVLMVerifier(client_factory=lambda api_key: client, **kw)
+def _gemini_verifier_with(monkeypatch, client, ladder=None):
+    pytest.importorskip("google.genai")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-mock-api-key")
+    monkeypatch.setattr(FastVLMVerifier, "_cooldowns", {})
+    if ladder:
+        monkeypatch.setenv("GEMINI_MODELS", ",".join(ladder))
+        verifier = FastVLMVerifier()
+    else:
+        verifier = FastVLMVerifier(model_name="gemini-test")
+    monkeypatch.setattr(verifier, "_get_client", lambda api_key: client)
+    return verifier
+
+
+@pytest.fixture
+def keyframe(tmp_path):
+    kf = tmp_path / "slide.jpg"
+    kf.write_bytes(b"\xff\xd8\xff\xe0fake-jpeg")
+    return str(kf)
+
+
+def _image_parts(contents):
+    return [c for c in contents if getattr(c, "inline_data", None) is not None]
 
 
 @pytest.mark.anyio
-async def test_fast_vlm_verifier_gemini_yes(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-mock-api-key")
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-test-flash")
-    client = _FakeGeminiClient(answer="YES. Keyframe clearly displays a ResNet skip connection block.")
-    verifier = _fast_verifier(client)
-    res = await verifier.process(
-        keyframe_image="missing.png",
-        raw_prompt="find ResNet diagram",
-        ocr_context="ResNet skip connection",
-        asr_context="residual learning",
+async def test_gemini_verifier_accepts_match_and_sends_image(monkeypatch, keyframe):
+    from app.pipeline.retrieval.verifier import _GeminiBatchVerdict, _GeminiVerdict
+
+    client = _fake_gemini_client(
+        parsed=_GeminiBatchVerdict(
+            verdicts=[_GeminiVerdict(candidate=1, match=True, confidence=0.88, reason="Shows the ResNet block.")]
+        )
     )
+    verifier = _gemini_verifier_with(monkeypatch, client)
+    res = await verifier.process(keyframe_image=keyframe, raw_prompt="find ResNet diagram", ocr_context="ResNet")
+
     assert res.is_verified is True
-    assert res.adjusted_confidence == FastVLMVerifier.VERIFIED_CONFIDENCE
-    assert "ResNet skip connection" in res.reason
-    assert client.calls[0]["model"] == "gemini-test-flash"
-    assert "YES or NO" in client.calls[0]["contents"][-1]
+    assert res.adjusted_confidence == 0.88
+    assert res.reason == "Gemini: Shows the ResNet block."
+    parts = _image_parts(client.aio.models.generate_content.call_args.kwargs["contents"])
+    assert len(parts) == 1  # keyframe image is attached
+    assert parts[0].inline_data.mime_type == "image/jpeg"
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("answer", ["NO - the slide is about syntax.", "**No**, unrelated.", "no"])
-async def test_fast_vlm_verifier_gemini_no_rejects(monkeypatch, answer):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-mock-api-key")
-    verifier = _fast_verifier(_FakeGeminiClient(answer=answer))
-    res = await verifier.process(
-        keyframe_image="missing.png",
-        raw_prompt="find ResNet diagram",
-        ocr_context="ResNet skip connection diagram",
+async def test_gemini_batch_uses_one_request_and_keeps_order(monkeypatch, tmp_path):
+    from app.pipeline.retrieval.verifier import VerificationItem
+
+    kfs = []
+    for n in range(3):
+        p = tmp_path / f"seg_{n}.jpg"
+        p.write_bytes(b"\xff\xd8\xff\xe0" + bytes([n]))
+        kfs.append(str(p))
+    # Verdicts come back out of order; candidate 2 is rejected.
+    client = _fake_gemini_client(
+        text='{"verdicts": ['
+        '{"candidate": 3, "match": true, "confidence": 0.7, "reason": "third"},'
+        '{"candidate": 1, "match": true, "confidence": 0.9, "reason": "first"},'
+        '{"candidate": 2, "match": false, "confidence": 0.95, "reason": "second is off-topic"}]}'
     )
-    assert res.is_verified is False
-    assert res.adjusted_confidence == FastVLMVerifier.REJECTED_CONFIDENCE
+    verifier = _gemini_verifier_with(monkeypatch, client)
+    items = [VerificationItem(kf, f"ocr {n}", f"asr {n}") for n, kf in enumerate(kfs)]
+    recs = await verifier.process_batch(items, "query")
+
+    assert client.aio.models.generate_content.call_count == 1
+    assert len(_image_parts(client.aio.models.generate_content.call_args.kwargs["contents"])) == 3
+    assert [r.reason for r in recs] == ["Gemini: first", "Gemini: second is off-topic", "Gemini: third"]
+    assert [r.is_verified for r in recs] == [True, False, True]
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(
-    "client",
-    [_FakeGeminiClient(exc=RuntimeError("quota exceeded")), _FakeGeminiClient(answer="Maybe, hard to say.")],
-    ids=["api_error", "unparseable"],
-)
-async def test_fast_vlm_verifier_falls_back_to_perceptual(monkeypatch, client):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-mock-api-key")
-    verifier = _fast_verifier(client)
-    # Out-of-domain candidate: perceptual fallback must reject it.
-    res = await verifier.process(
-        keyframe_image="missing.png",
-        raw_prompt="calculus derivatives",
-        ocr_context="Phonology: vowels and consonants",
+async def test_gemini_batch_missing_verdict_and_unreadable_image_fall_back(monkeypatch, keyframe):
+    from app.pipeline.retrieval.verifier import VerificationItem
+
+    # Only candidate 1 of the 2 sent gets a verdict; the missing keyframe is never sent.
+    client = _fake_gemini_client(
+        text='{"verdicts": [{"candidate": 1, "match": true, "confidence": 0.8, "reason": "ok"}]}'
     )
+    verifier = _gemini_verifier_with(monkeypatch, client)
+    items = [
+        VerificationItem(keyframe, "loss table", ""),
+        VerificationItem("missing.jpg", "loss table", ""),
+        VerificationItem(keyframe, "loss table", ""),
+    ]
+    recs = await verifier.process_batch(items, "loss table")
+
+    assert len(_image_parts(client.aio.models.generate_content.call_args.kwargs["contents"])) == 2
+    assert recs[0].reason == "Gemini: ok"
+    assert "Perceptually verified" in recs[1].reason  # unreadable image -> fallback
+    assert "Perceptually verified" in recs[2].reason  # no verdict returned -> fallback
+
+
+@pytest.mark.anyio
+async def test_gemini_verifier_rejects_off_topic(monkeypatch, keyframe):
+    # Regression: the old code returned is_verified=True whatever Gemini answered.
+    client = _fake_gemini_client(
+        parsed=None,
+        text='{"verdicts": [{"candidate": 1, "match": false, "confidence": 0.97, '
+        '"reason": "Slide is about statistics, not cooking."}]}',
+    )
+    verifier = _gemini_verifier_with(monkeypatch, client)
+    res = await verifier.process(keyframe_image=keyframe, raw_prompt="how do I cook pasta")
+
     assert res.is_verified is False
-    assert "out-of-domain" in res.reason
+    assert "statistics" in res.reason
 
 
-def test_fast_vlm_verifier_default_model(monkeypatch):
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    assert FastVLMVerifier().model_name == "gemini-3.8-flash"
+@pytest.mark.anyio
+async def test_gemini_verifier_falls_back_on_api_error(monkeypatch, keyframe):
+    client = _fake_gemini_client(exc=RuntimeError("503 UNAVAILABLE"))
+    verifier = _gemini_verifier_with(monkeypatch, client)
+    res = await verifier.process(
+        keyframe_image=keyframe, raw_prompt="loss functions table", ocr_context="Table of loss functions"
+    )
+    assert "Perceptually verified" in res.reason
+
+
+@pytest.mark.anyio
+async def test_gemini_verifier_pauses_after_quota_error(monkeypatch, keyframe):
+    err = RuntimeError(
+        "429 RESOURCE_EXHAUSTED. {'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'retryDelay': '30s'}"
+    )
+    client = _fake_gemini_client(exc=err)
+    verifier = _gemini_verifier_with(monkeypatch, client)
+
+    await verifier.process(keyframe_image=keyframe, raw_prompt="loss table", ocr_context="loss table")
+    await verifier.process(keyframe_image=keyframe, raw_prompt="loss table", ocr_context="loss table")
+
+    assert client.aio.models.generate_content.call_count == 1  # second call skipped during cooldown
+    assert FastVLMVerifier._cooldown_left("gemini-test") > 25
+
+
+_QUOTA_429 = "429 RESOURCE_EXHAUSTED. {'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'retryDelay': '600s'}"
+_OK_BATCH = '{"verdicts": [{"candidate": 1, "match": true, "confidence": 0.9, "reason": "ok"}]}'
+
+
+def _per_model_client(behaviour):
+    """Fake client whose response depends on the model: behaviour[model] is an Exception or a JSON text."""
+    async def generate_content(model, contents, config):
+        b = behaviour[model]
+        if isinstance(b, Exception):
+            raise b
+        resp = MagicMock()
+        resp.parsed = None
+        resp.text = b
+        return resp
+
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(side_effect=generate_content)
+    return client
+
+
+def _models_called(client):
+    return [c.kwargs["model"] for c in client.aio.models.generate_content.call_args_list]
+
+
+@pytest.mark.anyio
+async def test_ladder_climbs_to_next_model_when_out_of_quota(monkeypatch, keyframe):
+    client = _per_model_client({"m1": RuntimeError(_QUOTA_429), "m2": _OK_BATCH, "m3": _OK_BATCH})
+    verifier = _gemini_verifier_with(monkeypatch, client, ladder=["m1", "m2", "m3"])
+
+    res = await verifier.process(keyframe_image=keyframe, raw_prompt="q")
+    assert res.reason == "Gemini: ok"
+    assert _models_called(client) == ["m1", "m2"]
+
+    # m1 is now paused, so the next search goes straight to m2.
+    await verifier.process(keyframe_image=keyframe, raw_prompt="q")
+    assert _models_called(client) == ["m1", "m2", "m2"]
+    assert FastVLMVerifier._cooldown_left("m1") > 500
+
+
+@pytest.mark.anyio
+async def test_ladder_skips_busy_and_retired_models(monkeypatch, keyframe):
+    client = _per_model_client({
+        "m1": RuntimeError("503 UNAVAILABLE. high demand"),
+        "m2": RuntimeError("404 NOT_FOUND. model no longer available"),
+        "m3": _OK_BATCH,
+    })
+    verifier = _gemini_verifier_with(monkeypatch, client, ladder=["m1", "m2", "m3"])
+    res = await verifier.process(keyframe_image=keyframe, raw_prompt="q")
+
+    assert res.reason == "Gemini: ok"
+    assert _models_called(client) == ["m1", "m2", "m3"]
+    assert FastVLMVerifier._cooldown_left("m1") <= 0  # 503 is transient: no pause
+    assert FastVLMVerifier._cooldown_left("m2") > 0  # 404: paused
+
+
+@pytest.mark.anyio
+async def test_ladder_uses_local_fallback_only_when_every_model_fails(monkeypatch, keyframe):
+    client = _per_model_client({"m1": RuntimeError(_QUOTA_429), "m2": RuntimeError(_QUOTA_429)})
+    verifier = _gemini_verifier_with(monkeypatch, client, ladder=["m1", "m2"])
+
+    res = await verifier.process(keyframe_image=keyframe, raw_prompt="loss table", ocr_context="loss table")
+    assert "Perceptually verified" in res.reason
+    assert _models_called(client) == ["m1", "m2"]
+
+    # Both paused: no further API calls at all.
+    await verifier.process(keyframe_image=keyframe, raw_prompt="loss table", ocr_context="loss table")
+    assert _models_called(client) == ["m1", "m2"]
+
+
+def test_ladder_from_env(monkeypatch):
+    from app.pipeline.retrieval.verifier import DEFAULT_GEMINI_LADDER
+
+    monkeypatch.setenv("GEMINI_MODELS", " a , b,a ,, c ")
+    assert FastVLMVerifier().models == ["a", "b", "c"]
+
+    monkeypatch.delenv("GEMINI_MODELS")
+    monkeypatch.setenv("GEMINI_MODEL", "custom")
+    assert FastVLMVerifier().models == ["custom", *DEFAULT_GEMINI_LADDER]
+
+    monkeypatch.delenv("GEMINI_MODEL")
+    assert FastVLMVerifier().models == list(DEFAULT_GEMINI_LADDER)
+    assert FastVLMVerifier(model_name="only").models == ["only"]
+
+
+@pytest.mark.anyio
+async def test_gemini_verifier_falls_back_when_keyframe_missing(monkeypatch):
+    client = _fake_gemini_client(exc=AssertionError("should not be called"))
+    verifier = _gemini_verifier_with(monkeypatch, client)
+    res = await verifier.process(keyframe_image="does_not_exist.jpg", raw_prompt="xyz", ocr_context="abc")
+
+    client.aio.models.generate_content.assert_not_called()
+    assert res.is_verified is False  # perceptual fallback: no overlap -> rejected
 
 
 def test_orchestrator_verifier_env_flag(monkeypatch):

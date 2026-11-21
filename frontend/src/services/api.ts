@@ -156,6 +156,9 @@ export const videoApi = {
       max_results: maxResults,
       min_confidence: minConfidence,
       enable_vlm_verification: true,
+    }, {
+      // AI verification may climb the Gemini model ladder (busy/out-of-quota models): allow up to 90s.
+      timeout: 90000,
     });
     return res.data;
   },

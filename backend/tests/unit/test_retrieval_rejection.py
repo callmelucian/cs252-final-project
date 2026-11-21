@@ -138,3 +138,60 @@ async def test_orchestrator_skips_unverified_candidates():
     # Since verifier returned is_verified=False, the candidate must be skipped!
     assert search_res.results_count == 0
     assert search_res.hits == []
+
+
+@pytest.mark.anyio
+async def test_orchestrator_verifies_all_candidates_in_one_batch():
+    """Orchestrator sends all candidates to the verifier in one process_batch call and keeps only verified ones."""
+    from app.pipeline.retrieval.verifier import BaseVLMVerifier
+    from app.schemas.pipeline import CandidateRecord
+
+    class RecordingVerifier(BaseVLMVerifier):
+        def __init__(self):
+            self.batch_calls = []
+
+        async def process(self, keyframe_image, raw_prompt, ocr_context="", asr_context=""):
+            raise AssertionError("orchestrator should use process_batch")
+
+        async def process_batch(self, items, raw_prompt):
+            self.batch_calls.append([it.ocr_context for it in items])
+            return [
+                VLMVerificationRecord(is_verified=(n != 1), adjusted_confidence=0.9, reason=f"verdict {n}")
+                for n in range(len(items))
+            ]
+
+    mock_ranker = AsyncMock()
+    mock_ranker.process.return_value = [
+        CandidateRecord(segment_id=f"seg_{n}", confidence=0.9, matched_modalities=[SearchModality.OCR])
+        for n in range(3)
+    ]
+
+    segs = []
+    for n in range(3):
+        s = MagicMock()
+        s.id, s.video_id, s.start_time, s.end_time = f"seg_{n}", "vid_test", n * 10.0, n * 10.0 + 10
+        s.ocr_text, s.asr_transcript, s.keyframe_path = f"ocr {n}", f"asr {n}", f"kf_{n}.jpg"
+        s.video = MagicMock(title="Test Video")
+        segs.append(s)
+    from app.models.db_models import SegmentModel
+
+    seg_query = MagicMock()
+    seg_query.filter.return_value.first.side_effect = segs
+    other_query = MagicMock()
+    mock_db = MagicMock()
+    mock_db.query.side_effect = lambda model, *a: seg_query if model is SegmentModel else other_query
+
+    verifier = RecordingVerifier()
+    orch = PipelineOrchestrator(ranker=mock_ranker, verifier=verifier)
+    req = SearchRequest(
+        query="regression line",
+        target=SearchTarget(type="video", id="vid_test"),
+        min_confidence=0.40,
+        enable_vlm_verification=True,
+    )
+    res = await orch.execute_search(db=mock_db, req=req)
+
+    assert verifier.batch_calls == [["ocr 0", "ocr 1", "ocr 2"]]
+    assert [h.segment_id for h in res.hits] == ["seg_0", "seg_2"]
+    assert [h.hit_rank for h in res.hits] == [1, 2]
+    assert res.hits[1].reason == "verdict 2"

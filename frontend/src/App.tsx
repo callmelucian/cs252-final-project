@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { VideoItem, ActiveScreen, TimestampEntry, SearchHitItem } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { VideoList } from './components/VideoList';
@@ -59,6 +59,9 @@ export const App: React.FC = () => {
   const [searchResults, setSearchResults] = useState<SearchHitItem[]>(USE_MOCK ? INITIAL_SEARCH_HITS : []);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [isSearching, setIsSearching] = useState<boolean>(false);
+  // Only the latest search may update the results (older, slower responses are ignored).
+  const latestSearchId = useRef(0);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -342,9 +345,12 @@ export const App: React.FC = () => {
       readyVideos[0];
 
     const targetVideoId = targetVideo.id;
+    const searchId = ++latestSearchId.current;
+    setIsSearching(true);
 
     try {
       const searchRes = await videoApi.search(queryText, targetVideoId, 'video', 5, 0.4);
+      if (searchId !== latestSearchId.current) return; // a newer search has started
       const mappedHits: SearchHitItem[] = searchRes.hits.map((h) => ({
         hitRank: h.hit_rank,
         videoId: h.video_id,
@@ -369,6 +375,7 @@ export const App: React.FC = () => {
           : 'No matching moments found.'
       );
     } catch (err) {
+      if (searchId !== latestSearchId.current) return; // a newer search has started
       if (USE_MOCK) {
         console.warn('Backend search unavailable. Filtering mock hits (VITE_USE_MOCK=1):', err);
         const lower = queryText.toLowerCase();
@@ -385,6 +392,8 @@ export const App: React.FC = () => {
       setSearchResults([]);
       setSearchError(message);
       showToast(`❌ Search failed: ${message}`);
+    } finally {
+      if (searchId === latestSearchId.current) setIsSearching(false);
     }
   };
 
@@ -488,6 +497,7 @@ export const App: React.FC = () => {
               results={searchResults}
               query={searchQuery}
               errorMessage={searchError}
+              isSearching={isSearching}
               onSearch={handleSearch}
               onSelectResult={handleSelectSearchResult}
             />
