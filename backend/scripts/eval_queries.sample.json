@@ -1,0 +1,16 @@
+{
+  "_review_status": "DRAFT - NEEDS HUMAN REVIEW. Queries were written without watching the video; every gold span is TODO. Watch 'Intro to Simple Linear Regression', delete queries the lecture does not cover, fill gold_start/gold_end in seconds, and set video_id (or pass --video-id). The two null-gold queries are drafted as out-of-domain ('should return nothing'): confirm the lecture really does not cover them.",
+  "video_title": "Intro to Simple Linear Regression",
+  "queries": [
+    {"query": "least squares regression line", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "formula for the slope b1", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "what is the y-intercept", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "scatter plot of the data", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "residuals between observed and predicted values", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "sum of squared errors", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "independent and dependent variable", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "using the regression equation to make a prediction", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": "TODO", "gold_end": "TODO"},
+    {"query": "convolutional neural network architecture", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": null, "gold_end": null},
+    {"query": "photosynthesis in plant cells", "video_title": "Intro to Simple Linear Regression", "video_id": "TODO", "gold_start": null, "gold_end": null}
+  ]
+}
