@@ -385,7 +385,7 @@ class BaseOCREngine(BasePipelineStage, ABC):
 class DefaultOCREngine(BaseOCREngine):
     """
     Default OCR & LaTeX formula engine (mock baseline).
-    Teammates can swap this with PPStructureV3OCREngine or EasyOCR.
+    Teammates can swap this with PPStructureV3OCREngine (USE_REAL_OCR=1).
     """
 
     async def process(
