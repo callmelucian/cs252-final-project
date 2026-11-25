@@ -25,7 +25,9 @@ class CorpusModel(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # Relationships
-    videos = relationship("VideoModel", back_populates="corpus", cascade="all, delete-orphan")
+    # Deleting a corpus must not delete its videos: they stay, with corpus_id set to NULL
+    # (matching the FK's ondelete="SET NULL"). No delete/delete-orphan cascade here.
+    videos = relationship("VideoModel", back_populates="corpus", cascade="save-update, merge", passive_deletes=True)
 
 class VideoModel(Base):
     __tablename__ = "videos"
