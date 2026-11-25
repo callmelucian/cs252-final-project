@@ -1,3 +1,5 @@
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -61,12 +63,28 @@ def extract_stream_metadata(video_id: str, db: Session = Depends(get_db)):
 def export_canonical_metadata(video_id: str, db: Session = Depends(get_db)):
     return MetadataService.export_canonical_metadata(db=db, video_id=video_id)
 
+def require_admin_endpoints() -> None:
+    """Admin/dev-only endpoints are off unless ENABLE_ADMIN_ENDPOINTS=1 (no user auth exists)."""
+    if os.getenv("ENABLE_ADMIN_ENDPOINTS", "0").strip().lower() not in ("1", "true", "yes"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ADMIN_ENDPOINTS_DISABLED",
+                "message": "This endpoint is disabled. Set ENABLE_ADMIN_ENDPOINTS=1 on the backend to use it.",
+            },
+        )
+
+
 @router.post(
     "/{video_id}/metadata/import",
     response_model=MetadataImportResponse,
     status_code=status.HTTP_200_OK,
     summary="Import Canonical Video Metadata",
-    description="Ingests an offline-generated canonical metadata.json into SQLite and rebuilds search indices. (Warning: should not be used in normal runtime circumstances).",
+    description=(
+        "Ingests an offline-generated canonical metadata.json into SQLite and rebuilds search indices. "
+        "Admin/dev only: returns 403 ADMIN_ENDPOINTS_DISABLED unless ENABLE_ADMIN_ENDPOINTS=1."
+    ),
+    dependencies=[Depends(require_admin_endpoints)],
 )
 def import_canonical_metadata(
     video_id: str,

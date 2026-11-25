@@ -99,10 +99,10 @@ MOCK_SPEECH_DATA = [
 def resolve_asr_device(requested: Optional[str] = None) -> str:
     """
     Resolve computation device for faster-whisper.
-    Defaults to ASR_DEVICE env var or 'cpu'.
+    Defaults to ASR_DEVICE env var or 'cuda'.
     Gracefully falls back to 'cpu' if 'cuda'/'gpu' is requested but unavailable.
     """
-    dev = (requested or os.getenv("ASR_DEVICE", "cpu")).strip().lower()
+    dev = (requested or os.getenv("ASR_DEVICE", "cuda")).strip().lower()
     if dev in ("gpu", "cuda"):
         try:
             import ctranslate2

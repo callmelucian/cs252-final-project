@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import os
 import time
+from typing import List
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
@@ -61,10 +63,22 @@ async def monitor_requests(request: Request, call_next):
         raise
 
 
+DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://localhost:5173"
+
+
+def cors_origins() -> List[str]:
+    """CORS_ORIGINS: comma-separated allowed browser origins ("*" allows any origin)."""
+    raw = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+
+_origins = cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_origins,
+    # Browsers reject credentialed requests to a wildcard origin; only allow them for
+    # an explicit list. The UI uses no cookies/auth, so this is never required.
+    allow_credentials="*" not in _origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

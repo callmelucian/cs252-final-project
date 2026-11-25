@@ -140,10 +140,10 @@ def formula_search_text(formulas: List[str]) -> str:
 def resolve_ocr_device(requested_device: Optional[str] = None) -> str:
     """
     Resolves computation device for PaddleOCR.
-    Defaults to OCR_DEVICE environment variable or 'cpu'.
+    Defaults to OCR_DEVICE environment variable or 'cuda'.
     Gracefully falls back to 'cpu' if 'gpu'/'cuda' is requested but unavailable.
     """
-    dev = (requested_device or os.getenv("OCR_DEVICE", "cpu")).strip().lower()
+    dev = (requested_device or os.getenv("OCR_DEVICE", "cuda")).strip().lower()
     if dev in ("gpu", "cuda"):
         try:
             import paddle
