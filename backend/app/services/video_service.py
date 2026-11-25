@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import shutil
@@ -25,6 +26,45 @@ from app.services.metadata_extractor import MetadataExtractor
 
 logger = logging.getLogger("app.services.video_service")
 
+# Accepted upload containers (lower-case extensions).
+ALLOWED_VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".webm")
+# Default upload cap: 1 GiB, matching nginx's client_max_body_size in frontend/nginx.conf.
+DEFAULT_MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
+UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+def max_upload_bytes() -> int:
+    """MAX_UPLOAD_BYTES env override (bytes); invalid or non-positive values use the default."""
+    try:
+        value = int(os.getenv("MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES))
+    except ValueError:
+        return DEFAULT_MAX_UPLOAD_BYTES
+    return value if value > 0 else DEFAULT_MAX_UPLOAD_BYTES
+
+
+async def _save_upload(file: UploadFile, dest: Path, limit: int) -> int:
+    """Stream the upload to ``dest`` in chunks; 413 (and no file left behind) past ``limit`` bytes."""
+    import aiofiles
+
+    written = 0
+    try:
+        async with aiofiles.open(dest, "wb") as out:
+            while chunk := await file.read(UPLOAD_CHUNK_BYTES):
+                written += len(chunk)
+                if written > limit:
+                    raise HTTPException(
+                        status_code=413,
+                        detail={
+                            "code": "VIDEO_TOO_LARGE",
+                            "message": f"Video exceeds the maximum upload size of {limit} bytes.",
+                        },
+                    )
+                await out.write(chunk)
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+    return written
+
 class VideoService:
     @staticmethod
     async def upload_video(
@@ -42,18 +82,29 @@ class VideoService:
                     detail={"code": "CORPUS_NOT_FOUND", "message": f"Corpus '{corpus_id}' not found."},
                 )
 
+        file_ext = Path(file.filename or "").suffix.lower()
+        if file_ext not in ALLOWED_VIDEO_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "VIDEO_UNSUPPORTED_FORMAT",
+                    "message": (
+                        f"Unsupported video format '{file_ext or file.filename}'. "
+                        f"Allowed: {', '.join(ALLOWED_VIDEO_EXTENSIONS)}."
+                    ),
+                },
+            )
+
         video_id = generate_id("vid")
         job_id = generate_id("job")
-        file_ext = Path(file.filename or "video.mp4").suffix or ".mp4"
         saved_filename = f"{video_id}{file_ext}"
         file_path = UPLOADS_DIR / saved_filename
 
-        # Write uploaded file to uploads directory
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        # Stream the upload to disk without blocking the event loop, enforcing the size cap.
+        await _save_upload(file, file_path, max_upload_bytes())
 
-        # Synchronously extract real video stream metadata
-        meta = MetadataExtractor.extract_stream_metadata(file_path)
+        # OpenCV metadata probing is blocking: run it in a worker thread.
+        meta = await asyncio.to_thread(MetadataExtractor.extract_stream_metadata, file_path)
 
         display_title = title if title else (file.filename or "Untitled Video")
 

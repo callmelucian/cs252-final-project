@@ -83,7 +83,7 @@ export const VideoList: React.FC<VideoListProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept="video/*"
+          accept=".mp4,.mkv,.mov,.webm,video/mp4,video/x-matroska,video/quicktime,video/webm"
           style={{ display: 'none' }}
           onChange={handleFileChange}
         />

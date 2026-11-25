@@ -91,3 +91,32 @@ def test_list_videos_includes_latest_job(client):
     # TestClient runs the background ingestion before returning, so it has finished.
     assert job["status"] == "completed"
     assert job["progress_percent"] == 100
+
+
+def test_upload_rejects_unsupported_format(client):
+    res = client.post(
+        "/api/v1/videos/upload",
+        files={"file": ("notes.pdf", b"%PDF-1.7", "application/pdf")},
+    )
+    assert res.status_code == 400
+    assert res.json()["detail"]["code"] == "VIDEO_UNSUPPORTED_FORMAT"
+
+
+def test_upload_accepts_allowed_extensions_case_insensitively(client):
+    for name in ("a.MKV", "b.mov", "c.webm"):
+        res = client.post("/api/v1/videos/upload", files={"file": (name, b"bytes", "video/x-matroska")})
+        assert res.status_code == 202, name
+
+
+def test_upload_enforces_max_size(client, monkeypatch):
+    from app.core.database import UPLOADS_DIR
+
+    monkeypatch.setenv("MAX_UPLOAD_BYTES", "10")
+    before = set(UPLOADS_DIR.iterdir())
+    res = client.post("/api/v1/videos/upload", files={"file": ("big.mp4", b"x" * 11, "video/mp4")})
+    assert res.status_code == 413
+    assert res.json()["detail"]["code"] == "VIDEO_TOO_LARGE"
+    assert set(UPLOADS_DIR.iterdir()) == before  # partial file removed
+
+    res = client.post("/api/v1/videos/upload", files={"file": ("ok.mp4", b"x" * 10, "video/mp4")})
+    assert res.status_code == 202
