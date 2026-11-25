@@ -657,7 +657,7 @@ class PipelineOrchestrator:
         """
         t_search_start = time.perf_counter()
         logger.info(
-            f"[Search Request] Prompt: '{req.query}' | Target: {req.target.type}='{req.target.id}' | "
+            f"[Search Request] Prompt: '{req.query}' | Target: {req.target.describe()} | "
             f"max_results={req.max_results} | min_conf={req.min_confidence} | vlm={req.enable_vlm_verification}"
         )
 
@@ -673,13 +673,20 @@ class PipelineOrchestrator:
             video = db.query(VideoModel).filter(VideoModel.id == req.target.id).first()
             if video:
                 video_ids.append(video.id)
+        elif req.target.type == "videos":
+            wanted = list(dict.fromkeys(req.target.ids or []))  # de-duplicate, keep order
+            found = {
+                row.id
+                for row in db.query(VideoModel.id).filter(VideoModel.id.in_(wanted)).all()
+            }
+            video_ids.extend(v for v in wanted if v in found)
         elif req.target.type == "corpus":
             corpus = db.query(CorpusModel).filter(CorpusModel.id == req.target.id).first()
             if corpus:
                 video_ids.extend([v.id for v in corpus.videos])
 
         if not video_ids:
-            logger.warning(f"[Search Aborted] No target videos found matching {req.target.type}='{req.target.id}'.")
+            logger.warning(f"[Search Aborted] No target videos found matching {req.target.describe()}.")
             return SearchResponse(
                 query=req.query,
                 parsed_schema=query_schema,

@@ -30,7 +30,7 @@ export const VideoList: React.FC<VideoListProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+  const readyVideos = videos.filter((v) => v.status === 'ready');
   const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

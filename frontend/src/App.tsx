@@ -152,7 +152,7 @@ export const App: React.FC = () => {
   };
 
   const handleToggleCheck = (video: VideoItem) => {
-    if (video.status === 'processing') {
+    if (video.status !== 'ready') {
       showToast(`Cannot select "${video.title}" for search while indexing.`);
       return;
     }
@@ -187,15 +187,11 @@ export const App: React.FC = () => {
   };
 
   const handleToggleSelectAll = () => {
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter((v) => v.status === 'ready');
     const allReadySelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
     const nextState = !allReadySelected;
     setVideos((prev) =>
-      prev.map((v) =>
-        v.status === 'processing' || v.status === 'failed'
-          ? { ...v, selected: false }
-          : { ...v, selected: nextState }
-      )
+      prev.map((v) => (v.status === 'ready' ? { ...v, selected: nextState } : { ...v, selected: false }))
     );
     showToast(nextState ? 'Selected all ready lectures for search' : 'Deselected all lectures');
   };
@@ -332,24 +328,28 @@ export const App: React.FC = () => {
     setSearchQuery(queryText);
     setSearchError(null);
 
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter((v) => v.status === 'ready');
     if (readyVideos.length === 0) {
       showToast('⚠️ No indexed lectures available yet. Please upload a video first.');
       setSearchResults([]);
       return;
     }
 
-    const targetVideo =
-      (selectedVideo && selectedVideo.status !== 'processing' ? selectedVideo : null) ||
-      readyVideos.find((v) => v.selected) ||
-      readyVideos[0];
+    // Search every checked, fully indexed video.
+    const targetVideoIds = readyVideos.filter((v) => v.selected).map((v) => v.id);
+    if (targetVideoIds.length === 0) {
+      showToast('⚠️ Select at least one indexed lecture to search.');
+      setSearchResults([]);
+      return;
+    }
 
-    const targetVideoId = targetVideo.id;
     const searchId = ++latestSearchId.current;
     setIsSearching(true);
 
     try {
-      const searchRes = await videoApi.search(queryText, targetVideoId, 'video', 5, 0.4);
+      // Up to 5 moments per searched video, capped by the backend's limit of 20.
+      const maxResults = Math.min(20, 5 * targetVideoIds.length);
+      const searchRes = await videoApi.search(queryText, targetVideoIds, maxResults, 0.4);
       if (searchId !== latestSearchId.current) return; // a newer search has started
       const mappedHits: SearchHitItem[] = searchRes.hits.map((h) => ({
         hitRank: h.hit_rank,

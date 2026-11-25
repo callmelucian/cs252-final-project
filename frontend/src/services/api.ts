@@ -139,20 +139,21 @@ export const videoApi = {
     return res.data;
   },
 
-  // Execute natural language multimodal search
+  // Execute natural language multimodal search over one or more videos.
+  // Several ids are sent as target.type "videos" (results from all of them are ranked together).
   async search(
     query: string,
-    targetId: string,
-    targetType: 'video' | 'corpus' = 'video',
+    videoIds: string[],
     maxResults: number = 5,
     minConfidence: number = 0.4
   ): Promise<BackendSearchResponse> {
+    const target =
+      videoIds.length === 1
+        ? { type: 'video' as const, id: videoIds[0] }
+        : { type: 'videos' as const, ids: videoIds };
     const res = await apiClient.post<BackendSearchResponse>('/search', {
       query,
-      target: {
-        type: targetType,
-        id: targetId,
-      },
+      target,
       max_results: maxResults,
       min_confidence: minConfidence,
       enable_vlm_verification: true,

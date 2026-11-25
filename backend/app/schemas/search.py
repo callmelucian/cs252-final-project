@@ -1,10 +1,34 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional, Literal
 from app.schemas.common import FigureType, SearchModality
 
 class SearchTarget(BaseModel):
-    type: Literal["video", "corpus"]
-    id: str
+    """What to search.
+
+    * ``{"type": "video", "id": "<video_id>"}``: one video.
+    * ``{"type": "videos", "ids": ["<video_id>", ...]}``: several videos (e.g. every video
+      checked in the UI); results from all of them are ranked together.
+    * ``{"type": "corpus", "id": "<corpus_id>"}``: every video in a corpus.
+    """
+
+    type: Literal["video", "videos", "corpus"]
+    id: Optional[str] = None
+    ids: Optional[List[str]] = None
+
+    @model_validator(mode="after")
+    def _check_ids(self) -> "SearchTarget":
+        if self.type == "videos":
+            if not self.ids:
+                raise ValueError("target.ids must list at least one video id when target.type is 'videos'.")
+        elif not self.id:
+            raise ValueError(f"target.id is required when target.type is '{self.type}'.")
+        return self
+
+    def describe(self) -> str:
+        """Short text for logs."""
+        if self.type == "videos":
+            return f"videos={self.ids}"
+        return f"{self.type}='{self.id}'"
 
 class SearchRequest(BaseModel):
     query: str
