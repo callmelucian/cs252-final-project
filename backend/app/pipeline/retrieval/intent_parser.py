@@ -3,10 +3,40 @@ Abstract base class and default implementation for Module 6: Prompt Intent Parse
 """
 from abc import ABC, abstractmethod
 import re
-from typing import Optional
+from typing import Optional, Tuple
 
 from app.pipeline.base import BasePipelineStage
-from app.schemas.pipeline import QuerySchema, VisualAttrs, FigureType
+from app.schemas.pipeline import QuerySchema, FigureType
+
+
+# Explicit position-in-lecture phrases -> QuerySchema.temporal. Only whole phrases count
+# ("start" alone would also match "started", "restart", ...). The orchestrator keeps only
+# segments whose midpoint lies in that half of the video.
+_LECTURE = r"(?:lecture|video|talk|class|session)"
+_TEMPORAL_PATTERNS = (
+    ("second half", re.compile(
+        rf"\b(?:in\s+)?(?:the\s+)?(?:second|latter|last)\s+half(?:\s+of\s+the\s+{_LECTURE})?\b"
+        rf"|\b(?:later|late)\s+in\s+the\s+{_LECTURE}\b"
+        rf"|\b(?:towards?|near|at)\s+the\s+end(?:\s+of\s+the\s+{_LECTURE})?\b",
+        re.I,
+    )),
+    ("first half", re.compile(
+        rf"\b(?:in\s+)?(?:the\s+)?first\s+half(?:\s+of\s+the\s+{_LECTURE})?\b"
+        rf"|\b(?:early|earlier)\s+in\s+the\s+{_LECTURE}\b"
+        rf"|\b(?:at|near|towards?)\s+the\s+(?:beginning|start)(?:\s+of\s+the\s+{_LECTURE})?\b"
+        rf"|\b(?:beginning|start)\s+of\s+the\s+{_LECTURE}\b",
+        re.I,
+    )),
+)
+
+
+def parse_temporal(prompt: str) -> Tuple[Optional[str], str]:
+    """Return (temporal constraint or None, prompt with the matched phrase removed)."""
+    for label, pattern in _TEMPORAL_PATTERNS:
+        if pattern.search(prompt):
+            stripped = re.sub(r"\s{2,}", " ", pattern.sub(" ", prompt)).strip(" ,.;:")
+            return label, stripped or prompt
+    return None, prompt
 
 
 class BaseIntentParser(BasePipelineStage, ABC):
@@ -24,7 +54,8 @@ class BaseIntentParser(BasePipelineStage, ABC):
 class DefaultIntentParser(BaseIntentParser):
     """
     Default rule-based intent parser.
-    Extracts topic, figure type cues, visual attributes, and quotes.
+    Extracts the topic, figure type cues, quoted on-screen text and an explicit
+    first-half / second-half position constraint (all of which retrieval applies).
     Teammates can swap this with an LLM-based / DSPy prompt parser.
     """
 
@@ -50,30 +81,14 @@ class DefaultIntentParser(BaseIntentParser):
         quotes = re.findall(r'["\'](.*?)["\']', raw_prompt)
         on_screen = quotes[0] if quotes else None
 
-        # Visual attrs
-        shapes = []
-        if "bar graph" in lower or "bar chart" in lower:
-            shapes.append("bar graph")
-        elif "pie chart" in lower:
-            shapes.append("pie chart")
-
-        colors = []
-        for c in ["red", "blue", "green", "yellow", "black", "white", "purple"]:
-            if c in lower:
-                colors.append(c)
-
-        # Temporal cues
-        temporal = None
-        if "second half" in lower or "later" in lower:
-            temporal = "second half"
-        elif "beginning" in lower or "start" in lower or "first half" in lower:
-            temporal = "first half"
+        # Position in the lecture; the phrase is removed from the topic so it does not
+        # count as content words in retrieval.
+        temporal, topic = parse_temporal(raw_prompt)
 
         return QuerySchema(
             raw_prompt=raw_prompt,
-            topic=raw_prompt,
+            topic=topic,
             on_screen_text=on_screen,
             figure_type=fig_type,
-            visual_attrs=VisualAttrs(shapes=shapes, colors=colors),
             temporal=temporal,
         )

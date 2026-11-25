@@ -96,11 +96,8 @@ export interface BackendQuerySchema {
   topic?: string;
   on_screen_text?: string;
   figure_type?: string;
-  visual_attrs?: {
-    shapes: string[];
-    colors: string[];
-  };
-  temporal?: string;
+  /** Position constraint applied by the backend (segments in that half of the video). */
+  temporal?: 'first half' | 'second half' | null;
 }
 
 export interface BackendSearchResponse {

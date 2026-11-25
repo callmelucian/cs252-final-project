@@ -37,17 +37,21 @@ class SearchRequest(BaseModel):
     min_confidence: float = Field(default=0.40, ge=0.0, le=1.0)
     enable_vlm_verification: bool = True
 
-class VisualAttrs(BaseModel):
-    shapes: List[str] = []
-    colors: List[str] = []
-
 class QuerySchema(BaseModel):
+    """Parsed query. Every field is applied by retrieval:
+
+    * ``topic``: the prompt minus parsed constraints; used for dense retrieval and the
+      ranker's content-word relevance gate / modality attribution.
+    * ``on_screen_text``: quoted text; OCR phrase matches are boosted.
+    * ``figure_type``: segments containing that figure type are boosted.
+    * ``temporal``: "first half" / "second half"; only segments whose midpoint lies in
+      that half of their video are kept.
+    """
     raw_prompt: str
     topic: Optional[str] = None
     on_screen_text: Optional[str] = None
     figure_type: Optional[FigureType] = None
-    visual_attrs: Optional[VisualAttrs] = None
-    temporal: Optional[str] = None
+    temporal: Optional[Literal["first half", "second half"]] = None
 
 class SearchHit(BaseModel):
     hit_rank: int

@@ -29,8 +29,33 @@ class BaseScoreFusionRanker(BasePipelineStage, ABC):
         segment_texts_map: Optional[Dict[str, str]] = None,
         segment_ocr_map: Optional[Dict[str, str]] = None,
         on_screen_text_boost: float = 1.25,
+        segment_asr_map: Optional[Dict[str, str]] = None,
+        segment_formula_map: Optional[Dict[str, str]] = None,
     ) -> List[CandidateRecord]:
         pass
+
+
+# Stable output order for matched_modalities.
+_MODALITY_ORDER = (SearchModality.OCR, SearchModality.ASR, SearchModality.VISUAL)
+
+
+def lexical_modalities(
+    query_terms: Set[str],
+    slide_text: Optional[str],
+    speech_text: Optional[str],
+) -> Set[SearchModality]:
+    """Which text sources explain a lexical (BM25) hit.
+
+    OCR when a query content term occurs in the slide text (OCR + recognised formulas),
+    ASR when one occurs in the speech transcript; both when both do. Empty when neither
+    overlaps (the hit came from e.g. figure-type placeholder text).
+    """
+    found: Set[SearchModality] = set()
+    if query_terms & content_terms(slide_text or ""):
+        found.add(SearchModality.OCR)
+    if query_terms & content_terms(speech_text or ""):
+        found.add(SearchModality.ASR)
+    return found
 
 
 class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
@@ -47,6 +72,12 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
       * the quoted on-screen text of the query (QuerySchema.on_screen_text) appears in its OCR.
     Quoted on-screen text matches are also boosted (x on_screen_text_boost).
     Without ``segment_texts_map`` the legacy raw-score gate (MIN_ABSOLUTE_SCORE) is used.
+
+    Modality attribution (``matched_modalities``): a lexical hit is tagged OCR and/or ASR
+    according to which of the segment's texts (``segment_ocr_map`` + ``segment_formula_map``
+    vs ``segment_asr_map``) share a content term with the query; a dense hit or a
+    figure-type match is tagged VISUAL. Without the per-source maps every lexical hit is
+    tagged OCR (legacy behaviour).
     """
 
     MIN_ABSOLUTE_SCORE = 0.30
@@ -88,14 +119,28 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
         segment_texts_map: Optional[Dict[str, str]] = None,
         segment_ocr_map: Optional[Dict[str, str]] = None,
         on_screen_text_boost: float = 1.25,
+        segment_asr_map: Optional[Dict[str, str]] = None,
+        segment_formula_map: Optional[Dict[str, str]] = None,
     ) -> List[CandidateRecord]:
         aggregated_scores: Dict[str, float] = {}
         modalities_map: Dict[str, Set[SearchModality]] = {}
         best_dense: Dict[str, float] = {}
 
+        # Topic is the prompt minus parsed constraints (e.g. "in the second half").
+        query_terms = content_terms(query_schema.topic or query_schema.raw_prompt or "")
+        attribute_sources = segment_ocr_map is not None or segment_asr_map is not None
+
         for item in lexical_scores:
-            aggregated_scores[item.segment_id] = aggregated_scores.get(item.segment_id, 0.0) + float(item.score)
-            modalities_map.setdefault(item.segment_id, set()).add(SearchModality.OCR)
+            seg_id = item.segment_id
+            aggregated_scores[seg_id] = aggregated_scores.get(seg_id, 0.0) + float(item.score)
+            mods = modalities_map.setdefault(seg_id, set())
+            if attribute_sources:
+                slide_text = " ".join(
+                    t for t in ((segment_ocr_map or {}).get(seg_id, ""), (segment_formula_map or {}).get(seg_id, "")) if t
+                )
+                mods |= lexical_modalities(query_terms, slide_text, (segment_asr_map or {}).get(seg_id, ""))
+            else:
+                mods.add(SearchModality.OCR)
 
         for item in dense_scores:
             norm_sim = max(0.0, float(item.score))
@@ -134,7 +179,6 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
 
         if segment_texts_map is not None:
             # Content-word relevance gate (see class docstring).
-            query_terms = content_terms(query_schema.raw_prompt or query_schema.topic or "")
             aggregated_scores = {
                 seg_id: score
                 for seg_id, score in aggregated_scores.items()
@@ -168,7 +212,9 @@ class ReciprocalRankFusionRanker(BaseScoreFusionRanker):
                     CandidateRecord(
                         segment_id=seg_id,
                         confidence=round(conf, 4),
-                        matched_modalities=list(modalities_map.get(seg_id, {SearchModality.OCR})),
+                        matched_modalities=[
+                            m for m in _MODALITY_ORDER if m in (modalities_map.get(seg_id) or {SearchModality.OCR})
+                        ],
                     )
                 )
 

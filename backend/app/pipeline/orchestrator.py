@@ -648,7 +648,8 @@ class PipelineOrchestrator:
         # Step 1: Parse natural language prompt
         query_schema = await self.intent_parser.process(raw_prompt=req.query)
         logger.info(
-            f"[Intent Parsed] Topic: '{query_schema.topic}' | FigureType: {query_schema.figure_type} | On-screen: '{query_schema.on_screen_text}'"
+            f"[Intent Parsed] Topic: '{query_schema.topic}' | FigureType: {query_schema.figure_type} | "
+            f"On-screen: '{query_schema.on_screen_text}' | Temporal: {query_schema.temporal}"
         )
 
         # Collect target video IDs
@@ -712,6 +713,16 @@ class PipelineOrchestrator:
             all_lexical_hits.extend(lexical_hits)
             all_dense_hits.extend(dense_hits)
 
+        if query_schema.temporal:
+            allowed = self._segments_in_half(db, video_ids, query_schema.temporal)
+            if allowed is not None:
+                all_lexical_hits = [h for h in all_lexical_hits if h.segment_id in allowed]
+                all_dense_hits = [h for h in all_dense_hits if h.segment_id in allowed]
+                logger.info(
+                    f"[Temporal Filter] Kept candidates in the {query_schema.temporal} of their video "
+                    f"({len(allowed)} segment(s) eligible)."
+                )
+
         retrieval_ms = (time.perf_counter() - t_retrieval) * 1000
         logger.info(
             f"[Retrieval Pool] Generated {len(all_lexical_hits)} lexical hits and {len(all_dense_hits)} dense hits in {retrieval_ms:.2f}ms."
@@ -723,6 +734,8 @@ class PipelineOrchestrator:
         segment_figures_map: Dict[str, List[str]] = {}
         segment_texts_map: Dict[str, str] = {}
         segment_ocr_map: Dict[str, str] = {}
+        segment_asr_map: Dict[str, str] = {}
+        segment_formula_map: Dict[str, str] = {}
         all_cand_seg_ids = list({h.segment_id for h in all_lexical_hits + all_dense_hits})
         if all_cand_seg_ids:
             seg_rows = (
@@ -745,10 +758,13 @@ class PipelineOrchestrator:
                         ]
                     except Exception:
                         pass
+                formula_txt = formula_search_text(segment_formulas(o_json))
                 segment_figures_map[s_id] = fig_types
                 segment_ocr_map[s_id] = ocr_txt or ""
+                segment_asr_map[s_id] = asr_txt or ""
+                segment_formula_map[s_id] = formula_txt
                 segment_texts_map[s_id] = " ".join(
-                    [ocr_txt or "", formula_search_text(segment_formulas(o_json)), asr_txt or "", *fig_types]
+                    [ocr_txt or "", formula_txt, asr_txt or "", *fig_types]
                 )
 
         candidates = await self.ranker.process(
@@ -760,6 +776,8 @@ class PipelineOrchestrator:
             segment_figures_map=segment_figures_map,
             segment_texts_map=segment_texts_map,
             segment_ocr_map=segment_ocr_map,
+            segment_asr_map=segment_asr_map,
+            segment_formula_map=segment_formula_map,
         )
 
         if not candidates:
@@ -808,6 +826,38 @@ class PipelineOrchestrator:
             results_count=len(hits),
             hits=hits,
         )
+
+    @staticmethod
+    def _segments_in_half(db: Session, video_ids: List[str], half: str) -> Optional[set]:
+        """Ids of segments whose midpoint lies in the requested half of their video.
+
+        A video with an unknown duration falls back to its last segment's end time;
+        if that is unknown too, all of its segments stay eligible.
+        """
+        rows = (
+            db.query(SegmentModel.id, SegmentModel.video_id, SegmentModel.start_time, SegmentModel.end_time)
+            .filter(SegmentModel.video_id.in_(video_ids))
+            .all()
+        )
+        durations = {
+            vid: dur or 0.0
+            for vid, dur in db.query(VideoModel.id, VideoModel.duration).filter(VideoModel.id.in_(video_ids)).all()
+        }
+        last_end: Dict[str, float] = {}
+        for _, vid, _, end in rows:
+            last_end[vid] = max(last_end.get(vid, 0.0), end or 0.0)
+
+        allowed = set()
+        for seg_id, vid, start, end in rows:
+            total = durations.get(vid) or last_end.get(vid) or 0.0
+            if total <= 0:
+                allowed.add(seg_id)
+                continue
+            midpoint = ((start or 0.0) + (end if end is not None else start or 0.0)) / 2.0
+            in_first = midpoint < total / 2.0
+            if in_first == (half == "first half"):
+                allowed.add(seg_id)
+        return allowed
 
     async def _verify_candidates(self, db: Session, req: SearchRequest, candidates) -> List[SearchHit]:
         """Verify one round of candidates and build the hits that pass verification and the cutoff."""
