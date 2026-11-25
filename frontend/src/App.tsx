@@ -58,6 +58,9 @@ export const App: React.FC = () => {
     videos.length > 0 ? videos[0] : null
   );
   const [initialSeekSeconds, setInitialSeekSeconds] = useState<number>(0);
+  // Search hits for the open video when it was opened from a search result; null when
+  // opened from the sidebar (the preview then lists all extracted slide segments).
+  const [matchedEntries, setMatchedEntries] = useState<TimestampEntry[] | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Collapsible Sidebar & Search Layout States
@@ -210,6 +213,30 @@ export const App: React.FC = () => {
     };
   }, [startPolling]);
 
+  /**
+   * Fetch a video's slide segments and duration from the backend (when not cached) and
+   * store them on the video. Returns the updated video.
+   */
+  const loadVideoSegments = async (video: VideoItem): Promise<VideoItem> => {
+    if (video.entries && video.entries.length > 0 && video.durationSecs) return video;
+    try {
+      const details = await videoApi.getVideoDetails(video.id);
+      const patch: Partial<VideoItem> = {
+        entries: mapBackendSegmentsToEntries(details.segments || []),
+      };
+      if (details.duration) {
+        patch.durationSecs = Math.floor(details.duration);
+        patch.duration = formatSecondsToTimeString(patch.durationSecs);
+      }
+      setVideos((prev) => prev.map((v) => (v.id === video.id ? { ...v, ...patch } : v)));
+      return { ...video, ...patch };
+    } catch (err) {
+      console.warn('Could not fetch video details from backend:', err);
+      if (!USE_MOCK) showToast(`⚠️ Could not load slide segments: ${describeApiError(err)}`);
+      return video;
+    }
+  };
+
   // Video List Callbacks
   const handleSelectVideo = async (video: VideoItem) => {
     if (video.status === 'processing') {
@@ -221,34 +248,9 @@ export const App: React.FC = () => {
       return;
     }
 
-    setVideos((prev) =>
-      prev.map((v) => ({
-        ...v,
-        selected: v.id === video.id,
-      }))
-    );
-
-    let targetVideo = {
-      ...video,
-      entries: [], // Reset entries: browsing library without query displays empty state
-    };
-
-    if (!video.durationSecs) {
-      try {
-        const details = await videoApi.getVideoDetails(video.id);
-        targetVideo = {
-          ...targetVideo,
-          duration: formatSecondsToTimeString(details.duration),
-          durationSecs: details.duration,
-        };
-        setVideos((prev) =>
-          prev.map((v) => (v.id === video.id ? targetVideo : v))
-        );
-      } catch (err) {
-        console.warn('Could not fetch video details from backend:', err);
-      }
-    }
-
+    // Opening from the sidebar: show every extracted slide segment.
+    const targetVideo = await loadVideoSegments(video);
+    setMatchedEntries(null);
     setSelectedVideo(targetVideo);
     setInitialSeekSeconds(0);
     setActiveScreen('preview');
@@ -451,67 +453,38 @@ export const App: React.FC = () => {
   };
 
   const handleSelectSearchResult = async (hit: SearchHitItem) => {
-    // Locate the video in the videos list
-    let target = videos.find((v) => v.id === hit.videoId || v.title === hit.videoTitle);
+    const known = videos.find((v) => v.id === hit.videoId);
 
-    // Strictly filter searchResults to matched moments belonging to THIS video only!
-    const matchingHitsForThisVideo = searchResults
-      .filter((h) => h.videoId === hit.videoId || h.videoTitle === hit.videoTitle)
-      .sort((a, b) => a.timestamp - b.timestamp);
-
-    const entries: TimestampEntry[] = matchingHitsForThisVideo.map((h) => {
-      const confPct = Math.round(h.confidence > 1 ? h.confidence : h.confidence * 100);
-      return {
+    // Matched moments: this video's hits only, in timeline order.
+    const matches: TimestampEntry[] = searchResults
+      .filter((h) => h.videoId === hit.videoId)
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .map((h) => ({
         id: h.segmentId,
         timestamp: formatSecondsToTimeString(h.timestamp),
         seconds: h.timestamp,
         endSeconds: h.endTimestamp,
         endTimestamp: h.endTimestamp ? formatSecondsToTimeString(h.endTimestamp) : undefined,
-        confidence: confPct,
-        text: h.reason || (h.evidence?.speechSnippet || h.evidence?.slideSnippet || 'Matched query moment'),
+        confidence: Math.round(h.confidence > 1 ? h.confidence : h.confidence * 100),
+        text: h.reason || h.evidence?.speechSnippet || h.evidence?.slideSnippet || 'Matched query moment',
         thumbnailUrl: h.keyframeThumbnailUrl,
         evidence: h.evidence,
-      };
-    });
+      }));
 
-    // If target has no duration, attempt to fetch details for duration
-    let durationSecs = target?.durationSecs;
-    let durationStr = target?.duration;
-    if (!durationSecs && target) {
-      try {
-        const details = await videoApi.getVideoDetails(target.id);
-        if (details.duration) {
-          durationSecs = Math.floor(details.duration);
-          durationStr = formatSecondsToTimeString(durationSecs);
-        }
-      } catch (err) {
-        console.warn('Could not fetch video details from backend:', err);
-      }
-    }
+    const base: VideoItem = known ?? {
+      id: hit.videoId,
+      title: hit.videoTitle,
+      duration: formatSecondsToTimeString(hit.endTimestamp || hit.timestamp),
+      status: 'ready',
+      selected: true,
+      entries: [],
+    };
+    // All segments too, so the preview can switch from "Matched Moments" to every slide.
+    const target = await loadVideoSegments(base);
+    if (!known) setVideos((prev) => [target, ...prev]);
 
-    const fallbackDur = hit.endTimestamp || hit.timestamp + 60;
-    const finalDurationSecs = durationSecs || fallbackDur;
-    const finalDurationStr = durationStr || formatSecondsToTimeString(finalDurationSecs);
-
-    const updatedTarget: VideoItem = target
-      ? { ...target, duration: finalDurationStr, durationSecs: finalDurationSecs, entries }
-      : {
-          id: hit.videoId,
-          title: hit.videoTitle,
-          duration: finalDurationStr,
-          durationSecs: finalDurationSecs,
-          selected: true,
-          entries,
-        };
-
-    setVideos((prev) => {
-      const exists = prev.some((v) => v.id === updatedTarget.id);
-      return exists
-        ? prev.map((v) => (v.id === updatedTarget.id ? updatedTarget : v))
-        : [updatedTarget, ...prev];
-    });
-
-    setSelectedVideo(updatedTarget);
+    setMatchedEntries(matches);
+    setSelectedVideo(target);
     setInitialSeekSeconds(hit.timestamp);
     setActiveScreen('preview');
     showToast(`Jumped to [${formatSecondsToTimeString(hit.timestamp)}]: ${hit.videoTitle}`);
@@ -559,6 +532,7 @@ export const App: React.FC = () => {
       ) : (
         <VideoPreview
           video={selectedVideo}
+          matchedEntries={matchedEntries}
           initialSeekSeconds={initialSeekSeconds}
           onBack={() => setActiveScreen('input')}
           onToast={showToast}

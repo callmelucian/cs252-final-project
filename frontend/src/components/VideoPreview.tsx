@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { VideoItem } from '../types';
+import type { VideoItem, TimestampEntry } from '../types';
 import arrowLeftSvg from '../assets/arrow-left.svg';
 import playBadgeSvg from '../assets/play-badge.svg';
 import playControlSvg from '../assets/play-control.svg';
@@ -8,10 +8,21 @@ import volumeSvg from '../assets/volume.svg';
 import volumeMutedSvg from '../assets/volume-muted.svg';
 
 export interface VideoPreviewProps {
+  /** The open video; `video.entries` holds all of its extracted slide segments. */
   video: VideoItem;
+  /** Search hits in this video when opened from a search result, else null/undefined. */
+  matchedEntries?: TimestampEntry[] | null;
   initialSeekSeconds?: number;
   onBack: () => void;
   onToast: (msg: string) => void;
+}
+
+type EntriesView = 'matched' | 'all';
+
+/** Id of the entry whose [start, end) window contains `secs`, or null. */
+function entryIdAt(list: TimestampEntry[], secs: number): string | null {
+  const found = list.find((e) => secs >= e.seconds && secs < (e.endSeconds ?? e.seconds + 60));
+  return found ? found.id : null;
 }
 
 function formatTime(secs: number): string {
@@ -23,15 +34,28 @@ function formatTime(secs: number): string {
 
 export const VideoPreview: React.FC<VideoPreviewProps> = ({
   video,
+  matchedEntries,
   initialSeekSeconds = 0,
   onBack,
   onToast,
 }) => {
-  const entries = video?.entries || [];
-  const maxEntrySeconds = entries.reduce((max, e) => Math.max(max, e.seconds), 0);
+  const allEntries = video?.entries || [];
+  const hasMatches = !!matchedEntries && matchedEntries.length > 0;
+  const [view, setView] = useState<EntriesView>(hasMatches ? 'matched' : 'all');
+  const showingMatches = view === 'matched' && hasMatches;
+  const entries: TimestampEntry[] = showingMatches ? matchedEntries! : allEntries;
+
+  // Opening another video or a new search result starts on the matched moments again.
+  useEffect(() => {
+    setView(matchedEntries && matchedEntries.length > 0 ? 'matched' : 'all');
+  }, [matchedEntries, video?.id]);
+
+  const timelineEnd = (list: TimestampEntry[]) =>
+    list.reduce((max, e) => Math.max(max, e.endSeconds ?? e.seconds), 0);
   const computedDuration = Math.max(
     video?.durationSecs || 0,
-    maxEntrySeconds > 0 ? maxEntrySeconds + 60 : 0
+    timelineEnd(allEntries),
+    timelineEnd(matchedEntries || [])
   );
 
   const [totalSeconds, setTotalSeconds] = useState<number>(computedDuration);
@@ -40,7 +64,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const prevVolumeRef = useRef<number>(1);
-  const [activeCardIndex, setActiveCardIndex] = useState<number | null>(null);
+  const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
 
   const pendingSeekRef = useRef<number | null>(initialSeekSeconds || 0);
@@ -94,27 +118,20 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
   // Synchronize state when switching video or seek point
   useEffect(() => {
-    const maxSecs = (video?.entries || []).reduce((max, e) => Math.max(max, e.seconds), 0);
-    const dur = Math.max(video?.durationSecs || 0, maxSecs > 0 ? maxSecs + 60 : 0);
-    setTotalSeconds(dur);
+    setTotalSeconds(computedDuration);
 
     const targetSeek = initialSeekSeconds || 0;
     setCurrentSeconds(targetSeek);
     setIsPlaying(false);
     pendingSeekRef.current = targetSeek;
 
-    const initialIndex = (video?.entries || []).findIndex((e) => {
-      const start = e.seconds;
-      const end = e.endSeconds ?? (start + 60);
-      return targetSeek >= start && targetSeek < end;
-    });
-    setActiveCardIndex(initialIndex !== -1 ? initialIndex : null);
+    setActiveEntryId(entryIdAt(entries, targetSeek));
 
     if (videoRef.current && videoRef.current.readyState >= 1) {
       applyVideoSeek(targetSeek);
       pendingSeekRef.current = null;
     }
-  }, [video, initialSeekSeconds]);
+  }, [video, matchedEntries, initialSeekSeconds]);
 
   // Simulation timer (used if no real video stream exists)
   useEffect(() => {
@@ -165,12 +182,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     setCurrentSeconds(clamped);
     applyVideoSeek(clamped);
 
-    const matchedIdx = (video?.entries || []).findIndex((e) => {
-      const start = e.seconds;
-      const end = e.endSeconds ?? (start + 60);
-      return clamped >= start && clamped < end;
-    });
-    setActiveCardIndex(matchedIdx !== -1 ? matchedIdx : null);
+    setActiveEntryId(entryIdAt(entries, clamped));
   };
 
   const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -181,9 +193,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     seekTo(Math.floor(ratio * totalSeconds));
   };
 
-  const handleCardClick = (idx: number, secs: number, ts: string) => {
+  const handleCardClick = (entryId: string, secs: number, ts: string) => {
     seekTo(secs);
-    setActiveCardIndex(idx);
+    setActiveEntryId(entryId);
     if (videoRef.current && videoSrc) {
       videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
     } else {
@@ -251,13 +263,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
       }
       setCurrentSeconds(sec);
 
-      const matchedIdx = (video?.entries || []).findIndex((e) => {
-        const start = e.seconds;
-        const end = e.endSeconds ?? (start + 60);
-        return sec >= start && sec < end;
-      });
-      if (matchedIdx !== -1) {
-        setActiveCardIndex(matchedIdx);
+      const currentId = entryIdAt(entries, sec);
+      if (currentId !== null) {
+        setActiveEntryId(currentId);
       }
     }
   };
@@ -484,7 +492,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
           <div className="content-header" data-node-id="35:46">
             <div className="content-title-block" data-node-id="35:47">
               <h2 className="content-main-title" data-node-id="35:48">
-                {entries.length > 0 ? 'Matched Moments' : 'Timestamped Content'}
+                {showingMatches ? 'Matched Moments' : 'Slide Segments'}
               </h2>
               <p className="content-sub-title" data-node-id="35:49">
                 {video?.title || 'Lecture Video'}
@@ -492,11 +500,25 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             </div>
             <div className="content-meta-block" data-node-id="35:50">
               <p className="content-meta-entries" data-node-id="35:51">
-                {entries.length} {entries.length === 1 ? 'moment' : 'moments'}
+                {entries.length}{' '}
+                {showingMatches
+                  ? entries.length === 1 ? 'moment' : 'moments'
+                  : entries.length === 1 ? 'segment' : 'segments'}
               </p>
-              <p className="content-meta-status" data-node-id="35:52">
-                {entries.length > 0 ? 'Query matches' : 'No active query'}
-              </p>
+              {hasMatches ? (
+                <button
+                  type="button"
+                  className="content-view-toggle"
+                  onClick={() => setView(showingMatches ? 'all' : 'matched')}
+                  title={showingMatches ? 'Show every extracted slide segment' : 'Show only the search matches'}
+                >
+                  {showingMatches ? `View all segments (${allEntries.length})` : `View matched moments (${matchedEntries!.length})`}
+                </button>
+              ) : (
+                <p className="content-meta-status" data-node-id="35:52">
+                  All extracted slides
+                </p>
+              )}
             </div>
           </div>
 
@@ -504,18 +526,18 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
           <div className="content-cards-list" data-node-id="35:53">
             {entries.length === 0 ? (
               <div className="empty-entries-state">
-                <p className="empty-entries-title">No search query active</p>
+                <p className="empty-entries-title">No slide segments</p>
                 <p className="empty-entries-desc">
-                  Search for a topic, equation, or spoken keyword in the Search screen to view matched moments for this lecture.
+                  No slide segments were extracted for this lecture (or they could not be loaded).
                 </p>
               </div>
             ) : (
               entries.map((entry, idx) => (
                 <div
                   key={entry.id}
-                  className={`content-card ${activeCardIndex === idx ? 'active-card' : ''}`}
+                  className={`content-card ${activeEntryId === entry.id ? 'active-card' : ''}`}
                   data-node-id={`content-card-${idx + 1}`}
-                  onClick={() => handleCardClick(idx, entry.seconds, entry.timestamp)}
+                  onClick={() => handleCardClick(entry.id, entry.seconds, entry.timestamp)}
                 >
                   <div className="card-header-row">
                     <span className="card-timestamp">
