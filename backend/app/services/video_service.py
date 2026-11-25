@@ -8,6 +8,7 @@ from fastapi import HTTPException, UploadFile, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.database import UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR
+from app.core.paths import resolve_stored_path
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.video import (
     VideoUploadResponse,
@@ -61,7 +62,7 @@ class VideoService:
             corpus_id=corpus_id,
             title=display_title,
             filename=saved_filename,
-            file_path=str(file_path),
+            file_path=saved_filename,  # relative to UPLOADS_DIR (portable across hosts)
             duration=meta.duration,
             resolution=meta.resolution,
             fps=meta.fps,
@@ -218,9 +219,10 @@ class VideoService:
                 detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
             )
 
-        if video.file_path and os.path.exists(video.file_path):
+        source = resolve_stored_path(video.file_path, UPLOADS_DIR)
+        if source is not None and source.is_file():
             try:
-                os.remove(video.file_path)
+                os.remove(source)
             except OSError:
                 pass
 

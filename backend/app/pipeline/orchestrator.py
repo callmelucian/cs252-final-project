@@ -19,7 +19,8 @@ from sqlalchemy.orm import Session
 
 logger = logging.getLogger("app.pipeline.orchestrator")
 
-from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR
+from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR, UPLOADS_DIR
+from app.core.paths import resolve_stored_path, to_stored_path
 from app.core.search_index import SearchIndexManager
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.search import (
@@ -300,7 +301,7 @@ class PipelineOrchestrator:
                 logger.warning(f"[Ingestion Aborted] Job '{job_id}' or Video '{video_id}' not found.")
                 return
 
-            video_path = Path(video.file_path)
+            video_path = resolve_stored_path(video.file_path, UPLOADS_DIR) or Path(video.file_path)
             keyframe_dir = KEYFRAMES_DIR / video_id
             logger.info(
                 f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Source: '{video_path.name}'"
@@ -441,7 +442,8 @@ class PipelineOrchestrator:
                     start_time=seg.start_time,
                     end_time=seg.end_time,
                     keyframe_hash=seg.keyframe_hash,
-                    keyframe_path=seg.keyframe_path,
+                    # Stored relative to KEYFRAMES_DIR (portable across hosts).
+                    keyframe_path=to_stored_path(seg.keyframe_path, KEYFRAMES_DIR) if seg.keyframe_path else None,
                     ocr_text=ocr_item.full_text,
                     ocr_json=ocr_blocks_json,
                     asr_transcript=seg_asr_text,
@@ -598,7 +600,8 @@ class PipelineOrchestrator:
             text = build_segment_index_text(
                 seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index, formulas=segment_formulas(seg.ocr_json)
             )
-            kf_path = seg.keyframe_path if seg.keyframe_path and Path(seg.keyframe_path).exists() else None
+            kf_resolved = resolve_stored_path(seg.keyframe_path, KEYFRAMES_DIR)
+            kf_path = str(kf_resolved) if kf_resolved is not None and kf_resolved.exists() else None
             rec = await self.embedder.process(
                 text=text,
                 image=kf_path,
@@ -871,7 +874,7 @@ class PipelineOrchestrator:
         if req.enable_vlm_verification and self.verifier is not None and cand_segs:
             items = [
                 VerificationItem(
-                    keyframe_image=seg.keyframe_path or "",
+                    keyframe_image=str(resolve_stored_path(seg.keyframe_path, KEYFRAMES_DIR) or ""),
                     ocr_context=seg.ocr_text or "",
                     asr_context=seg.asr_transcript or "",
                 )

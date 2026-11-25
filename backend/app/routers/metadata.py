@@ -1,8 +1,8 @@
-from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import UPLOADS_DIR, get_db
+from app.core.paths import resolve_stored_path
 from app.models.db_models import VideoModel
 from app.schemas.metadata import (
     VideoStreamMetadata,
@@ -40,7 +40,7 @@ def extract_stream_metadata(video_id: str, db: Session = Depends(get_db)):
             detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
         )
 
-    file_path = Path(video.file_path) if video.file_path else None
+    file_path = resolve_stored_path(video.file_path, UPLOADS_DIR)
     if not file_path or not file_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

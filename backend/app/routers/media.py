@@ -1,10 +1,12 @@
 import mimetypes
 from pathlib import Path
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
-from app.core.database import KEYFRAMES_DIR, get_db
-from app.models.db_models import VideoModel
+from app.core.database import KEYFRAMES_DIR, UPLOADS_DIR, get_db
+from app.core.paths import is_within, resolve_stored_path
+from app.models.db_models import SegmentModel, VideoModel
 
 router = APIRouter(prefix="/media", tags=["Media"])
 
@@ -19,9 +21,9 @@ CHUNK_SIZE = 1024 * 1024  # 1MB chunks
         404: {"description": "Keyframe not found"},
     },
 )
-def get_keyframe_thumbnail(video_id: str, segment_id: str):
-    file_path = KEYFRAMES_DIR / video_id / f"{segment_id}.jpg"
-    if not file_path.is_file():
+def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends(get_db)):
+    file_path = _keyframe_file(db, video_id, segment_id)
+    if file_path is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
@@ -35,6 +37,26 @@ def get_keyframe_thumbnail(video_id: str, segment_id: str):
         headers={"Cache-Control": "public, max-age=86400"},
     )
 
+
+def _keyframe_file(db: Session, video_id: str, segment_id: str) -> Optional[Path]:
+    """The segment's stored keyframe (e.g. seg_001.jpg), else <video_id>/<segment_id>.jpg.
+
+    Only files inside KEYFRAMES_DIR are ever served.
+    """
+    seg = (
+        db.query(SegmentModel.keyframe_path)
+        .filter(SegmentModel.id == segment_id, SegmentModel.video_id == video_id)
+        .first()
+    )
+    candidates = []
+    if seg is not None and seg.keyframe_path:
+        candidates.append(resolve_stored_path(seg.keyframe_path, KEYFRAMES_DIR))
+    candidates.append((KEYFRAMES_DIR / video_id / f"{segment_id}.jpg").resolve())
+    for candidate in candidates:
+        if candidate is not None and candidate.is_file() and is_within(candidate, KEYFRAMES_DIR):
+            return candidate
+    return None
+
 @router.get("/videos/{video_id}", summary="Stream Video")
 async def stream_video(video_id: str, request: Request, db: Session = Depends(get_db)):
     video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
@@ -44,8 +66,8 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
             detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
         )
 
-    file_path = Path(video.file_path)
-    if not file_path.is_file():
+    file_path = resolve_stored_path(video.file_path, UPLOADS_DIR)
+    if file_path is None or not file_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "FILE_NOT_FOUND", "message": f"Video file for '{video_id}' not found on disk."},
