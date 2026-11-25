@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted (amended 2026-11-25: single ingestion pipeline with `/reindex` instead of `/reprocess` and basic/deep modes; multi-video search target; metadata endpoints; upload limits and implemented error codes. `docs/api-documentation.md` is the full reference.)
 
 ## Context
 
@@ -20,7 +20,7 @@ We need an agreed-upon, robust API contract that adheres to RESTful best practic
 1. **Decomposition**:
    Break down the communication requirements into distinct functional domains:
    - **Video/Corpus Management (`/api/v1/videos`, `/api/v1/corpora`)**: Uploading files, listing processed videos, inspecting metadata, and managing lecture collections.
-   - **Task/Job Orchestration (`/api/v1/jobs`)**: Tracking asynchronous video preprocessing jobs (basic vs. deep modes) without blocking HTTP requests.
+   - **Task/Job Orchestration (`/api/v1/jobs`)**: Tracking asynchronous video preprocessing jobs (one ingestion pipeline) without blocking HTTP requests.
    - **Search & Retrieval (`/api/v1/search`)**: Executing prompt queries against indexed videos or collections, returning ranked timestamps, matched modalities, and confidence scores.
    - **Media Streaming & Assets (`/api/v1/media`)**: Streaming video segments and serving keyframe/figure thumbnail images for UI display.
 
@@ -30,19 +30,19 @@ We need an agreed-upon, robust API contract that adheres to RESTful best practic
    - Media streaming follows the **HTTP Byte-Range pattern** (`Range: bytes=...`, `206 Partial Content`) natively handled by FastAPI/Starlette to enable instant video scrubbing.
 
 3. **Abstraction**:
-   - The frontend does not need to know internal ML pipeline specifics (e.g., whether Whisper, Vosk, EasyOCR, or Tesseract is running; whether FAISS or Qdrant stores the vectors).
+   - The frontend does not need to know internal ML pipeline specifics (e.g., whether faster-whisper or PP-StructureV3 is running; whether FAISS or Qdrant stores the vectors).
    - The API abstracts these internals into unified, strongly typed payloads: `Segment`, `SearchResult`, `VideoMetadata`, and `JobStatus`.
 
 4. **Algorithm Design (Interaction Recipe)**:
    - *Ingestion Flow*:
-     1. User uploads a video through React $\rightarrow$ `POST /api/v1/videos/upload` (multipart/form-data with processing mode: `basic` or `deep`).
+     1. User uploads a video through React $\rightarrow$ `POST /api/v1/videos/upload` (multipart/form-data: file, optional title and corpus).
      2. FastAPI saves the file, enqueues background processing, and returns `{ video_id, job_id, status: "queued" }` with HTTP `202`.
-     3. React polls `GET /api/v1/jobs/{job_id}` at dynamic intervals (e.g., every 2s) displaying stage progress (`segmenting`, `transcribing`, `indexing`).
+     3. React polls `GET /api/v1/jobs/{job_id}` at dynamic intervals (e.g., every 2s) displaying stage progress (`segmenting`, `transcribing`, `ocr`, `indexing`) and `progress_percent`; after a reload it resumes from `latest_job` in `GET /api/v1/videos`.
      4. When job status reaches `completed`, the video enters `ready` state.
    - *Search Flow*:
-     1. User submits a query (e.g., *"bar graph of VGG-19 compared with 6 other models"*) with target `video_id` or `corpus_id`.
+     1. User submits a query (e.g., *"bar graph of VGG-19 compared with 6 other models"*) against the videos the user checked (`target.type: "videos"`), one video, or a corpus.
      2. React issues `POST /api/v1/search`.
-     3. FastAPI parses query, filters hard constraints, scores multimodal indices, groups recurring slides, and returns ranked results with timestamps, thumbnails, and reasoning.
+     3. FastAPI parses the query, retrieves lexical + dense candidates, applies the temporal constraint, fuses and gates scores, optionally verifies candidates, and returns ranked results with timestamps, thumbnails, and reasoning.
      4. User clicks a result card $\rightarrow$ React player seeks to `timestamp` using the media stream URL (`/api/v1/media/videos/{video_id}`).
 
 ---
@@ -57,7 +57,6 @@ We define a standardized RESTful API under the `/api/v1` namespace using JSON pa
 // Shared Types
 type FigureType = "chart" | "diagram" | "image" | "table" | "equation" | "code";
 type JobStage = "queued" | "segmenting" | "transcribing" | "ocr" | "figure_detection" | "indexing" | "completed" | "failed";
-type PreprocessingMode = "basic" | "deep";
 
 // Parsed Prompt Schema (Exposed for search inspection)
 interface QuerySchema {
@@ -65,12 +64,14 @@ interface QuerySchema {
   topic?: string;
   on_screen_text?: string;
   figure_type?: FigureType;
-  visual_attrs?: {
-    colors?: string[];
-    shapes?: string[];
-  };
-  temporal?: string;
+  temporal?: "first half" | "second half";  // enforced: keeps segments in that half of the video
 }
+
+// Search target
+type SearchTarget =
+  | { type: "video"; id: string }
+  | { type: "videos"; ids: string[] }   // several videos ranked together (the UI's checked videos)
+  | { type: "corpus"; id: string };
 
 // Search Result Item
 interface SearchHit {
@@ -109,9 +110,8 @@ interface JobStatusResponse {
   - **Purpose**: Upload a new lecture video for indexing.
   - **Content-Type**: `multipart/form-data`
   - **Form Parameters**:
-    - `file`: Video binary (`mp4`, `mkv`, `mov`, `webm`).
+    - `file`: Video binary (`mp4`, `mkv`, `mov`, `webm`; else `400 VIDEO_UNSUPPORTED_FORMAT`), at most `MAX_UPLOAD_BYTES` (default 1 GiB, matching nginx; else `413 VIDEO_TOO_LARGE`).
     - `title` (optional): User-friendly title.
-    - `mode` (optional): `basic` (default) or `deep`.
     - `corpus_id` (optional): Assign video to an existing corpus.
   - **Response (`202 Accepted`)**:
     ```json
@@ -137,7 +137,8 @@ interface JobStatusResponse {
           "duration": 4820.5,
           "status": "ready",
           "slide_count": 52,
-          "created_at": "2026-10-31T14:00:00Z"
+          "created_at": "2026-10-31T14:00:00Z",
+          "latest_job": { "job_id": "job_e7d23a10", "status": "completed", "progress_percent": 100 }
         }
       ],
       "total": 1
@@ -154,6 +155,9 @@ interface JobStatusResponse {
 
 * `POST /api/v1/corpora` & `GET /api/v1/corpora`
   - **Purpose**: Create and organize folders/collections of lecture videos (e.g., "Machine Learning Course").
+
+* Video metadata (`GET /api/v1/videos/{video_id}/metadata`, `POST …/metadata/extract`, `GET …/metadata/export`, `POST …/metadata/import`)
+  - **Purpose**: Detailed per-segment metadata, re-reading stream metadata, and exporting/importing the canonical `metadata.json`. Import is admin/dev only (`403 ADMIN_ENDPOINTS_DISABLED` unless `ENABLE_ADMIN_ENDPOINTS=1`).
 
 ---
 
@@ -173,23 +177,24 @@ interface JobStatusResponse {
     }
     ```
 
-* `POST /api/v1/videos/{video_id}/reprocess`
-  - **Purpose**: Trigger deep preprocessing on a video that was previously processed under basic mode.
-  - **Response (`202 Accepted`)** returns new `job_id`.
+* `POST /api/v1/videos/{video_id}/reindex`
+  - **Purpose**: Re-embed the stored segments with the current embedder and rebuild the video's FAISS/BM25 indices (no re-segmentation/ASR/OCR).
+  - **Response (`200 OK`)**: `{ video_id, segments_indexed, previous_embedding_dim, embedding_dim }`.
+  - Replaces the removed `POST /videos/{video_id}/reprocess` and its basic/deep modes.
 
 ---
 
 #### 2.3 Search & Navigation
 
 * `POST /api/v1/search`
-  - **Purpose**: Execute a natural-language navigation search over a video or corpus.
+  - **Purpose**: Execute a natural-language navigation search over one video, several videos, or a corpus.
   - **Request Body**:
     ```json
     {
       "query": "At which moment did the lecturer show a bar graph describing the VGG model with 19 layers?",
       "target": {
-        "type": "video",
-        "id": "vid_9f8a2c1b"
+        "type": "videos",
+        "ids": ["vid_9f8a2c1b", "vid_1a2b3c4d"]
       },
       "max_results": 5,
       "min_confidence": 0.4,
@@ -201,10 +206,10 @@ interface JobStatusResponse {
     {
       "query": "At which moment did the lecturer show a bar graph describing the VGG model with 19 layers?",
       "parsed_schema": {
-        "topic": "VGG model with 19 layers",
-        "on_screen_text": "19 layers",
+        "raw_prompt": "At which moment did the lecturer show a bar graph describing the VGG model with 19 layers?",
+        "topic": "At which moment did the lecturer show a bar graph describing the VGG model with 19 layers?",
+        "on_screen_text": null,
         "figure_type": "chart",
-        "visual_attrs": { "shapes": ["bar graph"] },
         "temporal": null
       },
       "results_count": 3,
@@ -218,7 +223,7 @@ interface JobStatusResponse {
           "end_timestamp": 820.0,
           "confidence": 0.94,
           "reason": "Matched bar chart labeled with ILSVRC winners and on-screen label '19 layers' for VGG.",
-          "matched_modalities": ["visual", "ocr"],
+          "matched_modalities": ["ocr", "asr", "visual"],
           "keyframe_thumbnail_url": "/api/v1/media/keyframes/vid_9f8a2c1b/seg_012.jpg",
           "slide_snippet": "ILSVRC 2014 Winners: VGG (19 layers)",
           "speech_snippet": "...as you can see in this bar graph comparison..."
@@ -243,7 +248,7 @@ interface JobStatusResponse {
 #### 2.4 Media Serving & Streaming
 
 * `GET /api/v1/media/videos/{video_id}`
-  - **Purpose**: Stream video file supporting HTTP Byte-Ranges (`206 Partial Content`) for instantaneous seeking in React HTML5 `<video>` or video players (e.g., Video.js).
+  - **Purpose**: Stream video file supporting HTTP Byte-Ranges (`206 Partial Content`; `416` with `Content-Range: bytes */size` for unsatisfiable ranges) for instantaneous seeking in the React HTML5 `<video>`.
 
 * `GET /api/v1/media/keyframes/{video_id}/{segment_id}.jpg`
   - **Purpose**: Serve slide keyframe snapshot images for hit preview cards and timeline scrubbing previews.
@@ -256,9 +261,12 @@ Standard HTTP status codes are used consistently:
 - `200 OK`: Request succeeded.
 - `202 Accepted`: Background job queued.
 - `204 No Content`: Successful deletion.
-- `400 Bad Request`: Validation failure (e.g., unsupported video format or invalid parameters).
-- `404 Not Found`: Resource (`video_id`, `job_id`, `segment_id`) does not exist.
-- `422 Unprocessable Entity`: FastAPI/Pydantic schema validation error.
+- `400 Bad Request`: `VIDEO_UNSUPPORTED_FORMAT`.
+- `403 Forbidden`: `ADMIN_ENDPOINTS_DISABLED`.
+- `404 Not Found`: `VIDEO_NOT_FOUND`, `CORPUS_NOT_FOUND`, `JOB_NOT_FOUND`, `FILE_NOT_FOUND`, `KEYFRAME_NOT_FOUND`.
+- `413 Content Too Large`: `VIDEO_TOO_LARGE`.
+- `416 Range Not Satisfiable`: `RANGE_NOT_SATISFIABLE`.
+- `422 Unprocessable Entity`: FastAPI/Pydantic schema validation error (standard FastAPI body, no `code`).
 - `500 Internal Server Error`: Backend runtime exception (details sanitized in production).
 
 Error response structure:
