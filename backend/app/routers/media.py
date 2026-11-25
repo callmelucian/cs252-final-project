@@ -12,6 +12,36 @@ router = APIRouter(prefix="/media", tags=["Media"])
 
 CHUNK_SIZE = 1024 * 1024  # 1MB chunks
 
+
+def _parse_range(header: str, file_size: int):
+    """Parse a single ``bytes=`` range (RFC 9110).
+
+    Returns (start, end) inclusive, ``"unsatisfiable"`` (-> 416), or None when the header
+    is malformed or asks for several ranges (it is then ignored and the whole file sent).
+    """
+    unit, _, spec = header.partition("=")
+    if unit.strip().lower() != "bytes" or not spec or "," in spec:
+        return None
+    first, sep, last = spec.strip().partition("-")
+    if not sep:
+        return None
+    try:
+        if first == "":  # suffix range: the last N bytes
+            suffix = int(last)
+            if suffix <= 0 or file_size == 0:
+                return "unsatisfiable"
+            return max(0, file_size - suffix), file_size - 1
+        start = int(first)
+        end = int(last) if last else file_size - 1
+    except ValueError:
+        return None
+    if start < 0 or end < 0:
+        return None
+    if start >= file_size or start > end:
+        return "unsatisfiable"
+    return start, min(end, file_size - 1)
+
+
 @router.get(
     "/keyframes/{video_id}/{segment_id}.jpg",
     summary="Get Keyframe Thumbnail",
@@ -78,17 +108,16 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
 
     media_type = mimetypes.guess_type(str(file_path))[0] or "video/mp4"
 
-    if range_header:
-        try:
-            h = range_header.replace("bytes=", "").strip()
-            parts = h.split("-")
-            start = int(parts[0]) if parts[0] else 0
-            end = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
-        except ValueError:
-            start = 0
-            end = file_size - 1
+    byte_range = _parse_range(range_header, file_size) if range_header else None
+    if byte_range == "unsatisfiable":
+        raise HTTPException(
+            status_code=416,  # Range Not Satisfiable
+            detail={"code": "RANGE_NOT_SATISFIABLE", "message": f"Requested range cannot be served from a {file_size}-byte file."},
+            headers={"Content-Range": f"bytes */{file_size}", "Accept-Ranges": "bytes"},
+        )
 
-        end = min(end, file_size - 1)
+    if isinstance(byte_range, tuple):
+        start, end = byte_range
         content_length = (end - start) + 1
 
         def iterfile():
