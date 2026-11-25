@@ -72,8 +72,8 @@ Since your system performs semantic and visual search:
 
 4. **Algorithm Design (Storage & Retrieval Architecture)**:
    - *Ingestion Storage Workflow*:
-     1. Video uploaded $\rightarrow$ saved directly to `./backend/uploads/{video_id}.mp4`.
-     2. Preprocessing pipeline extracts keyframe JPEGs $\rightarrow$ saved to `./backend/keyframes/{video_id}/{segment_id}.jpg`.
+     1. Video uploaded $\rightarrow$ streamed to `./backend/uploads/{video_id}{.mp4|.mkv|.mov|.webm}`; `videos.file_path` stores the path relative to `UPLOADS_DIR`.
+     2. Preprocessing pipeline extracts keyframe JPEGs $\rightarrow$ saved to `./backend/keyframes/{video_id}/seg_NNN.jpg`; `segments.keyframe_path` stores `{video_id}/seg_NNN.jpg` (relative to `KEYFRAMES_DIR`, so one database works on a Windows host and in Docker).
      3. Metadata, segment timestamps, OCR strings, and ASR transcripts $\rightarrow$ inserted into SQLite (`lecture_nav.db`) via SQLAlchemy.
      4. Vectors normalized and indexed via FAISS $\rightarrow$ written to `./backend/indices/{video_id}/dense.faiss`.
      5. Tokenized text indexed via BM25Plus $\rightarrow$ metadata serialized to `./backend/indices/{video_id}/metadata.json`.
@@ -115,11 +115,12 @@ Given that this is a university final project running locally with Docker:
   - `SegmentModel`: `id`, `video_id`, `segment_index`, `start_time`, `end_time`, `keyframe_hash`, `keyframe_path`, `ocr_text`, `asr_transcript`, `has_figures`, `figures_json`
   - `JobModel`: `id`, `video_id`, `mode`, `status`, `progress_percent`, `detail_message`, `error`, `started_at`, `finished_at`
 
-### 3. Search Embeddings & Lexical Index: FAISS + rank_bm25 (BM25Plus) / SQLite FTS5
+### 3. Search Embeddings & Lexical Index: FAISS + rank_bm25 (BM25Plus)
 - **Rationale**: FAISS runs in-process with C++ vector acceleration and requires zero extra containers; BM25Plus provides high precision for technical keywords, acronyms, and code identifiers where dense vectors experience semantic hallucination.
 - **Implementation**:
   - Storage path: `./backend/indices/{index_name}/`
-  - Encapsulated within `SearchIndexManager` (`dense.faiss` for vector embeddings, `metadata.json` for tokenized texts and segment IDs).
+  - Encapsulated within `SearchIndexManager` (`dense.faiss` for 768-d SigLIP 2 vectors, `metadata.json` for tokenized texts, segment IDs and the stored embedding dimension).
+  - SQLite FTS5 is not used; lexical search is BM25Plus only.
 
 ### Clean Upgrade Path
 If the project evolves into a multi-node production deployment:
