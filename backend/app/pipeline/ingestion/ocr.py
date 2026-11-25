@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import threading
+from collections import OrderedDict
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -164,11 +165,14 @@ class _PPStructureV3Singleton:
     _engine: Any = None
     _loaded_formula_model: Optional[str] = None
     _loaded_device: Optional[str] = None
-    _cached_key: Optional[str] = None
-    _cached_result: Optional[Dict[str, Any]] = None
-    # One model + one-entry cache are shared by every ingestion job in the process.
-    # Paddle predictors are not re-entrant, and the cache key/result pair must be
-    # read and written together, so two jobs OCR-ing at once take turns here.
+    # Small LRU of parsed results keyed by keyframe. The orchestrator runs OCR and figure
+    # detection back to back for each slide, so one entry per in-flight job is enough;
+    # a few spare entries keep concurrent ingestion jobs from evicting each other's
+    # result between those two calls (which would re-run inference).
+    CACHE_SIZE = 8
+    _cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    # One model + cache are shared by every ingestion job in the process. Paddle
+    # predictors are not re-entrant, so two jobs OCR-ing at once take turns here.
     _lock = threading.RLock()
 
     @classmethod
@@ -208,8 +212,7 @@ class _PPStructureV3Singleton:
             )
             cls._loaded_formula_model = target_model
             cls._loaded_device = target_device
-            cls._cached_key = None
-            cls._cached_result = None
+            cls._cache.clear()
 
         return cls._engine
 
@@ -236,14 +239,21 @@ class _PPStructureV3Singleton:
         device: Optional[str] = None,
     ) -> Dict[str, Any]:
         if isinstance(image, (str, Path)):
-            cache_key = str(Path(image).resolve())
+            resolved = Path(image).resolve()
+            try:
+                mtime = resolved.stat().st_mtime_ns  # a rewritten keyframe is a new entry
+            except OSError:
+                mtime = 0
+            cache_key = f"{resolved}|{mtime}"
         elif isinstance(image, np.ndarray):
             cache_key = f"ndarray_{id(image)}_{image.shape}"
         else:
             cache_key = str(image)
 
-        if cls._cached_key == cache_key and cls._cached_result is not None:
-            return cls._cached_result
+        cached = cls._cache.get(cache_key)
+        if cached is not None:
+            cls._cache.move_to_end(cache_key)
+            return cached
 
         engine = cls.get_engine(formula_model=formula_model, device=device)
 
@@ -349,8 +359,10 @@ class _PPStructureV3Singleton:
             "figures": figures,
             "markdown": str(raw_md or ""),
         }
-        cls._cached_key = cache_key
-        cls._cached_result = parsed_output
+        cls._cache[cache_key] = parsed_output
+        cls._cache.move_to_end(cache_key)
+        while len(cls._cache) > cls.CACHE_SIZE:
+            cls._cache.popitem(last=False)
         return parsed_output
 
 

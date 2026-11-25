@@ -351,60 +351,45 @@ class PipelineOrchestrator:
             # Clear any existing segments for idempotency
             db.query(SegmentModel).filter(SegmentModel.video_id == video_id).delete()
 
-            # Stage 3: OCR on Keyframes
+            # Stages 3 & 4: OCR + figure detection, run back to back for each slide so the
+            # PP-StructureV3 backends share one inference per keyframe (its cache holds the
+            # result between the two calls). Running all OCR first and all figures after
+            # would evict every entry before reuse and run inference twice per slide.
             t_ocr_figs = time.perf_counter()
             job.status = "ocr"
             job.progress_percent = 60
-            job.detail_message = "Running optical character recognition and formula parsing..."
+            job.detail_message = "Running OCR, formula parsing and figure detection on slide keyframes..."
             db.commit()
 
             reuse_plan = plan_ocr_reuse([seg.keyframe_hash for seg in segments])
             reused = sum(1 for src in reuse_plan if src is not None)
             logger.info(
-                f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments) - reused} keyframes in worker thread "
+                f"[Stages 3&4: OCR + Figures Start] Processing {len(segments) - reused} keyframes in worker thread "
                 f"({reused} repeated slide(s) reuse the previous slide's OCR/figures; skipped {reused} OCR and {reused} figure call(s))..."
             )
-            def _run_ocr_batch():
+
+            def _run_ocr_and_figures_batch():
                 async def _inner():
-                    results = []
+                    ocr_out = []
+                    figs_out = []
                     for i, seg in enumerate(segments):
-                        if reuse_plan[i] is not None:
-                            results.append(results[reuse_plan[i]].model_copy(deep=True))
+                        src = reuse_plan[i]
+                        if src is not None:
+                            ocr_out.append(ocr_out[src].model_copy(deep=True))
+                            figs_out.append([f.model_copy(deep=True) for f in figs_out[src]])
                             continue
-                        ocr_res = await self.ocr.process(
-                            keyframe_image=seg.keyframe_path,
-                            slide_index=seg.index,
+                        _stop_if_video_deleted(f"OCR of slide {seg.index}")
+                        ocr_out.append(
+                            await self.ocr.process(keyframe_image=seg.keyframe_path, slide_index=seg.index)
                         )
-                        results.append(ocr_res)
-                    return results
+                        _stop_if_video_deleted(f"figure detection of slide {seg.index}")
+                        figs_out.append(
+                            await self.figures.process(keyframe_image=seg.keyframe_path, slide_index=seg.index)
+                        )
+                    return ocr_out, figs_out
                 return asyncio.run(_inner())
 
-            ocr_results = await asyncio.to_thread(_run_ocr_batch)
-
-            # Stage 4: Figure and Chart Detection
-            job.status = "figure_detection"
-            job.progress_percent = 80
-            job.detail_message = "Detecting charts, diagrams, tables, and visual figures..."
-            db.commit()
-
-            logger.info(f"[Stage 4/5: Figures Start] Running figure/table detection on {len(segments)} keyframes in worker thread...")
-            def _run_figures_batch():
-                async def _inner():
-                    results = []
-                    for i, seg in enumerate(segments):
-                        if reuse_plan[i] is not None:
-                            results.append([f.model_copy(deep=True) for f in results[reuse_plan[i]]])
-                            continue
-                        figs = await self.figures.process(
-                            keyframe_image=seg.keyframe_path,
-                            slide_index=seg.index,
-                        )
-                        results.append(figs)
-                    return results
-                return asyncio.run(_inner())
-
-            _stop_if_video_deleted("figure detection")
-            figure_results = await asyncio.to_thread(_run_figures_batch)
+            ocr_results, figure_results = await asyncio.to_thread(_run_ocr_and_figures_batch)
 
             ocr_figs_duration = time.perf_counter() - t_ocr_figs
             total_blocks = sum(len(o.blocks) for o in ocr_results)

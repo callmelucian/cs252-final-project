@@ -143,8 +143,7 @@ def test_ppstructurev3_mocked_prediction_and_singleton_caching(tmp_path):
     _PPStructureV3Singleton._engine = mock_paddle_engine
     _PPStructureV3Singleton._loaded_formula_model = "S"
     _PPStructureV3Singleton._loaded_device = "cpu"
-    _PPStructureV3Singleton._cached_key = None
-    _PPStructureV3Singleton._cached_result = None
+    _PPStructureV3Singleton._cache.clear()
 
     ocr_stage = PPStructureV3OCREngine()
     fig_stage = PPStructureV3FigureDetector()

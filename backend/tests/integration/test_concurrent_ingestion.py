@@ -13,6 +13,7 @@ both threads entered the (non-reentrant) predictor together and could read each
 other's cached result.
 """
 import asyncio
+from collections import OrderedDict
 import threading
 import time
 from types import SimpleNamespace
@@ -102,8 +103,7 @@ def fake_ppstructure(monkeypatch):
     monkeypatch.setattr(_PPStructureV3Singleton, "_engine", engine)
     monkeypatch.setattr(_PPStructureV3Singleton, "_loaded_formula_model", "S")
     monkeypatch.setattr(_PPStructureV3Singleton, "_loaded_device", "cpu")
-    monkeypatch.setattr(_PPStructureV3Singleton, "_cached_key", None)
-    monkeypatch.setattr(_PPStructureV3Singleton, "_cached_result", None)
+    monkeypatch.setattr(_PPStructureV3Singleton, "_cache", OrderedDict())
     return engine
 
 
@@ -132,4 +132,6 @@ def test_two_concurrent_ingestions_share_ppstructure_singleton(fake_ppstructure)
     (v1, j1), (v2, j2) = asyncio.run(_ingest_two(orch))
     _assert_ingested_in_isolation(v1, j1)
     _assert_ingested_in_isolation(v2, j2)
-    assert fake_ppstructure.calls >= 10  # 5 slides x 2 videos actually went through the engine
+    # 5 slides x 2 videos went through the engine exactly once each: the OCR and figure
+    # stages share one inference per keyframe even with two jobs interleaving.
+    assert fake_ppstructure.calls == 10
