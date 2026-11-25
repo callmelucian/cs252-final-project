@@ -19,6 +19,12 @@ export interface VideoPreviewProps {
 
 type EntriesView = 'matched' | 'all';
 
+// Proportional time mapping (segment timeline squeezed onto a shorter media file) is a
+// demo aid for mock segments over a short test clip. With the real backend, segment
+// times come from the media itself, so a mismatch is a bug to surface, not to hide.
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
+const DURATION_MISMATCH_TOLERANCE_S = 5;
+
 /** Id of the entry whose [start, end) window contains `secs`, or null. */
 function entryIdAt(list: TimestampEntry[], secs: number): string | null {
   const found = list.find((e) => secs >= e.seconds && secs < (e.endSeconds ?? e.seconds + 60));
@@ -100,9 +106,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     try {
       const vidDur = videoRef.current.duration;
       if (!isNaN(vidDur) && vidDur > 0) {
-        // If physical video is shorter than the lecture timeline (e.g. test clip with mock segments),
-        // map proportionally so the video element does not seek past EOF and reset
-        if (vidDur < totalSeconds - 5) {
+        if (USE_MOCK && vidDur < totalSeconds - DURATION_MISMATCH_TOLERANCE_S) {
           const ratio = Math.max(0, Math.min(1, secs / totalSeconds));
           videoRef.current.currentTime = Math.min(Math.max(0, vidDur - 0.1), ratio * vidDur);
         } else {
@@ -254,8 +258,8 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     if (videoRef.current) {
       const vidDur = videoRef.current.duration;
       let sec = 0;
-      if (!isNaN(vidDur) && vidDur > 0 && vidDur < totalSeconds - 5) {
-        // Short test clip: map proportional video time back to lecture timeline
+      if (USE_MOCK && !isNaN(vidDur) && vidDur > 0 && vidDur < totalSeconds - DURATION_MISMATCH_TOLERANCE_S) {
+        // Mock demo only: map proportional video time back to the segment timeline
         const ratio = videoRef.current.currentTime / vidDur;
         sec = Math.floor(ratio * totalSeconds);
       } else {
@@ -274,6 +278,16 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     if (videoRef.current && videoRef.current.duration && !isNaN(videoRef.current.duration)) {
       const vidDur = Math.floor(videoRef.current.duration);
       if (vidDur > totalSeconds) {
+        setTotalSeconds(vidDur);
+      } else if (!USE_MOCK && vidDur < totalSeconds - DURATION_MISMATCH_TOLERANCE_S) {
+        // The media is the source of truth for playback; report the mismatch instead of
+        // silently rescaling every seek.
+        console.warn(
+          `Segment timeline (${formatTime(totalSeconds)}) is longer than the video (${formatTime(vidDur)}) for "${video?.title}".`
+        );
+        onToast(
+          `⚠️ Slide timeline (${formatTime(totalSeconds)}) is longer than the video (${formatTime(vidDur)}); later segments may be unreachable.`
+        );
         setTotalSeconds(vidDur);
       }
     }
