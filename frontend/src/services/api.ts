@@ -108,10 +108,21 @@ export interface BackendSearchResponse {
 }
 
 export const videoApi = {
-  // List all uploaded videos
+  // List all uploaded videos: the endpoint is paginated (max 100 per page), so fetch
+  // every page instead of silently showing only the first one.
   async listVideos(): Promise<BackendVideoListResponse> {
-    const res = await apiClient.get<BackendVideoListResponse>('/videos');
-    return res.data;
+    const pageSize = 100;
+    const items: BackendVideoListItem[] = [];
+    let total = 0;
+    for (let offset = 0; ; offset += pageSize) {
+      const res = await apiClient.get<BackendVideoListResponse>('/videos', {
+        params: { limit: pageSize, offset },
+      });
+      total = res.data.total;
+      items.push(...res.data.items);
+      if (res.data.items.length < pageSize || items.length >= total) break;
+    }
+    return { total, items };
   },
 
   // Get single video details with segments breakdown
