@@ -699,22 +699,25 @@ class PipelineOrchestrator:
         # Dense query vector generated from embedder stage
         query_text = query_schema.topic or req.query
         embed_dim = getattr(self.embedder, "dimension", 768)
-        emb_record = await self.embedder.process(text=query_text, dimension=embed_dim)
+        # The embedder (a SigLIP2 forward pass) and the index loads below are blocking;
+        # run them in worker threads so a search does not stall the server's event loop.
+        emb_record = await asyncio.to_thread(
+            _run_in_worker_thread, self.embedder.process, text=query_text, dimension=embed_dim
+        )
         query_vec = np.array(emb_record.embedding, dtype=np.float32)
 
-        for vid in video_ids:
-            lexical_hits = await self.lexical_search.process(
-                query=req.query,
-                video_id=vid,
-                top_k=pool_size,
-            )
-            dense_hits = await self.dense_search.process(
-                query_vector=query_vec,
-                video_id=vid,
-                top_k=pool_size,
-            )
-            all_lexical_hits.extend(lexical_hits)
-            all_dense_hits.extend(dense_hits)
+        def _retrieve_all():
+            async def _inner():
+                lex, dense = [], []
+                for vid in video_ids:
+                    lex.extend(await self.lexical_search.process(query=req.query, video_id=vid, top_k=pool_size))
+                    dense.extend(await self.dense_search.process(query_vector=query_vec, video_id=vid, top_k=pool_size))
+                return lex, dense
+            return asyncio.run(_inner())
+
+        lexical_hits, dense_hits = await asyncio.to_thread(_retrieve_all)
+        all_lexical_hits.extend(lexical_hits)
+        all_dense_hits.extend(dense_hits)
 
         if query_schema.temporal:
             allowed = self._segments_in_half(db, video_ids, query_schema.temporal)
