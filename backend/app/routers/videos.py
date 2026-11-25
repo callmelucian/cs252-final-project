@@ -9,10 +9,7 @@ from app.schemas.video import (
     VideoDetailResponse,
     ReindexResponse,
 )
-from app.schemas.job import ReprocessRequest, ReprocessResponse
-from app.schemas.common import PreprocessingMode
 from app.services.video_service import VideoService
-from app.services.job_service import JobService
 
 router = APIRouter(prefix="/videos", tags=["Videos"])
 
@@ -27,7 +24,6 @@ async def upload_video(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
-    mode: PreprocessingMode = Form(PreprocessingMode.BASIC),
     corpus_id: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
@@ -35,7 +31,6 @@ async def upload_video(
         db=db,
         file=file,
         title=title,
-        mode=mode,
         corpus_id=corpus_id,
         background_tasks=background_tasks,
     )
@@ -83,23 +78,14 @@ def delete_video(video_id: str, db: Session = Depends(get_db)):
     return None
 
 @router.post(
-    "/{video_id}/reprocess",
-    response_model=ReprocessResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Reprocess Video",
-    description="Trigger deep multimodal processing on a video originally indexed under basic mode.",
-)
-def reprocess_video(video_id: str, req: ReprocessRequest, db: Session = Depends(get_db)):
-    return JobService.reprocess_video(db=db, video_id=video_id, req=req)
-
-@router.post(
     "/{video_id}/reindex",
     response_model=ReindexResponse,
     status_code=status.HTTP_200_OK,
     summary="Reindex Video",
     description=(
         "Re-embed a video's stored segment text with the current embedder and rebuild its FAISS "
-        "and BM25 indices, without re-running segmentation/ASR/OCR (e.g. migrate 384-d indices to 768-d)."
+        "and BM25 indices, without re-running segmentation/ASR/OCR (e.g. migrate 384-d indices to 768-d). "
+        "This is the only rebuild endpoint (the former /reprocess endpoint and basic/deep modes were removed)."
     ),
 )
 async def reindex_video(video_id: str, db: Session = Depends(get_db)):

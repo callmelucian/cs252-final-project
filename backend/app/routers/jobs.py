@@ -11,7 +11,7 @@ router = APIRouter(prefix="/jobs", tags=["Jobs"])
     response_model=JobStatusResponse,
     status_code=status.HTTP_200_OK,
     summary="Get Job Status",
-    description="Poll the execution status of background indexing or reprocessing pipelines.",
+    description="Poll the execution status of a background ingestion (indexing) job.",
 )
 def get_job_status(job_id: str, db: Session = Depends(get_db)):
     return JobService.get_job_status(db=db, job_id=job_id)

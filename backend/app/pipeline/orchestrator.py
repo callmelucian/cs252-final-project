@@ -279,7 +279,6 @@ class PipelineOrchestrator:
         self,
         video_id: str,
         job_id: str,
-        mode: str = "basic",
         db_factory: Callable[[], Session] = SessionLocal,
     ) -> None:
         """
@@ -304,7 +303,7 @@ class PipelineOrchestrator:
             video_path = Path(video.file_path)
             keyframe_dir = KEYFRAMES_DIR / video_id
             logger.info(
-                f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Mode: '{mode}', Source: '{video_path.name}'"
+                f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Source: '{video_path.name}'"
             )
 
             def _stop_if_video_deleted(next_stage: str) -> None:

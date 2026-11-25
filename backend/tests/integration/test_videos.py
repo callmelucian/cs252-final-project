@@ -3,7 +3,7 @@ def test_upload_video(client):
     response = client.post(
         "/api/v1/videos/upload",
         files={"file": ("lecture_sample.mp4", file_content, "video/mp4")},
-        data={"title": "Test Lecture", "mode": "basic"},
+        data={"title": "Test Lecture"},
     )
     assert response.status_code == 202
     data = response.json()
@@ -28,7 +28,7 @@ def test_get_video_details_success(client):
     upload_res = client.post(
         "/api/v1/videos/upload",
         files={"file": ("test_details.mp4", b"content", "video/mp4")},
-        data={"title": "Detail Video", "mode": "basic"},
+        data={"title": "Detail Video"},
     )
     video_id = upload_res.json()["video_id"]
 
@@ -65,24 +65,17 @@ def test_delete_video_not_found(client):
     response = client.delete("/api/v1/videos/vid_unknown")
     assert response.status_code == 404
 
-def test_reprocess_video(client):
-    # Upload video
+def test_reprocess_endpoint_is_removed(client):
+    """Rebuilds go through /reindex; the old /reprocess endpoint and its modes are gone."""
     upload_res = client.post(
         "/api/v1/videos/upload",
         files={"file": ("reprocess_test.mp4", b"dummy", "video/mp4")},
         data={"title": "Reprocess Target"},
     )
+    assert "mode" not in upload_res.json()
     video_id = upload_res.json()["video_id"]
-
-    response = client.post(
-        f"/api/v1/videos/{video_id}/reprocess",
-        json={"mode": "deep"},
-    )
-    assert response.status_code == 202
-    data = response.json()
-    assert data["video_id"] == video_id
-    assert data["job_id"].startswith("job_")
-    assert data["status"] == "queued"
+    response = client.post(f"/api/v1/videos/{video_id}/reprocess", json={"mode": "deep"})
+    assert response.status_code in (404, 405)
 
 
 def test_list_videos_includes_latest_job(client):

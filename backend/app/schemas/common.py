@@ -2,10 +2,6 @@ from enum import Enum
 from pydantic import BaseModel
 from typing import Optional
 
-class PreprocessingMode(str, Enum):
-    BASIC = "basic"
-    DEEP = "deep"
-
 class VideoStatus(str, Enum):
     PROCESSING = "processing"
     READY = "ready"

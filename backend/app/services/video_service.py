@@ -18,7 +18,7 @@ from app.schemas.video import (
     SegmentSummary,
     ReindexResponse,
 )
-from app.schemas.common import JobStage, PreprocessingMode, VideoStatus
+from app.schemas.common import JobStage, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
 from app.services.metadata_extractor import MetadataExtractor
 
@@ -30,7 +30,6 @@ class VideoService:
         db: Session,
         file: UploadFile,
         title: Optional[str] = None,
-        mode: PreprocessingMode = PreprocessingMode.BASIC,
         corpus_id: Optional[str] = None,
         background_tasks: Optional[BackgroundTasks] = None,
     ) -> VideoUploadResponse:
@@ -75,11 +74,9 @@ class VideoService:
         )
         db.add(video)
 
-        mode_str = mode.value if hasattr(mode, "value") else str(mode)
         job = JobModel(
             id=job_id,
             video_id=video_id,
-            mode=mode_str,
             status="queued",
             progress_percent=0,
             detail_message="Video uploaded. Waiting for preprocessing pipeline.",
@@ -91,18 +88,17 @@ class VideoService:
         db.refresh(job)
 
         if background_tasks is not None:
-            background_tasks.add_task(run_mock_pipeline, video_id=video.id, job_id=job.id, mode=mode_str)
+            background_tasks.add_task(run_mock_pipeline, video_id=video.id, job_id=job.id)
 
         logger.info(
             f"Video uploaded: id='{video.id}', title='{video.title}', size={meta.file_size_bytes}B, "
-            f"duration={meta.duration:.2f}s, job='{job.id}', mode='{mode_str}'"
+            f"duration={meta.duration:.2f}s, job='{job.id}'"
         )
 
         return VideoUploadResponse(
             video_id=video.id,
             title=video.title,
             job_id=job.id,
-            mode=mode,
             status="queued",
             message="Video uploaded successfully. Offline preprocessing initiated.",
         )

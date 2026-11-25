@@ -1,13 +1,12 @@
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
-from app.schemas.common import JobStage, PreprocessingMode, VideoStatus
+from app.schemas.common import JobStage, VideoStatus
 
 class VideoUploadResponse(BaseModel):
     video_id: str
     title: str
     job_id: str
-    mode: PreprocessingMode
     status: str
     message: str
 

@@ -61,7 +61,6 @@ export interface BackendUploadResponse {
   video_id: string;
   title: string;
   job_id: string;
-  mode: 'basic' | 'deep';
   status: string;
   message: string;
 }
@@ -125,11 +124,10 @@ export const videoApi = {
   },
 
   // Upload video file
-  async uploadVideo(file: File, title?: string, mode: 'basic' | 'deep' = 'basic'): Promise<BackendUploadResponse> {
+  async uploadVideo(file: File, title?: string): Promise<BackendUploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
     if (title) formData.append('title', title);
-    formData.append('mode', mode);
 
     const res = await apiClient.post<BackendUploadResponse>('/videos/upload', formData, {
       headers: {
