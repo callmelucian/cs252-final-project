@@ -43,9 +43,9 @@ The system is designed around the key observation that **lecture videos have pie
 flowchart TB
     subgraph Client["Frontend Client (Port 3000)"]
         UI["React SPA (Vite + TypeScript)"]
-        Player["Video Player (Video.js)"]
-        SearchUI["Prompt and Query Interface"]
-        Timeline["Slide Segment Timeline"]
+        Player["Video Preview (native HTML5 video)"]
+        SearchUI["Search Layout (VideoSearchLayout)"]
+        Timeline["Segment / Matched Moments Panel"]
     end
 
     subgraph Gateway["Reverse Proxy & Media Server"]
@@ -54,7 +54,7 @@ flowchart TB
 
     subgraph BackendApp["Backend Application Server (FastAPI :8000)"]
         API["FastAPI /api/v1"]
-        VideoCtrl["Video and Corpus Router"]
+        VideoCtrl["Video, Corpus and Metadata Routers"]
         JobCtrl["Job Status Router"]
         SearchCtrl["Search and Retrieval Router"]
         MediaCtrl["Media Streaming Router"]
@@ -71,7 +71,7 @@ flowchart TB
         FS_Keyframes["Keyframe Image Storage (keyframes)"]
         MetaDB["Metadata Database (SQLite WAL mode)"]
         DenseIndex["Dense Vector Index (FAISS IndexFlatIP)"]
-        LexIndex["Lexical Keyword Index (BM25Plus / FTS5)"]
+        LexIndex["Lexical Keyword Index (BM25Plus)"]
     end
 
     UI -->|HTTP Requests| Nginx
@@ -112,37 +112,42 @@ The frontend is built as a single-page application (SPA) focused on responsive l
 ### 3.1 Component Hierarchy & Layout
 
 ```text
-App
-├── Navbar (App branding, corpus selector, upload modal trigger)
-├── MainContent
-│   ├── LeftPanel: Video Navigation & Playback
-│   │   ├── VideoPlayerView (HTML5/Video.js container with custom controls)
-│   │   ├── SegmentTimelineBar (Interactive slide segments bar beneath the player)
-│   │   └── CurrentSlideInfoCard (Active slide OCR snippet, detected figures, time span)
-│   └── RightPanel: Search & Intelligence
-│       ├── SearchBar (Natural-language prompt input + filter options)
-│       ├── QueryAnalysisBadge (Displays parsed topic, target figure, on-screen text)
-│       └── SearchResultsList
-│           ├── SearchHitCard (Rank, timestamp, confidence badge, matched modalities)
-│           │   ├── KeyframeThumbnailPreview (Clickable thumbnail to jump video time)
-│           │   └── MatchExplanation (Reasoning why this moment matched the prompt)
-│           └── EmptyStateView ("No confident match found" fallback)
-└── UploadModal (File drag-and-drop, title input, basic vs. deep mode selector, progress bar)
+App (src/App.tsx: video list state, job pollers, search, screen routing)
+├── Input screen
+│   ├── VideoList (src/components/VideoList.tsx)
+│   │   ├── UPLOAD VIDEO button (.mp4 / .mkv / .mov / .webm file picker)
+│   │   ├── Select all + per-video checkboxes (only `ready` videos can be checked)
+│   │   └── Video rows (title, duration, or job stage + progress % + progress bar,
+│   │       failed badge with the error, delete button)
+│   └── VideoSearchLayout (src/components/VideoSearchLayout.tsx)
+│       ├── Query box (searches every checked, ready video)
+│       ├── Staged waiting state while the search runs
+│       └── Ranked result cards (keyframe thumbnail, timestamp, confidence,
+│           reason, slide/speech snippets, OCR / Audio / Visual pills)
+└── Preview screen
+    └── VideoPreview (src/components/VideoPreview.tsx)
+        ├── Native HTML5 <video> with custom play/scrub/volume controls
+        └── Right panel: "Slide Segments" (all segments, when opened from the list)
+            or "Matched Moments" (search hits, when opened from a result) with a toggle
 ```
+
+All HTTP calls go through `src/services/api.ts` (axios). There is no chat UI, upload modal or
+Video.js player.
 
 ### 3.2 State Management & User Flows
 
 1. **Video Ingestion Flow**:
-   - User drops a lecture video (`.mp4`, `.mkv`, `.webm`) into the upload dialog.
-   - Client sends multipart request `POST /api/v1/videos/upload`.
-   - Receives `202 Accepted` with `job_id`.
-   - React activates a polling hook (`useJobPolling`) querying `GET /api/v1/jobs/{job_id}` every 2 seconds.
-   - Status updates are rendered dynamically (`segmenting` $\rightarrow$ `transcribing` $\rightarrow$ `ocr` $\rightarrow$ `completed`).
+   - User picks a lecture video (`.mp4`, `.mkv`, `.mov`, `.webm`); the row appears immediately as processing.
+   - Client sends multipart `POST /api/v1/videos/upload` and receives `202 Accepted` with `job_id`.
+   - `App.tsx` starts one poller per video (`GET /api/v1/jobs/{job_id}` every 2 s), stored in a ref `Map` and cleared on completion, failure, deletion and unmount.
+   - The row shows the stage (`queued` → `segmenting` → `transcribing` → `ocr` → `indexing` → `completed`) and `progress_percent`.
+   - Upload/indexing failures mark the video `failed` and show an error toast (local fallback only with `VITE_USE_MOCK=1`).
+   - After a page reload, `GET /api/v1/videos` returns `latest_job` per video and polling resumes for videos still processing.
 
 2. **Search & Retrieval Flow**:
    - User types a query (e.g., *"bar graph of VGG-19 compared with 6 other models"*).
-   - Client issues `POST /api/v1/search`.
-   - Response renders the decomposed `parsed_schema` for query transparency and the ranked list of `SearchHit` items.
+   - Client issues `POST /api/v1/search` with `target: {type: "videos", ids: [...checked ready videos]}` (or `type: "video"` for one).
+   - Hits from all searched videos are ranked together; clicking one opens the preview on "Matched Moments" and seeks to it.
 
 ### 3.3 Media Player & Timeline Synchronization
 
@@ -155,7 +160,8 @@ App
     }
   };
   ```
-- **Byte-Range Streaming**: Communicates with `/api/v1/media/videos/{video_id}` using standard HTTP `Range` headers, ensuring instantaneous seeking without buffering the entire lecture.
+- **Byte-Range Streaming**: Communicates with `/api/v1/media/videos/{video_id}` using standard HTTP `Range` headers (`206`; `416` for unsatisfiable ranges), ensuring instantaneous seeking without buffering the entire lecture.
+- **Real media time**: seeks use the media's own seconds. If the segment timeline is longer than the media, the timeline is clamped and a warning toast is shown (proportional mapping is used only in mock mode).
 
 ---
 
@@ -167,30 +173,33 @@ The backend is organized into decoupled layers to keep API response times fast w
 
 ```text
 backend/
-├── main.py                  # Entry point, CORS setup, router registration, DB table creation
+├── main.py                  # Entry point, CORS (CORS_ORIGINS), router registration, table creation + migrations, model preload
 ├── app/
-│   ├── core/                # Core configurations
-│   │   ├── database.py      # SQLite connection engine, session factory, runtime directories
-│   │   └── search_index.py  # SearchIndexManager (FAISS dense + BM25Plus lexical indices)
-│   ├── models/              # SQLAlchemy database ORM entities
-│   │   └── db_models.py     # CorpusModel, VideoModel, SegmentModel, JobModel
-│   ├── schemas/             # Pydantic data transfer models (Request/Response contracts)
-│   │   ├── common.py        # Enums (PreprocessingMode, VideoStatus, JobStage, FigureType)
-│   │   ├── video.py         # Video upload, listing, and detailed segment response schemas
-│   │   ├── corpus.py        # Corpus creation and list schemas
-│   │   ├── job.py           # Background job status and reprocess schemas
-│   │   └── search.py        # Search request, parsed query schema, and search hit schemas
-│   ├── routers/             # Controllers (HTTP Endpoint Handlers)
-│   │   ├── videos.py        # /videos (upload, list, details, delete, reprocess)
-│   │   ├── corpora.py       # /corpora (create, list collections)
-│   │   ├── jobs.py          # /jobs (poll asynchronous task progress)
-│   │   ├── search.py        # /search (execute prompt query)
+│   ├── core/
+│   │   ├── database.py      # SQLite engine/session, storage dirs, lightweight column migrations
+│   │   ├── paths.py         # Relative <-> absolute media paths (portable across Windows/Docker)
+│   │   ├── search_index.py  # SearchIndexManager (FAISS IndexFlatIP dense + BM25Plus lexical)
+│   │   ├── text_tokenizer.py# Shared tokenizer (stopwords, light stemming) for BM25 + relevance gate
+│   │   └── logging_config.py
+│   ├── models/db_models.py  # CorpusModel, VideoModel, SegmentModel, JobModel
+│   ├── schemas/             # Pydantic contracts: common (enums), video, corpus, job, search,
+│   │                        # metadata (canonical metadata.json), pipeline (stage I/O records)
+│   ├── routers/
+│   │   ├── videos.py        # /videos (upload, list, details, delete, reindex)
+│   │   ├── metadata.py      # /videos/{id}/metadata, /metadata/extract, /metadata/export, /metadata/import (admin-gated)
+│   │   ├── corpora.py       # /corpora (create, list)
+│   │   ├── jobs.py          # /jobs/{job_id} (poll ingestion progress)
+│   │   ├── search.py        # /search (async; one video, several videos or a corpus)
 │   │   └── media.py         # /media (byte-range video streaming, keyframe images)
-│   └── services/            # Business logic orchestration
-│       ├── video_service.py # Video persistence and metadata retrieval
-│       ├── corpus_service.py# Collection management
-│       ├── job_service.py   # Job tracking and status lifecycle
-│       └── search_service.py# Hybrid search coordination and ranking
+│   ├── services/            # Business logic used by the routers
+│   │   ├── video_service.py, corpus_service.py, job_service.py, search_service.py
+│   │   ├── metadata_service.py, metadata_extractor.py (OpenCV stream metadata)
+│   │   └── mock_pipeline.py # Background-task adapter that runs the orchestrator
+│   └── pipeline/            # Pluggable ML pipeline (one abstract base class per stage)
+│       ├── orchestrator.py  # PipelineOrchestrator: ingestion, reindex, search
+│       ├── ingestion/       # segmenter, asr, ocr, figures, embedder
+│       └── retrieval/       # intent_parser, retrievers, ranker, verifier
+└── tests/                   # unit / integration / e2e (pytest, mock stages)
 ```
 
 ### 4.2 Asynchronous Job Orchestration
@@ -219,8 +228,9 @@ sequenceDiagram
 
     Queue->>Worker: Start offline processing pipeline
     Worker->>DB: Update JobModel (segmenting 20%)
-    Worker->>DB: Update JobModel (transcribing 50%)
-    Worker->>DB: Update JobModel (indexing 90%)
+    Worker->>DB: Update JobModel (transcribing 40%)
+    Worker->>DB: Update JobModel (ocr 60%: OCR + figures per slide)
+    Worker->>DB: Update JobModel (indexing 95%)
     Worker->>DB: Complete JobModel (completed 100%)
 ```
 
@@ -228,64 +238,51 @@ sequenceDiagram
 
 ### 4.3 Offline Processing & Indexing Pipeline
 
-Every uploaded lecture is segmented into discrete slide units:
+Every uploaded lecture is segmented into discrete slide units (`app/pipeline/orchestrator.py`,
+`run_ingestion_pipeline`). Each stage has a mock implementation (`USE_REAL_*=0`) and a real one:
 
 ```mermaid
 flowchart LR
-    V["Raw Video File"] --> S1["1. Frame Sampler (1 fps)"]
-    S1 --> S2["2. Slide Transition Detector"]
-    S2 --> S3["3. Keyframe Extraction & Hash"]
-
-    S2 --> P1["Parallel A: ASR (Whisper)"]
-    S3 --> P2["Parallel B: OCR (EasyOCR)"]
-    S3 --> P3["Parallel C: Figure Detector"]
+    V["Raw Video File"] --> S1["1. Slide Segmenter (PySceneDetect ContentDetector + dHash64)"]
+    V --> P1["2. ASR (faster-whisper, word timestamps)"]
+    S1 --> P2["3+4. Per slide: OCR + formulas and figure layout (PP-StructureV3, one inference)"]
 
     P1 --> FUSE["Segment Synthesis"]
     P2 --> FUSE
-    P3 --> FUSE
 
-    FUSE --> EMB["4. Multimodal Embeddings"]
+    FUSE --> EMB["5. SigLIP2 embeddings (768-d, text + keyframe)"]
     EMB --> D_IDX["FAISS Dense Index"]
     FUSE --> L_IDX["BM25Plus Lexical Index"]
     FUSE --> SQL["SQLite Database"]
 ```
 
-1. **Frame Sampling**: Video is sampled at ~1 fps to capture visual changes without redundant frame processing.
-2. **Slide Transition Detection**: Calculates structural similarity / pixel histogram differences across consecutive frames to detect slide changes.
-3. **Keyframe Selection & Hashing**: Picks a representative keyframe for each segment and computes `keyframe_hash` to identify recurring slides (e.g., agenda, recaps).
-4. **Speech-to-Text (ASR)**: Whisper generates word-level timestamps `(word, timestamp)` which are partitioned into the corresponding slide time windows `[start_time, end_time]`.
-5. **Optical Character Recognition (OCR)**: Extracts visible headings, bullet points, and code lines from keyframes.
-6. **Figure Detection**: Detects regions representing charts, diagrams, tables, equations, and code blocks with bounding boxes and color palettes.
-7. **Embedding & Dual Indexing**: Encodes OCR text, speech, and keyframes into dense vectors and populates FAISS and BM25Plus.
-
----
+1. **Slide segmentation** (runs concurrently with ASR): PySceneDetect `ContentDetector` on frames sampled at `sample_fps`; one keyframe per segment is grabbed 1 s before its end (full resolution) and hashed with a 64-bit dHash (`keyframe_hash`).
+2. **Speech-to-Text (ASR)**: faster-whisper (`ASR_MODEL`, default `small`) produces word-level timestamps, partitioned into each slide's `[start_time, end_time]`. A slide with no words keeps an empty transcript.
+3. **OCR + formulas**: PP-StructureV3 (`PP-OCRv6_small_det/rec`, `PP-FormulaNet_plus-S/L`) extracts slide text and LaTeX formulas. A slide whose dHash is within `OCR_REUSE_MAX_HAMMING` bits of the previous slide reuses its results.
+4. **Figure detection**: layout boxes labelled chart/table/image/diagram from the same PP-StructureV3 inference (OCR and figures run back to back per slide and share one cached result).
+5. **Embedding & dual indexing**: SigLIP2 (`google/siglip2-base-patch16-224`, 768-d) embeds the slide text and keyframe; FAISS and BM25Plus indices are rebuilt per video. Canonical `metadata.json` is exported.
 
 ### 4.4 Online Search & Multi-Modal Retrieval Engine
 
 ```mermaid
 flowchart TD
-    Prompt["User Prompt Query"] --> Parse["1. Query Decomposition (QuerySchema)"]
-    Parse --> Filter["2. Hard Constraint Filtering"]
-    
-    Filter --> DenseLookup["Dense Vector Search (FAISS)"]
-    Filter --> LexLookup["Lexical Search (BM25Plus)"]
-
-    DenseLookup --> ScoreFusion["3. Multi-Modal Score Fusion"]
-    LexLookup --> ScoreFusion
-    
-    ScoreFusion --> Dedup["4. Deduplication & Temporal Resolution"]
-    
-    Dedup --> VLM{"5. VLM Verify?"}
-    VLM -->|Yes| ReRank["Re-rank top-K candidates"]
+    Prompt["User Prompt Query"] --> Parse["1. Rule-based intent parsing (QuerySchema)"]
+    Parse --> DenseLookup["Dense Vector Search (FAISS, SigLIP2 query embedding)"]
+    Parse --> LexLookup["Lexical Search (BM25Plus)"]
+    DenseLookup --> Temporal["2. Temporal filter (only when 'first/second half' is asked)"]
+    LexLookup --> Temporal
+    Temporal --> ScoreFusion["3. Score fusion + relevance gate + boosts"]
+    ScoreFusion --> VLM{"4. Verify?"}
+    VLM -->|Yes| Verify["Gemini batch verification in rounds"]
     VLM -->|No| Output["Return Ranked SearchHit List"]
-    ReRank --> Output
+    Verify --> Output
 ```
 
-- **Query Decomposition**: Parses freeform natural language into structured constraints (`QuerySchema`).
-- **Constraint Filtering**: Quickly narrows candidate segments (e.g. discarding slides with no charts when a chart is explicitly requested).
-- **Score Fusion**: Combines dense vector similarity (conceptual match) with lexical BM25 scores (exact keywords/names) and visual attribute matches.
-- **Deduplication**: Merges slides sharing identical keyframe hashes so repeated agenda slides do not flood top results.
-- **VLM Verification**: Optionally confirms top candidate keyframes using a multimodal vision model before final response generation.
+- **Intent parsing**: `topic` (prompt minus parsed constraints), quoted `on_screen_text`, `figure_type`, and `temporal` (`first half` / `second half`, from explicit phrases only).
+- **Temporal filter**: keeps segments whose midpoint lies in the requested half of their video.
+- **Score fusion and relevance gate**: BM25 + 2 × dense cosine; segments must pass the content-word gate (see `docs/pipeline-models-and-hyperparameters.md`); figure-type matches ×1.20, quoted on-screen text matches ×1.25. Lexical hits are attributed to `ocr` and/or `asr` by which text holds the query terms; dense/figure matches to `visual`.
+- **Verification**: candidates are verified by the Gemini model ladder in batches, for at most `SEARCH_MAX_VERIFY_ROUNDS` rounds.
+- **Not implemented**: hard constraint filtering (figure type only boosts) and keyframe-hash deduplication of repeated slides.
 
 ---
 
@@ -295,7 +292,7 @@ flowchart TD
 
 | Storage Component | Technology | File / Path Location | Description |
 | :--- | :--- | :--- | :--- |
-| **Media Blobs** | Local Filesystem | `backend/uploads/`<br>`backend/media/`<br>`backend/keyframes/` | Raw lecture video uploads, processed video clips, and extracted slide keyframe JPEG images. |
+| **Media Blobs** | Local Filesystem | `backend/uploads/`<br>`backend/keyframes/` | Raw lecture video uploads and extracted slide keyframe JPEG images. Their DB paths are stored relative to these folders. |
 | **Relational Metadata** | SQLite (WAL mode) | `backend/data/lecture_nav.db` | Structured database storing corpora, videos, segment timelines, OCR text, ASR transcripts, and job tracking records. |
 | **Vector Similarity Index** | FAISS CPU (`IndexFlatIP`) | `backend/indices/{index_name}/dense.faiss` | L2-normalized embeddings for fast cosine similarity search across slide and speech vectors. |
 | **Lexical Keyword Index** | BM25Plus (`rank_bm25`) | `backend/indices/{index_name}/metadata.json` | Tokenized inverted text representation for exact keyword, acronym, and code identifier matching. |
@@ -320,10 +317,12 @@ erDiagram
         string corpus_id FK
         string title
         string filename
-        string file_path
+        string file_path "relative to UPLOADS_DIR"
         float duration
         string resolution
         float fps
+        int frame_count
+        int file_size_bytes
         string status
         int slide_count
         datetime created_at
@@ -337,9 +336,11 @@ erDiagram
         float start_time
         float end_time
         string keyframe_hash
-        string keyframe_path
+        string keyframe_path "relative to KEYFRAMES_DIR"
         text ocr_text
+        text ocr_json
         text asr_transcript
+        text asr_words_json
         boolean has_figures
         text figures_json
     }
@@ -347,7 +348,7 @@ erDiagram
     JOBS {
         string id PK
         string video_id FK
-        string mode
+        string mode "legacy, unused"
         string status
         int progress_percent
         text detail_message
@@ -360,9 +361,11 @@ erDiagram
 ### 5.3 Hybrid Search Indices (FAISS + BM25Plus)
 
 The `SearchIndexManager` unifies dense and sparse indexing:
-- **FAISS `IndexFlatIP`**: Embeddings from `SentenceTransformers` (384 dimensions) are normalized such that inner product equals cosine similarity.
+- **FAISS `IndexFlatIP`**: SigLIP2 embeddings (768 dimensions) are L2-normalized so inner product equals cosine similarity. Indices built with another dimension (old 384-d MiniLM indices) are detected and rebuilt with `POST /api/v1/videos/{id}/reindex` or `backend/scripts/reindex.py`.
 - **BM25Plus**: Overcomes the short-document score penalty of standard BM25, ensuring that concise slide headlines or short speech segments receive balanced ranking.
-- **Persistence**: Indices and document token metadata are stored per-video or per-corpus in `backend/indices/` and loaded automatically on startup.
+- **Persistence**: Indices and document token metadata are stored per video in `backend/indices/<video_id>/` and loaded when a search touches that video.
+
+`frame_count`, `file_size_bytes`, `ocr_json` and `asr_words_json` were added after the first schema; `run_schema_migrations` (`app/core/database.py`) adds them to existing SQLite files. There is no SQLite FTS5 index.
 
 ---
 
@@ -382,6 +385,7 @@ flowchart LR
         V_Media["./backend/media -> /app/media"]
         V_Keyframes["./backend/keyframes -> /app/keyframes"]
         V_Indices["./backend/indices -> /app/indices"]
+        V_Cache["./backend/cache -> /app/cache (PaddleX models)"]
     end
 
     BE_Container --- V_Data
@@ -389,8 +393,9 @@ flowchart LR
     BE_Container --- V_Media
     BE_Container --- V_Keyframes
     BE_Container --- V_Indices
+    BE_Container --- V_Cache
 ```
 
 - **Frontend Container**: Multi-stage Docker build producing an optimized Nginx image serving static React assets and proxying API traffic.
-- **Backend Container**: Python 3.12-slim container with pre-installed OpenCV/FFmpeg shared libraries, running Uvicorn.
+- **Backend Container**: Python 3.12-slim container with pre-installed OpenCV/FFmpeg shared libraries, running Uvicorn. It reserves all NVIDIA GPUs (`deploy.resources.reservations.devices`); ASR/OCR fall back to CPU when none is usable.
 - **Data Persistence**: Host-mounted volumes ensure SQLite database records, uploaded video binaries, keyframe snapshots, and FAISS indices persist across container rebuilds.
