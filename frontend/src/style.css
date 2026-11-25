@@ -514,6 +514,21 @@ html, body {
   background: rgba(255, 255, 255, 0.04);
 }
 
+.video-progress-track {
+  margin-top: 4px;
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.video-progress-fill {
+  height: 100%;
+  background: rgba(255, 255, 255, 0.75);
+  transition: width 0.4s ease;
+}
+
 .control-btn.remove-btn {
   background: rgba(255, 255, 255, 0.03);
 }

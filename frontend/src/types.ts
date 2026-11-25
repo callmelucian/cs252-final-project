@@ -1,5 +1,16 @@
 export type VideoProcessingStatus = 'ready' | 'processing' | 'failed' | 'queued';
 
+/** Backend ingestion job stage (GET /api/v1/jobs/{job_id} -> status). */
+export type JobStage =
+  | 'queued'
+  | 'segmenting'
+  | 'transcribing'
+  | 'ocr'
+  | 'figure_detection'
+  | 'indexing'
+  | 'completed'
+  | 'failed';
+
 export interface TimestampEntry {
   id: string;
   timestamp: string;
@@ -22,6 +33,12 @@ export interface VideoItem {
   selected?: boolean;
   status?: VideoProcessingStatus;
   jobId?: string;
+  /** Latest known ingestion progress while status is 'processing'. */
+  jobStage?: JobStage;
+  progressPercent?: number;
+  jobDetail?: string;
+  /** Why upload or indexing failed (status 'failed'). */
+  errorMessage?: string;
   entries?: TimestampEntry[];
 }
 

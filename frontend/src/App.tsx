@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { VideoItem, ActiveScreen, TimestampEntry, SearchHitItem } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { VideoList } from './components/VideoList';
 import { VideoSearchLayout } from './components/VideoSearchLayout';
 import { VideoPreview } from './components/VideoPreview';
-import { videoApi, type BackendSegmentSummary } from './services/api';
+import { videoApi, type BackendSegmentSummary, type BackendJobStatusResponse } from './services/api';
 
 // Demo/mock data is only used when explicitly enabled (VITE_USE_MOCK=1); otherwise the
 // UI always reflects the real backend, including its failures.
@@ -45,6 +45,12 @@ function mapBackendSegmentsToEntries(segments: BackendSegmentSummary[]): Timesta
   }));
 }
 
+const JOB_POLL_INTERVAL_MS = 2000;
+
+function isNotFound(err: unknown): boolean {
+  return (err as { response?: { status?: number } })?.response?.status === 404;
+}
+
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('input');
   const [videos, setVideos] = useState<VideoItem[]>(USE_MOCK ? INITIAL_VIDEOS : []);
@@ -70,41 +76,139 @@ export const App: React.FC = () => {
     }, 3000);
   };
 
-  // Initial Load: Fetch video list from backend if available
+  // Job pollers keyed by video id: one per processing video, cleared on completion,
+  // failure, deletion and unmount.
+  const pollersRef = useRef<Map<string, number>>(new Map());
+  const pollInFlightRef = useRef<Set<string>>(new Set());
+
+  const stopPolling = useCallback((videoId: string) => {
+    const intervalId = pollersRef.current.get(videoId);
+    if (intervalId !== undefined) {
+      window.clearInterval(intervalId);
+      pollersRef.current.delete(videoId);
+    }
+    pollInFlightRef.current.delete(videoId);
+  }, []);
+
+  useEffect(() => {
+    const pollers = pollersRef.current;
+    return () => {
+      pollers.forEach((intervalId) => window.clearInterval(intervalId));
+      pollers.clear();
+    };
+  }, []);
+
+  /** Apply a partial update to a video in the list and, if open, in the preview. */
+  const patchVideo = useCallback((videoId: string, patch: Partial<VideoItem>) => {
+    setVideos((prev) => prev.map((v) => (v.id === videoId ? { ...v, ...patch } : v)));
+    setSelectedVideo((prev) => (prev && prev.id === videoId ? { ...prev, ...patch } : prev));
+  }, []);
+
+  const startPolling = useCallback(
+    (videoId: string, jobId: string, title: string) => {
+      if (pollersRef.current.has(videoId)) return;
+
+      const tick = async () => {
+        if (pollInFlightRef.current.has(videoId)) return; // previous request still running
+        pollInFlightRef.current.add(videoId);
+        let statusRes: BackendJobStatusResponse;
+        try {
+          statusRes = await videoApi.getJobStatus(jobId);
+        } catch (err) {
+          pollInFlightRef.current.delete(videoId);
+          if (isNotFound(err)) {
+            stopPolling(videoId); // job (and usually the video) no longer exists
+          }
+          return; // transient error: keep polling
+        }
+        pollInFlightRef.current.delete(videoId);
+        if (!pollersRef.current.has(videoId)) return; // stopped (e.g. deleted) meanwhile
+
+        if (statusRes.status === 'completed') {
+          stopPolling(videoId);
+          const patch: Partial<VideoItem> = {
+            status: 'ready',
+            selected: true,
+            jobStage: 'completed',
+            progressPercent: 100,
+            jobDetail: statusRes.detail_message ?? undefined,
+          };
+          try {
+            const details = await videoApi.getVideoDetails(videoId);
+            patch.entries = mapBackendSegmentsToEntries(details.segments || []);
+            if (details.duration) {
+              patch.durationSecs = Math.floor(details.duration);
+              patch.duration = formatSecondsToTimeString(patch.durationSecs);
+            }
+          } catch (e) {
+            console.warn('Could not fetch segments upon job completion:', e);
+          }
+          patchVideo(videoId, patch);
+          showToast(`Lecture indexing ready: ${title}`);
+        } else if (statusRes.status === 'failed') {
+          stopPolling(videoId);
+          const reason = statusRes.error || statusRes.detail_message || 'Indexing failed';
+          patchVideo(videoId, {
+            status: 'failed',
+            selected: false,
+            jobStage: 'failed',
+            errorMessage: reason,
+          });
+          showToast(`❌ Indexing failed for "${title}": ${reason}`);
+        } else {
+          patchVideo(videoId, {
+            jobStage: statusRes.status,
+            progressPercent: statusRes.progress_percent,
+            jobDetail: statusRes.detail_message ?? undefined,
+          });
+        }
+      };
+
+      const intervalId = window.setInterval(tick, JOB_POLL_INTERVAL_MS);
+      pollersRef.current.set(videoId, intervalId);
+      void tick();
+    },
+    [patchVideo, stopPolling]
+  );
+
+  // Initial load: fetch the video list and resume polling for videos still being indexed.
   useEffect(() => {
     let isMounted = true;
     async function loadBackendVideos() {
       try {
         const res = await videoApi.listVideos();
-        if (isMounted && res.items && res.items.length > 0) {
-          const loadedVideos: VideoItem[] = res.items.map((item) => ({
-            id: item.video_id,
-            title: item.title,
-            duration: formatSecondsToTimeString(item.duration),
-            durationSecs: item.duration,
-            status: item.status,
-            selected: true,
-            entries: [],
-          }));
+        if (!isMounted || !res.items || res.items.length === 0) return;
+        const loadedVideos: VideoItem[] = res.items.map((item) => ({
+          id: item.video_id,
+          title: item.title,
+          duration: formatSecondsToTimeString(item.duration),
+          durationSecs: item.duration,
+          status: item.status,
+          selected: item.status === 'ready',
+          jobId: item.latest_job?.job_id,
+          jobStage: item.latest_job?.status,
+          progressPercent: item.latest_job?.progress_percent,
+          jobDetail: item.latest_job?.detail_message ?? undefined,
+          errorMessage: item.status === 'failed' ? item.latest_job?.error ?? undefined : undefined,
+          entries: [],
+        }));
 
-          const firstReady = loadedVideos.find((v) => v.status !== 'processing');
-          if (firstReady) {
-            setSelectedVideo(firstReady);
-          } else if (loadedVideos.length > 0) {
-            setSelectedVideo(loadedVideos[0]);
-          }
-
-          setVideos(loadedVideos);
-        }
+        setVideos(loadedVideos);
+        loadedVideos.forEach((v) => {
+          if (v.status === 'processing' && v.jobId) startPolling(v.id, v.jobId, v.title);
+        });
       } catch (err) {
-        console.warn('Backend not currently reachable. Operating in local mode:', err);
+        console.warn('Could not load the video list from the backend:', err);
+        if (isMounted && !USE_MOCK) {
+          showToast(`❌ Could not load lectures: ${describeApiError(err)}`);
+        }
       }
     }
     loadBackendVideos();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [startPolling]);
 
   // Video List Callbacks
   const handleSelectVideo = async (video: VideoItem) => {
@@ -179,6 +283,7 @@ export const App: React.FC = () => {
       showToast(`❌ Could not delete "${video.title}": ${describeApiError(err)}`);
       return;
     }
+    stopPolling(video.id);
     setVideos((prev) => prev.filter((v) => v.id !== video.id));
     if (selectedVideo?.id === video.id) {
       setSelectedVideo(null);
@@ -204,123 +309,71 @@ export const App: React.FC = () => {
     tempVideo.preload = 'metadata';
     tempVideo.src = URL.createObjectURL(file);
 
-    let initialDurationStr = 'Processing...';
-    let initialSecs = 0;
-
     tempVideo.onloadedmetadata = () => {
       URL.revokeObjectURL(tempVideo.src);
       const totalSecs = Math.floor(tempVideo.duration);
-      initialDurationStr = formatSecondsToTimeString(totalSecs);
-      initialSecs = totalSecs;
+      // The local id is replaced by the backend id once the upload returns; match either.
       setVideos((prev) =>
         prev.map((v) =>
-          v.id === localId
-            ? { ...v, duration: initialDurationStr, durationSecs: initialSecs }
+          (v.id === localId || v.file === file) && !v.durationSecs
+            ? { ...v, duration: formatSecondsToTimeString(totalSecs), durationSecs: totalSecs }
             : v
         )
       );
     };
+    tempVideo.onerror = () => URL.revokeObjectURL(tempVideo.src);
 
     const newVideo: VideoItem = {
       id: localId,
       title: cleanName,
-      duration: initialDurationStr,
+      duration: 'Uploading...',
       file,
-      selected: true,
+      selected: false,
       status: 'processing',
+      jobStage: 'queued',
+      progressPercent: 0,
+      jobDetail: 'Uploading video file...',
       entries: [],
     };
 
     setVideos((prev) => [newVideo, ...prev]);
     showToast(`Uploading: ${cleanName}`);
 
+    let assignedId: string;
+    let jobId: string;
     try {
-      const uploadRes = await videoApi.uploadVideo(file, cleanName, 'basic');
-      const assignedId = uploadRes.video_id || localId;
-      const jobId = uploadRes.job_id;
-
+      const uploadRes = await videoApi.uploadVideo(file, cleanName);
+      assignedId = uploadRes.video_id;
+      jobId = uploadRes.job_id;
+    } catch (err) {
+      if (USE_MOCK) {
+        // Demo mode only: keep the file as a locally playable video.
+        console.warn('Backend upload failed; keeping local video (VITE_USE_MOCK=1):', err);
+        setVideos((prev) =>
+          prev.map((v) => (v.id === localId ? { ...v, status: 'ready', selected: true } : v))
+        );
+        return;
+      }
+      const message = describeApiError(err);
+      console.error('Upload failed:', err);
       setVideos((prev) =>
         prev.map((v) =>
-          v.id === localId
-            ? { ...v, id: assignedId, jobId, status: 'processing' }
-            : v
+          v.id === localId ? { ...v, status: 'failed', selected: false, errorMessage: message } : v
         )
       );
-      if (selectedVideo?.id === localId) {
-        setSelectedVideo((prev) => (prev ? { ...prev, id: assignedId, jobId, status: 'processing' } : null));
-      }
-      showToast(`Uploaded to server. Indexing initiated...`);
-
-      if (jobId) {
-        const intervalId = window.setInterval(async () => {
-          try {
-            const statusRes = await videoApi.getJobStatus(jobId);
-            if (statusRes.status === 'completed') {
-              window.clearInterval(intervalId);
-
-              let fetchedEntries: TimestampEntry[] = [];
-              let durationSecs = initialSecs;
-              let durationStr = initialDurationStr;
-
-              try {
-                const details = await videoApi.getVideoDetails(assignedId);
-                fetchedEntries = mapBackendSegmentsToEntries(details.segments || []);
-                if (details.duration) {
-                  durationSecs = Math.floor(details.duration);
-                  durationStr = formatSecondsToTimeString(durationSecs);
-                }
-              } catch (e) {
-                console.warn('Could not fetch segments immediately upon job completion:', e);
-              }
-
-              setVideos((prev) =>
-                prev.map((v) =>
-                  v.id === assignedId
-                    ? {
-                        ...v,
-                        status: 'ready',
-                        selected: true,
-                        entries: fetchedEntries,
-                        duration: durationStr,
-                        durationSecs,
-                      }
-                    : v
-                )
-              );
-              if (selectedVideo?.id === assignedId || selectedVideo?.id === localId) {
-                setSelectedVideo((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        id: assignedId,
-                        status: 'ready',
-                        selected: true,
-                        entries: fetchedEntries,
-                        duration: durationStr,
-                        durationSecs,
-                      }
-                    : null
-                );
-              }
-              showToast(`Lecture indexing ready: ${cleanName}`);
-            } else if (statusRes.status === 'failed') {
-              window.clearInterval(intervalId);
-              setVideos((prev) =>
-                prev.map((v) => (v.id === assignedId ? { ...v, status: 'failed' } : v))
-              );
-              showToast(`Indexing failed for: ${cleanName}`);
-            }
-          } catch (e) {
-            // Keep polling
-          }
-        }, 2000);
-      }
-    } catch (err) {
-      console.warn('Backend upload failed or offline. Retaining local video mode:', err);
-      setVideos((prev) =>
-        prev.map((v) => (v.id === localId ? { ...v, status: 'ready', selected: true } : v))
-      );
+      showToast(`❌ Upload failed for "${cleanName}": ${message}`);
+      return;
     }
+
+    setVideos((prev) =>
+      prev.map((v) =>
+        v.id === localId
+          ? { ...v, id: assignedId, jobId, status: 'processing', jobStage: 'queued', progressPercent: 0 }
+          : v
+      )
+    );
+    showToast(`Uploaded to server. Indexing initiated...`);
+    startPolling(assignedId, jobId, cleanName);
   };
 
   // Search Engine Callbacks

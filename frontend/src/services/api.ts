@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { JobStage } from '../types';
 
 export const apiClient = axios.create({
   baseURL: '/api/v1',
@@ -7,6 +8,14 @@ export const apiClient = axios.create({
   },
   timeout: 30000,
 });
+
+export interface BackendVideoJobSummary {
+  job_id: string;
+  status: JobStage;
+  progress_percent: number;
+  detail_message?: string | null;
+  error?: string | null;
+}
 
 export interface BackendVideoListItem {
   video_id: string;
@@ -17,6 +26,8 @@ export interface BackendVideoListItem {
   corpus_id?: string;
   created_at: string;
   updated_at: string;
+  /** Most recent ingestion job; used to resume progress polling after a reload. */
+  latest_job?: BackendVideoJobSummary | null;
 }
 
 export interface BackendVideoListResponse {
@@ -58,7 +69,7 @@ export interface BackendUploadResponse {
 export interface BackendJobStatusResponse {
   job_id: string;
   video_id: string;
-  status: 'queued' | 'segmenting' | 'transcribing' | 'ocr' | 'figure_detection' | 'indexing' | 'completed' | 'failed';
+  status: JobStage;
   progress_percent: number;
   detail_message?: string;
   error?: string;

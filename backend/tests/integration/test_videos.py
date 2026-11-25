@@ -83,3 +83,18 @@ def test_reprocess_video(client):
     assert data["video_id"] == video_id
     assert data["job_id"].startswith("job_")
     assert data["status"] == "queued"
+
+
+def test_list_videos_includes_latest_job(client):
+    upload = client.post(
+        "/api/v1/videos/upload",
+        files={"file": ("latest_job.mp4", b"content", "video/mp4")},
+        data={"title": "Latest job"},
+    ).json()
+    items = client.get("/api/v1/videos", params={"limit": 100}).json()["items"]
+    item = next(i for i in items if i["video_id"] == upload["video_id"])
+    job = item["latest_job"]
+    assert job["job_id"] == upload["job_id"]
+    # TestClient runs the background ingestion before returning, so it has finished.
+    assert job["status"] == "completed"
+    assert job["progress_percent"] == 100

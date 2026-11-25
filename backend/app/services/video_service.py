@@ -13,11 +13,12 @@ from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
     VideoListItem,
+    VideoJobSummary,
     VideoDetailResponse,
     SegmentSummary,
     ReindexResponse,
 )
-from app.schemas.common import PreprocessingMode, VideoStatus
+from app.schemas.common import JobStage, PreprocessingMode, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
 from app.services.metadata_extractor import MetadataExtractor
 
@@ -123,6 +124,18 @@ class VideoService:
         total = query.count()
         videos = query.order_by(VideoModel.created_at.desc()).offset(offset).limit(limit).all()
 
+        # Latest job per listed video (one query), so clients can resume polling.
+        latest_jobs = {}
+        if videos:
+            jobs = (
+                db.query(JobModel)
+                .filter(JobModel.video_id.in_([v.id for v in videos]))
+                .order_by(JobModel.started_at.asc())
+                .all()
+            )
+            for j in jobs:
+                latest_jobs[j.video_id] = j  # ascending order: the last one wins
+
         items = []
         for v in videos:
             st = VideoStatus.READY
@@ -141,10 +154,24 @@ class VideoService:
                     corpus_id=v.corpus_id,
                     created_at=v.created_at,
                     updated_at=v.updated_at,
+                    latest_job=VideoService._job_summary(latest_jobs.get(v.id)),
                 )
             )
 
         return VideoListResponse(total=total, items=items)
+
+    @staticmethod
+    def _job_summary(job: Optional[JobModel]) -> Optional[VideoJobSummary]:
+        if job is None:
+            return None
+        stage = JobStage(job.status) if job.status in JobStage._value2member_map_ else JobStage.QUEUED
+        return VideoJobSummary(
+            job_id=job.id,
+            status=stage,
+            progress_percent=job.progress_percent or 0,
+            detail_message=job.detail_message,
+            error=job.error,
+        )
 
     @staticmethod
     def get_video(db: Session, video_id: str) -> VideoDetailResponse:
