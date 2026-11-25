@@ -61,11 +61,4 @@ export interface SearchHitItem {
   evidence?: ChatEvidence;
 }
 
-export interface ChatMessage {
-  id: string;
-  sender: 'user' | 'assistant';
-  text: string;
-  hits?: SearchHitItem[];
-}
-
 export type ActiveScreen = 'input' | 'preview';

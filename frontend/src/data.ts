@@ -1,9 +1,6 @@
-import type { VideoItem, ChatMessage, TimestampEntry, SearchHitItem } from './types';
+import type { VideoItem, SearchHitItem } from './types';
 
-export const DEFAULT_TIMESTAMP_ENTRIES: TimestampEntry[] = [];
-
+// Demo data shown only when VITE_USE_MOCK=1.
 export const INITIAL_VIDEOS: VideoItem[] = [];
 
 export const INITIAL_SEARCH_HITS: SearchHitItem[] = [];
-
-export const INITIAL_MESSAGES: ChatMessage[] = [];
