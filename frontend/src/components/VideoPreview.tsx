@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { PanelRightOpen, PanelRightClose, Maximize, Minimize } from 'lucide-react';
 import type { VideoItem } from '../types';
 import arrowLeftSvg from '../assets/arrow-left.svg';
 import playBadgeSvg from '../assets/play-badge.svg';
@@ -39,16 +40,96 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [isAdjustingVolume, setIsAdjustingVolume] = useState<boolean>(false);
   const prevVolumeRef = useRef<number>(1);
+  const volumeTimerRef = useRef<number | null>(null);
   const [activeCardIndex, setActiveCardIndex] = useState<number | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
+  const [isContentOpen, setIsContentOpen] = useState<boolean>(false);
+  const [areControlsVisible, setAreControlsVisible] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isDraggingScrubber, setIsDraggingScrubber] = useState<boolean>(false);
+
+  // Scrubber hover frame preview state
+  const [hoverState, setHoverState] = useState<{
+    visible: boolean;
+    pct: number;
+    seconds: number;
+    fallbackThumb?: string;
+    label?: string;
+  }>({ visible: false, pct: 0, seconds: 0 });
+  const [hasCapturedFrame, setHasCapturedFrame] = useState<boolean>(false);
 
   const pendingSeekRef = useRef<number | null>(initialSeekSeconds || 0);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const previewVideoRef = useRef<HTMLVideoElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const lastPreviewSeekAtRef = useRef<number>(0);
+  const isPreviewSeekingRef = useRef<boolean>(false);
+  const hideControlsTimeoutRef = useRef<number | null>(null);
   const progressTrackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const active = document.fullscreenElement === playerContainerRef.current;
+      setIsFullscreen(active);
+      if (active) {
+        setIsContentOpen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && playerContainerRef.current) {
+        await playerContainerRef.current.requestFullscreen();
+      } else if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.warn('Fullscreen toggle failed:', err);
+    }
+  };
+
+  const revealControls = () => {
+    setAreControlsVisible(true);
+    if (hideControlsTimeoutRef.current !== null) {
+      window.clearTimeout(hideControlsTimeoutRef.current);
+    }
+    hideControlsTimeoutRef.current = window.setTimeout(() => {
+      setAreControlsVisible(false);
+    }, 5000);
+  };
+
+  const handlePlayerMouseLeave = () => {
+    if (hideControlsTimeoutRef.current !== null) {
+      window.clearTimeout(hideControlsTimeoutRef.current);
+      hideControlsTimeoutRef.current = null;
+    }
+    setAreControlsVisible(false);
+    setHoverState((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hideControlsTimeoutRef.current !== null) {
+        window.clearTimeout(hideControlsTimeoutRef.current);
+      }
+      if (volumeTimerRef.current !== null) {
+        window.clearTimeout(volumeTimerRef.current);
+      }
+    };
+  }, []);
 
   // Stable video stream generation: local Blob URL or backend HTTP byte-range stream
   useEffect(() => {
+    setHasCapturedFrame(false);
+    isPreviewSeekingRef.current = false;
     if (video && video.file) {
       const url = URL.createObjectURL(video.file);
       setVideoSrc(url);
@@ -173,12 +254,133 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     setActiveCardIndex(matchedIdx !== -1 ? matchedIdx : null);
   };
 
-  const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!progressTrackRef.current) return;
+  const getTrackPositionFromClientX = (clientX: number) => {
+    if (!progressTrackRef.current || totalSeconds <= 0) return null;
     const rect = progressTrackRef.current.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-    seekTo(Math.floor(ratio * totalSeconds));
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    return {
+      ratio,
+      seconds: Math.floor(ratio * totalSeconds),
+    };
+  };
+
+  const updateHoverPreviewAtClientX = (clientX: number) => {
+    const pos = getTrackPositionFromClientX(clientX);
+    if (!pos) return;
+    const { ratio, seconds: hoverSecs } = pos;
+
+    const matchedEntry = entries.find((entry) => {
+      const start = entry.seconds;
+      const end = entry.endSeconds ?? start + 60;
+      return hoverSecs >= start && hoverSecs < end;
+    });
+
+    setHoverState({
+      visible: true,
+      pct: ratio * 100,
+      seconds: hoverSecs,
+      fallbackThumb: matchedEntry?.thumbnailUrl,
+      label: matchedEntry?.text,
+    });
+
+    const pv = previewVideoRef.current;
+    if (pv && videoSrc && pv.readyState >= 1) {
+      const now = Date.now();
+      if (!isPreviewSeekingRef.current && now - lastPreviewSeekAtRef.current >= 90) {
+        const pvDur = pv.duration;
+        if (!isNaN(pvDur) && pvDur > 0) {
+          const targetTime =
+            pvDur < totalSeconds - 5
+              ? Math.min(Math.max(0, pvDur - 0.1), ratio * pvDur)
+              : Math.min(pvDur, Math.max(0, hoverSecs));
+          if (Math.abs(pv.currentTime - targetTime) >= 0.25) {
+            isPreviewSeekingRef.current = true;
+            lastPreviewSeekAtRef.current = now;
+            pv.currentTime = targetTime;
+          }
+        }
+      }
+    }
+  };
+
+  const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const pos = getTrackPositionFromClientX(e.clientX);
+    if (!pos) return;
+    seekTo(pos.seconds);
+  };
+
+  const handleScrubberMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingScrubber(true);
+    revealControls();
+    const pos = getTrackPositionFromClientX(e.clientX);
+    if (pos) {
+      seekTo(pos.seconds);
+      updateHoverPreviewAtClientX(e.clientX);
+    }
+  };
+
+  const handleScrubberMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    updateHoverPreviewAtClientX(e.clientX);
+  };
+
+  const handleScrubberMouseLeave = () => {
+    if (!isDraggingScrubber) {
+      setHoverState((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+    }
+  };
+
+  useEffect(() => {
+    if (!isDraggingScrubber) return;
+
+    const handleWindowMouseMove = (ev: MouseEvent) => {
+      revealControls();
+      const pos = getTrackPositionFromClientX(ev.clientX);
+      if (pos) {
+        seekTo(pos.seconds);
+        updateHoverPreviewAtClientX(ev.clientX);
+      }
+    };
+
+    const handleWindowMouseUp = () => {
+      setIsDraggingScrubber(false);
+      if (!progressTrackRef.current?.matches(':hover')) {
+        setHoverState((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      }
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+    };
+  }, [isDraggingScrubber, totalSeconds, videoSrc, entries]);
+
+  const handlePreviewVideoSeeked = () => {
+    isPreviewSeekingRef.current = false;
+    const pv = previewVideoRef.current;
+    const canvas = previewCanvasRef.current;
+    if (!pv || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    try {
+      const vw = pv.videoWidth || canvas.width;
+      const vh = pv.videoHeight || canvas.height;
+      const scale = Math.min(canvas.width / vw, canvas.height / vh);
+      const drawW = vw * scale;
+      const drawH = vh * scale;
+      const offsetX = (canvas.width - drawW) / 2;
+      const offsetY = (canvas.height - drawH) / 2;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(pv, offsetX, offsetY, drawW, drawH);
+      setHasCapturedFrame(true);
+    } catch (err) {
+      // Ignore cross-origin or transient decode errors
+    }
   };
 
   const handleCardClick = (idx: number, secs: number, ts: string) => {
@@ -216,9 +418,20 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     }
   };
 
+  const showVolumeLevelBriefly = () => {
+    setIsAdjustingVolume(true);
+    if (volumeTimerRef.current !== null) {
+      window.clearTimeout(volumeTimerRef.current);
+    }
+    volumeTimerRef.current = window.setTimeout(() => {
+      setIsAdjustingVolume(false);
+    }, 1200);
+  };
+
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
     setVolume(newVol);
+    showVolumeLevelBriefly();
     if (videoRef.current) {
       videoRef.current.volume = newVol;
     }
@@ -322,13 +535,17 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             <h2 className="video-header-title" data-node-id="35:15">
               {video?.title || 'Lecture Video'}
             </h2>
-            <p className="video-header-subtitle" data-node-id="35:16">
-              Preview playback • {formatTime(totalSeconds)} total duration
-            </p>
           </div>
 
           {/* Video Player Container (Node 35:20) */}
-          <div className="video-player-container" data-node-id="35:20">
+          <div
+            ref={playerContainerRef}
+            className="video-player-container"
+            data-node-id="35:20"
+            onMouseEnter={revealControls}
+            onMouseMove={revealControls}
+            onMouseLeave={handlePlayerMouseLeave}
+          >
             {/* Canvas - Click to Play / Pause */}
             <div
               className="video-canvas"
@@ -337,29 +554,42 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
               onClick={togglePlayback}
             >
               {videoSrc && (
-                <video
-                  ref={videoRef}
-                  src={videoSrc}
-                  playsInline
-                  onTimeUpdate={handleTimeUpdate}
-                  onLoadedMetadata={handleLoadedMetadata}
-                  onCanPlay={() => {
-                    if (pendingSeekRef.current !== null) {
-                      applyVideoSeek(pendingSeekRef.current);
-                      pendingSeekRef.current = null;
-                    }
-                  }}
-                  onPlay={() => setIsPlaying(true)}
-                  onPause={() => setIsPlaying(false)}
-                  onEnded={() => {
-                    setIsPlaying(false);
-                  }}
-                  onError={() => {
-                    // Fall back cleanly to simulated playback if media file not on server disk
-                    console.warn('Video stream binary unavailable, falling back to simulated preview.');
-                    setVideoSrc('');
-                  }}
-                />
+                <>
+                  <video
+                    ref={videoRef}
+                    src={videoSrc}
+                    playsInline
+                    onTimeUpdate={handleTimeUpdate}
+                    onLoadedMetadata={handleLoadedMetadata}
+                    onCanPlay={() => {
+                      if (pendingSeekRef.current !== null) {
+                        applyVideoSeek(pendingSeekRef.current);
+                        pendingSeekRef.current = null;
+                      }
+                    }}
+                    onPlay={() => setIsPlaying(true)}
+                    onPause={() => setIsPlaying(false)}
+                    onEnded={() => {
+                      setIsPlaying(false);
+                    }}
+                    onError={() => {
+                      // Fall back cleanly to simulated playback if media file not on server disk
+                      console.warn('Video stream binary unavailable, falling back to simulated preview.');
+                      setVideoSrc('');
+                    }}
+                  />
+                  {/* Hidden preview decoder for YouTube-style timeline frame hover */}
+                  <video
+                    ref={previewVideoRef}
+                    src={videoSrc}
+                    preload="metadata"
+                    playsInline
+                    muted
+                    crossOrigin="anonymous"
+                    onSeeked={handlePreviewVideoSeeked}
+                    style={{ display: 'none' }}
+                  />
+                </>
               )}
 
               {/* Play Badge Center (shown when paused) */}
@@ -378,19 +608,73 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             </div>
 
             {/* Playback Controls Bar (Node 35:25) */}
-            <div className="playback-controls-bar" data-node-id="35:25">
+            <div
+              className={`playback-controls-bar ${areControlsVisible ? 'is-visible' : ''}`}
+              data-node-id="35:25"
+            >
               {/* Progress Scrubber */}
               <div className="progress-row">
+                {/* Floating YouTube-style Frame Preview Tooltip */}
+                {hoverState.visible && (
+                  <div
+                    className="scrubber-hover-preview"
+                    style={{
+                      left: `clamp(88px, ${hoverState.pct}%, calc(100% - 88px))`,
+                    }}
+                  >
+                    <div className="scrubber-preview-frame">
+                      <canvas
+                        ref={previewCanvasRef}
+                        width={160}
+                        height={90}
+                        className="scrubber-preview-canvas"
+                        style={{ display: videoSrc && hasCapturedFrame ? 'block' : 'none' }}
+                      />
+                      {(!videoSrc || !hasCapturedFrame) && hoverState.fallbackThumb && (
+                        <img
+                          src={hoverState.fallbackThumb}
+                          alt="Frame preview"
+                          className="scrubber-preview-img"
+                        />
+                      )}
+                      {(!videoSrc || !hasCapturedFrame) && !hoverState.fallbackThumb && (
+                        <div className="scrubber-preview-placeholder">
+                          {formatTime(hoverState.seconds)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="scrubber-preview-meta">
+                      <span className="scrubber-preview-time">{formatTime(hoverState.seconds)}</span>
+                      {hoverState.label && (
+                        <span className="scrubber-preview-label">{hoverState.label}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div
                   ref={progressTrackRef}
-                  className="progress-track"
+                  className={`progress-track ${isDraggingScrubber ? 'is-dragging' : ''}`}
                   data-node-id="35:27"
                   onClick={handleScrubberClick}
+                  onMouseDown={handleScrubberMouseDown}
+                  onMouseMove={handleScrubberMouseMove}
+                  onMouseLeave={handleScrubberMouseLeave}
                 >
+                  {hoverState.visible && (
+                    <div
+                      className="progress-hover-fill"
+                      style={{ width: `${hoverState.pct}%` }}
+                    />
+                  )}
                   <div
                     className="progress-fill"
                     data-node-id="35:28"
                     style={{ width: `${progressPct}%` }}
+                  />
+                  <div
+                    className="progress-thumb"
+                    style={{ left: `${progressPct}%` }}
                   />
                 </div>
                 <div className="progress-timestamps" data-node-id="35:29">
@@ -461,17 +745,44 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                         onClick={(e) => e.stopPropagation()}
                       />
                     </div>
+                    <span className={`volume-level-label ${isAdjustingVolume ? 'is-visible' : ''}`}>
+                      {Math.round((isEffectivelyMuted ? 0 : volume) * 100)}%
+                    </span>
                   </div>
                 </div>
 
-                {/* Right Meta */}
-                <div className="playback-meta-right" data-node-id="35:42">
-                  <p className="playback-meta-time" data-node-id="35:43">
-                    {formatTime(currentSeconds)}
-                  </p>
-                  <p className="playback-meta-status" data-node-id="35:44">
-                    {isPlaying ? 'Preview playing' : 'Preview paused'}
-                  </p>
+                {/* Right Controls: Timestamped Content Toggle + Fullscreen */}
+                <div className="playback-actions-right">
+                  <button
+                    type="button"
+                    className={`playback-action-btn moments-panel-toggle-btn ${isContentOpen ? 'is-active' : ''}`}
+                    title={isContentOpen ? 'Hide timestamped content' : 'Show timestamped content'}
+                    aria-label={isContentOpen ? 'Hide timestamped content' : 'Show timestamped content'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (document.fullscreenElement) {
+                        document.exitFullscreen().catch(() => {});
+                        setIsContentOpen(true);
+                      } else {
+                        setIsContentOpen((prev) => !prev);
+                      }
+                    }}
+                  >
+                    {isContentOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="playback-action-btn fullscreen-toggle-btn"
+                    title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                    aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFullscreen();
+                    }}
+                  >
+                    {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+                  </button>
                 </div>
               </div>
             </div>
@@ -479,16 +790,16 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
         </div>
 
         {/* Right Panel: Timestamped Content Panel (Node 35:45) */}
-        <div className="timestamped-content-panel" data-node-id="35:45">
+        <div
+          className={`timestamped-content-panel ${isContentOpen ? '' : 'is-collapsed'}`}
+          data-node-id="35:45"
+        >
           {/* Header */}
           <div className="content-header" data-node-id="35:46">
             <div className="content-title-block" data-node-id="35:47">
               <h2 className="content-main-title" data-node-id="35:48">
                 {entries.length > 0 ? 'Matched Moments' : 'Timestamped Content'}
               </h2>
-              <p className="content-sub-title" data-node-id="35:49">
-                {video?.title || 'Lecture Video'}
-              </p>
             </div>
             <div className="content-meta-block" data-node-id="35:50">
               <p className="content-meta-entries" data-node-id="35:51">
