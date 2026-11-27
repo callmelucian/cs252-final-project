@@ -10,7 +10,7 @@ import threading
 import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, List, Optional, Union
+from typing import Any, Callable, List, Optional, Union
 import numpy as np
 
 from app.pipeline.base import BasePipelineStage
@@ -258,7 +258,9 @@ class FasterWhisperASREngine(BaseASREngine):
         self,
         audio_input: Union[str, Path, np.ndarray],
         language: Optional[str] = None,
+        progress_callback: Optional[Callable[[float, Optional[float]], None]] = None,
     ) -> ASRResultRecord:
+        """progress_callback(seconds_transcribed, total_seconds) is called per transcribed segment."""
         self._ensure_model()
 
         audio_target = str(audio_input) if isinstance(audio_input, (str, Path)) else audio_input
@@ -282,7 +284,10 @@ class FasterWhisperASREngine(BaseASREngine):
         words: List[TimedWordRecord] = []
         text_parts: List[str] = []
 
+        total_s = float(getattr(info, "duration", 0.0) or 0.0) or None
         for segment in segments_iter:
+            if progress_callback is not None:
+                progress_callback(float(segment.end), total_s)
             txt = segment.text.strip()
             if txt:
                 text_parts.append(txt)

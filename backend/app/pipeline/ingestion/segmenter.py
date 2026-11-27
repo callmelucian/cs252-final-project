@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -19,6 +19,9 @@ from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import SegmentRecord
 
 logger = logging.getLogger(__name__)
+
+# progress_callback(done, total, unit, message)
+ProgressCallback = Callable[[float, Optional[float], Optional[str], Optional[str]], None]
 
 PASTEL_COLORS = [
     (70, 130, 180),   # Steel blue
@@ -246,7 +249,10 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
         video_id: str,
         min_duration: float = 5.0,
         max_duration: float = 180.0,
+        progress_callback: Optional[ProgressCallback] = None,
     ) -> List[SegmentRecord]:
+        """progress_callback(done, total, unit, message) reports 0-100 %: scene detection
+        is the first 80 %, keyframe extraction the rest."""
         try:
             from scenedetect import ContentDetector, SceneManager, open_video
         except ImportError as exc:
@@ -265,8 +271,6 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
         manager.add_detector(
             ContentDetector(threshold=self.threshold, min_scene_len=min_scene_frames)
         )
-        manager.detect_scenes(video, frame_skip=skip, show_progress=False)
-
         def _get_sec(tc) -> float:
             sec = getattr(tc, "seconds", None)
             if isinstance(sec, (int, float)):
@@ -275,6 +279,19 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
             if callable(get_sec):
                 return float(get_sec())
             return 0.0
+
+        total_sec = _get_sec(video.duration)
+        if progress_callback is None or total_sec <= 0:
+            manager.detect_scenes(video, frame_skip=skip, show_progress=False)
+        else:
+            # Detect in chunks so progress can be reported; later calls continue from the
+            # stream position, giving the same scene list as one call.
+            chunk = max(10.0, total_sec / 50.0)
+            t = 0.0
+            while t < total_sec:
+                t = min(total_sec, t + chunk)
+                manager.detect_scenes(video, end_time=t, frame_skip=skip, show_progress=False)
+                progress_callback(80.0 * t / total_sec, 100.0, "%", "Detecting slide changes")
 
         scene_list = manager.get_scene_list(start_in_scene=True)
         starts = [_get_sec(s) for s, _ in scene_list[1:]]
@@ -297,6 +314,8 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
 
             _grab_keyframe(video_path, kf_time, kf_path)
             h = dhash64(kf_path) if kf_path.exists() else f"hash_{video_id}_{seg_index:03d}"
+            if progress_callback is not None:
+                progress_callback(80.0 + 20.0 * (n + 1) / max(1, len(bounds) - 1), 100.0, "%", "Extracting keyframes")
 
             segments.append(
                 SegmentRecord(
