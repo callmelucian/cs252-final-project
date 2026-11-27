@@ -20,6 +20,7 @@ from app.schemas.video import (
 from app.schemas.common import PreprocessingMode, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
 from app.services.metadata_extractor import MetadataExtractor
+from app.services.index_state import index_state
 
 logger = logging.getLogger("app.services.video_service")
 
@@ -141,6 +142,7 @@ class VideoService:
                     corpus_id=v.corpus_id,
                     created_at=v.created_at,
                     updated_at=v.updated_at,
+                    **index_state(db, v),
                 )
             )
 
@@ -184,6 +186,7 @@ class VideoService:
             slide_count=video.slide_count or len(segments),
             segments=segments,
             created_at=video.created_at,
+            **index_state(db, video),
         )
 
     @staticmethod

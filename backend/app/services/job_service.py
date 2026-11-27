@@ -4,11 +4,20 @@ from typing import Optional
 from fastapi import HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from app.models.db_models import JobModel, VideoModel, generate_id
-from app.schemas.job import JobStatusResponse, ReprocessRequest, ReprocessResponse
+from app.schemas.job import JobStageStatus, JobStatusResponse, ReprocessRequest, ReprocessResponse
+from app.services.index_state import index_state
 from app.schemas.common import JobStage
 from app.services.mock_pipeline import run_mock_pipeline
 
 logger = logging.getLogger("app.services.job_service")
+
+
+def _stage_percent(row) -> int:
+    if row.status in ("done", "failed", "skipped"):
+        return 100
+    if row.status != "running" or not row.total:
+        return 0
+    return int(max(0.0, min(100.0, 100.0 * (row.done or 0.0) / row.total)))
 
 class JobService:
     @staticmethod
@@ -24,6 +33,23 @@ class JobService:
         if job.status in JobStage._value2member_map_:
             stage = JobStage(job.status)
 
+        stages = [
+            JobStageStatus(
+                stage=row.stage,
+                status=row.status,
+                done=row.done or 0.0,
+                total=row.total,
+                unit=row.unit,
+                progress_percent=_stage_percent(row),
+                message=row.message,
+                error=row.error,
+                started_at=row.started_at,
+                finished_at=row.finished_at,
+            )
+            for row in job.stages
+        ]
+        video = job.video
+        state = index_state(db, video) if video is not None else {}
         return JobStatusResponse(
             job_id=job.id,
             video_id=job.video_id,
@@ -33,6 +59,11 @@ class JobService:
             error=job.error,
             started_at=job.started_at,
             finished_at=job.finished_at,
+            stages=stages,
+            searchable=state.get("searchable", False),
+            indexed_modalities=state.get("indexed_modalities", []),
+            ocr_slides_indexed=state.get("ocr_slides_indexed", 0),
+            slide_count=(video.slide_count or 0) if video is not None else 0,
         )
 
     @staticmethod

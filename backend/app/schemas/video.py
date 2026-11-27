@@ -11,7 +11,14 @@ class VideoUploadResponse(BaseModel):
     status: str
     message: str
 
-class VideoListItem(BaseModel):
+class IndexStateFields(BaseModel):
+    """Progressive indexing state: a processing video can already be searchable."""
+    searchable: bool = False
+    indexed_modalities: List[str] = []  # "visual" | "asr" | "ocr"
+    ocr_slides_indexed: int = 0
+    active_job_id: Optional[str] = None
+
+class VideoListItem(IndexStateFields):
     video_id: str
     title: str
     duration: float
@@ -33,7 +40,7 @@ class SegmentSummary(BaseModel):
     ocr_text_preview: str
     has_figures: bool
 
-class VideoDetailResponse(BaseModel):
+class VideoDetailResponse(IndexStateFields):
     video_id: str
     title: str
     duration: float
