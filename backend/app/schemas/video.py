@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
+from app.core.hardware import EffortLevel
 from app.schemas.common import PreprocessingMode, VideoStatus
 
 class VideoUploadResponse(BaseModel):
@@ -10,6 +11,7 @@ class VideoUploadResponse(BaseModel):
     mode: PreprocessingMode
     status: str
     message: str
+    effort: Optional[EffortLevel] = None
 
 class IndexStateFields(BaseModel):
     """Progressive indexing state: a processing video can already be searchable."""

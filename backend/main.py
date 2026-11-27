@@ -9,7 +9,7 @@ load_dotenv()
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import videos, corpora, jobs, search, media, metadata
+from app.routers import videos, corpora, jobs, search, media, metadata, system
 from app.core.database import Base, engine, run_schema_migrations
 from app.core.logging_config import setup_logging
 import app.models  # Ensure models are loaded for table creation
@@ -76,6 +76,7 @@ app.include_router(jobs.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(media.router, prefix="/api/v1")
 app.include_router(metadata.router, prefix="/api/v1")
+app.include_router(system.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():

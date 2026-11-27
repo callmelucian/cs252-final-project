@@ -189,16 +189,24 @@ class FasterWhisperASREngine(BaseASREngine):
         self._model_size = (model_size or os.getenv("ASR_MODEL", "small")).strip()
         self._device = resolve_asr_device(device)
         self._model: Any = None
+        self._cpu_threads: Optional[int] = None  # CPU threads the loaded model uses (None: library default)
 
-    def _ensure_model(self) -> None:
-        if self._model is not None:
-            return
+    def _ensure_model(self, cpu_threads: Optional[int] = None) -> Any:
+        """Load the model, or reload it on CPU when a job asks for another thread count
+        (hardware effort level; CTranslate2 fixes the thread count at model creation)."""
+        want = cpu_threads if (cpu_threads and self._device == "cpu") else None
+        model = self._model
+        if model is not None and (want is None or want == self._cpu_threads):
+            return model
         # Two ingestion jobs can reach this at once; load the model only once.
         with _MODEL_LOAD_LOCK:
-            if self._model is None:
-                self._load_model()
+            if self._model is None or (want is not None and want != self._cpu_threads):
+                if self._model is not None:
+                    logger.info("Reloading faster-whisper with %d CPU threads (hardware effort changed).", want)
+                self._load_model(want)
+            return self._model
 
-    def _load_model(self) -> None:
+    def _load_model(self, cpu_threads: Optional[int] = None) -> None:
 
         # Preload PyTorch CUDA dynamic libraries and ensure Linux site-packages CUDA dirs are discoverable
         if self._device == "cuda":
@@ -233,12 +241,15 @@ class FasterWhisperASREngine(BaseASREngine):
             self._device,
             compute_type,
         )
+        thread_kwargs = {"cpu_threads": cpu_threads} if cpu_threads else {}
         try:
             self._model = WhisperModel(
                 self._model_size,
                 device=self._device,
                 compute_type=compute_type,
+                **(thread_kwargs if self._device == "cpu" else {}),
             )
+            self._cpu_threads = cpu_threads if self._device == "cpu" else None
         except Exception as exc:
             if self._device == "cuda":
                 logger.warning(
@@ -250,7 +261,9 @@ class FasterWhisperASREngine(BaseASREngine):
                     self._model_size,
                     device="cpu",
                     compute_type="int8",
+                    **thread_kwargs,
                 )
+                self._cpu_threads = cpu_threads
             else:
                 raise
 
@@ -259,9 +272,11 @@ class FasterWhisperASREngine(BaseASREngine):
         audio_input: Union[str, Path, np.ndarray],
         language: Optional[str] = None,
         progress_callback: Optional[Callable[[float, Optional[float]], None]] = None,
+        cpu_threads: Optional[int] = None,
     ) -> ASRResultRecord:
-        """progress_callback(seconds_transcribed, total_seconds) is called per transcribed segment."""
-        self._ensure_model()
+        """progress_callback(seconds_transcribed, total_seconds) is called per transcribed segment.
+        cpu_threads: CPU threads for this job (hardware effort level); reloads the model if it differs."""
+        model = self._ensure_model(cpu_threads)
 
         audio_target = str(audio_input) if isinstance(audio_input, (str, Path)) else audio_input
 
@@ -273,7 +288,7 @@ class FasterWhisperASREngine(BaseASREngine):
         beam_size = int(os.getenv("ASR_BEAM_SIZE", "1"))
         vad_filter = os.getenv("ASR_VAD_FILTER", "1").lower() in ("1", "true", "yes")
 
-        segments_iter, info = self._model.transcribe(
+        segments_iter, info = model.transcribe(
             audio_target,
             word_timestamps=True,
             language=target_lang,

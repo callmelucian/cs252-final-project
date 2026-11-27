@@ -110,6 +110,11 @@ def run_schema_migrations(target_engine):
                     "UPDATE videos SET indexed_modalities = '[\"visual\", \"asr\", \"ocr\"]' WHERE status = 'ready';"
                 )
                 
+        if "jobs" in tables:
+            j_cols = {row[1] for row in cursor.execute("PRAGMA table_info(jobs);").fetchall()}
+            if "effort" not in j_cols:
+                cursor.execute("ALTER TABLE jobs ADD COLUMN effort VARCHAR(16);")
+
         if "segments" in tables:
             s_cols = {row[1] for row in cursor.execute("PRAGMA table_info(segments);").fetchall()}
             if "ocr_json" not in s_cols:

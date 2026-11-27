@@ -8,6 +8,7 @@ from fastapi import HTTPException, UploadFile, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.database import UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR
+from app.core.hardware import EffortLevel, parse_effort
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.video import (
     VideoUploadResponse,
@@ -33,6 +34,7 @@ class VideoService:
         mode: PreprocessingMode = PreprocessingMode.BASIC,
         corpus_id: Optional[str] = None,
         background_tasks: Optional[BackgroundTasks] = None,
+        effort: Optional[EffortLevel] = None,
     ) -> VideoUploadResponse:
         if corpus_id:
             corpus = db.query(CorpusModel).filter(CorpusModel.id == corpus_id).first()
@@ -76,10 +78,12 @@ class VideoService:
         db.add(video)
 
         mode_str = mode.value if hasattr(mode, "value") else str(mode)
+        effort_level = parse_effort(effort)
         job = JobModel(
             id=job_id,
             video_id=video_id,
             mode=mode_str,
+            effort=effort_level.value,
             status="queued",
             progress_percent=0,
             detail_message="Video uploaded. Waiting for preprocessing pipeline.",
@@ -105,6 +109,7 @@ class VideoService:
             mode=mode,
             status="queued",
             message="Video uploaded successfully. Offline preprocessing initiated.",
+            effort=effort_level,
         )
 
     @staticmethod

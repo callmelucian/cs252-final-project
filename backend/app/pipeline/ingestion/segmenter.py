@@ -64,7 +64,7 @@ def dhash64(img_path: Union[str, Path]) -> str:
     return f"{int(''.join('1' if b else '0' for b in bits), 2):016x}"
 
 
-def _grab_keyframe(video_path: Path, timestamp_sec: float, out_path: Path) -> bool:
+def _grab_keyframe(video_path: Path, timestamp_sec: float, out_path: Path, threads: Optional[int] = None) -> bool:
     """
     Extract a single frame at timestamp_sec using ffmpeg if available,
     falling back to OpenCV VideoCapture.
@@ -80,6 +80,7 @@ def _grab_keyframe(video_path: Path, timestamp_sec: float, out_path: Path) -> bo
                     "-y",
                     "-loglevel",
                     "error",
+                    *(["-threads", str(threads)] if threads else []),
                     "-ss",
                     f"{timestamp_sec:.3f}",
                     "-i",
@@ -250,9 +251,11 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
         min_duration: float = 5.0,
         max_duration: float = 180.0,
         progress_callback: Optional[ProgressCallback] = None,
+        cpu_threads: Optional[int] = None,
     ) -> List[SegmentRecord]:
         """progress_callback(done, total, unit, message) reports 0-100 %: scene detection
-        is the first 80 %, keyframe extraction the rest."""
+        is the first 80 %, keyframe extraction the rest. cpu_threads limits ffmpeg keyframe
+        extraction (OpenCV decoding follows the process-wide limit set per job)."""
         try:
             from scenedetect import ContentDetector, SceneManager, open_video
         except ImportError as exc:
@@ -312,7 +315,7 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
             kf_filename = f"seg_{seg_index:03d}.jpg"
             kf_path = keyframe_dir / kf_filename
 
-            _grab_keyframe(video_path, kf_time, kf_path)
+            _grab_keyframe(video_path, kf_time, kf_path, threads=cpu_threads)
             h = dhash64(kf_path) if kf_path.exists() else f"hash_{video_id}_{seg_index:03d}"
             if progress_callback is not None:
                 progress_callback(80.0 + 20.0 * (n + 1) / max(1, len(bounds) - 1), 100.0, "%", "Extracting keyframes")

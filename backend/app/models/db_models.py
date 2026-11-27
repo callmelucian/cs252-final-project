@@ -81,6 +81,7 @@ class JobModel(Base):
     id = Column(String(64), primary_key=True, default=lambda: generate_id("job"))
     video_id = Column(String(64), ForeignKey("videos.id", ondelete="CASCADE"), nullable=False)
     mode = Column(String(32), default="basic")  # basic, deep
+    effort = Column(String(16), nullable=True)  # hardware effort level (app.core.hardware); NULL = server default
     status = Column(String(32), default="queued")  # queued, segmenting, transcribing, ocr, figure_detection, indexing, completed, failed
     progress_percent = Column(Integer, default=0)
     detail_message = Column(Text, nullable=True)

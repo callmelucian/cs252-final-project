@@ -105,6 +105,7 @@ class PPStructureV3FigureDetector(BaseFigureDetector):
         self,
         keyframe_image: Union[str, Path, np.ndarray],
         slide_index: int = 1,
+        cpu_threads: Optional[int] = None,
     ) -> List[FigureRecord]:
         from app.pipeline.ingestion.ocr import _PPStructureV3Singleton
 
@@ -112,5 +113,6 @@ class PPStructureV3FigureDetector(BaseFigureDetector):
             image=keyframe_image,
             formula_model=self.formula_model,
             device=self.device,
+            cpu_threads=cpu_threads,
         )
         return result.get("figures", [])

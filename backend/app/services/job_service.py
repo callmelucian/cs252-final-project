@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.db_models import JobModel, VideoModel, generate_id
 from app.schemas.job import JobStageStatus, JobStatusResponse, ReprocessRequest, ReprocessResponse
 from app.services.index_state import index_state
+from app.core.hardware import parse_effort, thread_budget
 from app.schemas.common import JobStage
 from app.services.mock_pipeline import run_mock_pipeline
 
@@ -50,6 +51,7 @@ class JobService:
         ]
         video = job.video
         state = index_state(db, video) if video is not None else {}
+        effort = thread_budget(job.effort)
         return JobStatusResponse(
             job_id=job.id,
             video_id=job.video_id,
@@ -64,6 +66,8 @@ class JobService:
             indexed_modalities=state.get("indexed_modalities", []),
             ocr_slides_indexed=state.get("ocr_slides_indexed", 0),
             slide_count=(video.slide_count or 0) if video is not None else 0,
+            effort=effort.level,
+            cpu_threads=effort.as_dict(),
         )
 
     @staticmethod
@@ -82,10 +86,12 @@ class JobService:
 
         job_id = generate_id("job")
         mode_str = req.mode.value if hasattr(req.mode, "value") else str(req.mode)
+        effort_level = parse_effort(req.effort)
         job = JobModel(
             id=job_id,
             video_id=video_id,
             mode=mode_str,
+            effort=effort_level.value,
             status="queued",
             progress_percent=0,
             detail_message=f"{mode_str.capitalize()} reprocessing job enqueued.",
@@ -106,4 +112,5 @@ class JobService:
             job_id=job.id,
             status="queued",
             message=f"{mode_str.capitalize()} reprocessing job enqueued.",
+            effort=effort_level,
         )

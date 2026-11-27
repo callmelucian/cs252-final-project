@@ -164,6 +164,7 @@ class _PPStructureV3Singleton:
     _engine: Any = None
     _loaded_formula_model: Optional[str] = None
     _loaded_device: Optional[str] = None
+    _loaded_cpu_threads: Optional[int] = None  # None: Paddle's default / unknown
     _cached_key: Optional[str] = None
     _cached_result: Optional[Dict[str, Any]] = None
     # One model + one-entry cache are shared by every ingestion job in the process.
@@ -172,19 +173,30 @@ class _PPStructureV3Singleton:
     _lock = threading.RLock()
 
     @classmethod
-    def get_engine(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
+    def get_engine(cls, formula_model: Optional[str] = None, device: Optional[str] = None,
+                   cpu_threads: Optional[int] = None) -> Any:
         with cls._lock:
-            return cls._get_engine_locked(formula_model=formula_model, device=device)
+            return cls._get_engine_locked(formula_model=formula_model, device=device, cpu_threads=cpu_threads)
 
     @classmethod
-    def _get_engine_locked(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
+    def _get_engine_locked(cls, formula_model: Optional[str] = None, device: Optional[str] = None,
+                           cpu_threads: Optional[int] = None) -> Any:
         target_model = (formula_model or os.getenv("OCR_FORMULA_MODEL", "S")).strip().upper()
         target_device = resolve_ocr_device(device)
+        # CPU thread count (hardware effort level) is fixed when Paddle creates its predictors,
+        # so a different count reloads the pipeline. Unknown (None) never forces a reload.
+        target_threads = cpu_threads if (cpu_threads and target_device == "cpu") else None
+        threads_changed = (
+            target_threads is not None
+            and cls._loaded_cpu_threads is not None
+            and target_threads != cls._loaded_cpu_threads
+        )
 
         if (
             cls._engine is None
             or cls._loaded_formula_model != target_model
             or cls._loaded_device != target_device
+            or threads_changed
         ):
             try:
                 from paddleocr import PPStructureV3
@@ -194,7 +206,11 @@ class _PPStructureV3Singleton:
                     "Install with: pip install paddlepaddle paddleocr>=3.7.0"
                 ) from exc
 
-            logger.info("Initializing PPStructureV3 (formula=%s, device=%s)...", target_model, target_device)
+            logger.info(
+                "Initializing PPStructureV3 (formula=%s, device=%s, cpu_threads=%s)...",
+                target_model, target_device, target_threads or "default",
+            )
+            thread_kwargs = {"cpu_threads": target_threads} if target_threads else {}
             cls._engine = PPStructureV3(
                 text_detection_model_name="PP-OCRv6_small_det",
                 text_recognition_model_name="PP-OCRv6_small_rec",
@@ -205,9 +221,11 @@ class _PPStructureV3Singleton:
                 use_seal_recognition=False,
                 use_chart_recognition=False,
                 device=target_device,
+                **thread_kwargs,
             )
             cls._loaded_formula_model = target_model
             cls._loaded_device = target_device
+            cls._loaded_cpu_threads = target_threads
             cls._cached_key = None
             cls._cached_result = None
 
@@ -219,6 +237,7 @@ class _PPStructureV3Singleton:
         image: Union[str, Path, np.ndarray],
         formula_model: Optional[str] = None,
         device: Optional[str] = None,
+        cpu_threads: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Executes prediction on a keyframe with caching for identical images across stages.
@@ -226,7 +245,8 @@ class _PPStructureV3Singleton:
         Serialized process-wide (see _lock): concurrent ingestion jobs share this model.
         """
         with cls._lock:
-            return cls._process_keyframe_locked(image, formula_model=formula_model, device=device)
+            return cls._process_keyframe_locked(image, formula_model=formula_model, device=device,
+                                                cpu_threads=cpu_threads)
 
     @classmethod
     def _process_keyframe_locked(
@@ -234,6 +254,7 @@ class _PPStructureV3Singleton:
         image: Union[str, Path, np.ndarray],
         formula_model: Optional[str] = None,
         device: Optional[str] = None,
+        cpu_threads: Optional[int] = None,
     ) -> Dict[str, Any]:
         if isinstance(image, (str, Path)):
             cache_key = str(Path(image).resolve())
@@ -245,7 +266,7 @@ class _PPStructureV3Singleton:
         if cls._cached_key == cache_key and cls._cached_result is not None:
             return cls._cached_result
 
-        engine = cls.get_engine(formula_model=formula_model, device=device)
+        engine = cls.get_engine(formula_model=formula_model, device=device, cpu_threads=cpu_threads)
 
         width, height = 1920, 1080
         if isinstance(image, np.ndarray):
@@ -406,11 +427,13 @@ class PPStructureV3OCREngine(BaseOCREngine):
         self,
         keyframe_image: Union[str, Path, np.ndarray],
         slide_index: int = 1,
+        cpu_threads: Optional[int] = None,
     ) -> OCRResultRecord:
         result = _PPStructureV3Singleton.process_keyframe(
             image=keyframe_image,
             formula_model=self.formula_model,
             device=self.device,
+            cpu_threads=cpu_threads,
         )
         return OCRResultRecord(
             full_text=result["full_text"],

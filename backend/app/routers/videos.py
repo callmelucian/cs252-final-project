@@ -3,6 +3,7 @@ from fastapi import APIRouter, UploadFile, File, Form, Query, Depends, Backgroun
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.hardware import EffortLevel
 from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
@@ -29,6 +30,7 @@ async def upload_video(
     title: Optional[str] = Form(None),
     mode: PreprocessingMode = Form(PreprocessingMode.BASIC),
     corpus_id: Optional[str] = Form(None),
+    effort: Optional[EffortLevel] = Form(None, description="Hardware effort level; default HARDWARE_EFFORT"),
     db: Session = Depends(get_db),
 ):
     return await VideoService.upload_video(
@@ -38,6 +40,7 @@ async def upload_video(
         mode=mode,
         corpus_id=corpus_id,
         background_tasks=background_tasks,
+        effort=effort,
     )
 
 @router.get(

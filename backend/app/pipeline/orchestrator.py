@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger("app.pipeline.orchestrator")
 
 from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR
+from app.core.hardware import ThreadBudget, apply_process_wide, thread_budget
 from app.core.search_index import SearchIndexManager
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.search import (
@@ -389,6 +390,11 @@ class PipelineOrchestrator:
                 if not _video_exists(db_factory, video_id):
                     raise IngestionCancelled(f"Video '{video_id}' deleted before {next_stage}.")
 
+            # Hardware effort level chosen for this job -> CPU threads per engine.
+            budget = thread_budget(job.effort)
+            apply_process_wide(budget)
+            logger.info(f"[Hardware] Effort {budget.describe()}.")
+
             tracker = StageTracker(db_factory=db_factory, job_id=job_id)
             duration = float(video.duration or 0.0)
             tracker.start(TRANSCRIBING, total=duration or None, unit="s")
@@ -397,14 +403,14 @@ class PipelineOrchestrator:
 
             # ASR runs in the background from the start (audio only, independent of slides).
             asr_future = asyncio.ensure_future(
-                asyncio.to_thread(_run_in_worker_thread, self._transcribe, video_path, tracker)
+                asyncio.to_thread(_run_in_worker_thread, self._transcribe, video_path, tracker, budget)
             )
             asr_future.add_done_callback(_retrieve_exception)
 
             # Stage 1: segmentation. Segment rows are written immediately (no text yet).
             t_stage = time.perf_counter()
             segments = await self._await_flushing(
-                asyncio.to_thread(_run_in_worker_thread, self._segment, video_path, keyframe_dir, video_id, tracker),
+                asyncio.to_thread(_run_in_worker_thread, self._segment, video_path, keyframe_dir, video_id, tracker, budget),
                 tracker,
             )
             tracker.finish(SEGMENTING, message=f"Found {len(segments)} slide(s)")
@@ -464,7 +470,7 @@ class PipelineOrchestrator:
             ocr_future = asyncio.ensure_future(
                 asyncio.to_thread(
                     _run_in_worker_thread, self._run_ocr_loop, state, reuse_plan, tracker,
-                    lambda: _stop_if_video_deleted("figure detection"),
+                    lambda: _stop_if_video_deleted("figure detection"), budget,
                 )
             )
             ocr_future.add_done_callback(_retrieve_exception)
@@ -563,16 +569,21 @@ class PipelineOrchestrator:
             if done:
                 return fut.result()
 
-    async def _segment(self, video_path: Path, keyframe_dir: Path, video_id: str, tracker: StageTracker):
+    async def _segment(self, video_path: Path, keyframe_dir: Path, video_id: str, tracker: StageTracker,
+                       budget: Optional[ThreadBudget] = None):
         kwargs: Dict[str, Any] = dict(video_path=video_path, keyframe_dir=keyframe_dir, video_id=video_id)
+        if budget is not None and _accepts_kwarg(self.segmenter.process, "cpu_threads"):
+            kwargs["cpu_threads"] = budget.video
         if _accepts_kwarg(self.segmenter.process, "progress_callback"):
             kwargs["progress_callback"] = lambda done, total=None, unit=None, message=None: tracker.update(
                 SEGMENTING, done, total=total, unit=unit, message=message
             )
         return await self.segmenter.process(**kwargs)
 
-    async def _transcribe(self, video_path: Path, tracker: StageTracker):
+    async def _transcribe(self, video_path: Path, tracker: StageTracker, budget: Optional[ThreadBudget] = None):
         kwargs: Dict[str, Any] = dict(audio_input=video_path)
+        if budget is not None and _accepts_kwarg(self.asr.process, "cpu_threads"):
+            kwargs["cpu_threads"] = budget.asr
         if _accepts_kwarg(self.asr.process, "progress_callback"):
             kwargs["progress_callback"] = lambda done, total=None: tracker.update(TRANSCRIBING, done, total=total, unit="s")
         return await self.asr.process(**kwargs)
@@ -585,8 +596,16 @@ class PipelineOrchestrator:
             tracker.update(VISUAL_INDEXING, i + 1)
 
     async def _run_ocr_loop(self, state: "_IngestionState", reuse_plan: List[Optional[int]],
-                            tracker: StageTracker, check_deleted: Callable[[], None]) -> None:
+                            tracker: StageTracker, check_deleted: Callable[[], None],
+                            budget: Optional[ThreadBudget] = None) -> None:
         """OCR + figure detection per keyframe (one PP-StructureV3 pass serves both)."""
+        ocr_kwargs: Dict[str, Any] = {}
+        fig_kwargs: Dict[str, Any] = {}
+        if budget is not None:
+            if _accepts_kwarg(self.ocr.process, "cpu_threads"):
+                ocr_kwargs["cpu_threads"] = budget.ocr
+            if _accepts_kwarg(self.figures.process, "cpu_threads"):
+                fig_kwargs["cpu_threads"] = budget.ocr
         for i, seg in enumerate(state.segments):
             src = reuse_plan[i]
             if src is not None:
@@ -594,9 +613,9 @@ class PipelineOrchestrator:
                     ocr_res = state.ocr[src].model_copy(deep=True)
                     figs = [f.model_copy(deep=True) for f in state.figs[src]]
             else:
-                ocr_res = await self.ocr.process(keyframe_image=seg.keyframe_path, slide_index=seg.index)
+                ocr_res = await self.ocr.process(keyframe_image=seg.keyframe_path, slide_index=seg.index, **ocr_kwargs)
                 check_deleted()
-                figs = await self.figures.process(keyframe_image=seg.keyframe_path, slide_index=seg.index)
+                figs = await self.figures.process(keyframe_image=seg.keyframe_path, slide_index=seg.index, **fig_kwargs)
             with state.lock:
                 state.ocr[i], state.figs[i] = ocr_res, figs
                 state.ocr_done += 1
