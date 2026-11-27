@@ -10,18 +10,27 @@ from app.schemas.common import TERMINAL_JOB_STATUSES
 ALL_MODALITIES = ["visual", "asr", "ocr"]
 
 
+def _int(value: Any) -> int:
+    return value if isinstance(value, int) else 0
+
+
 def indexed_modalities(video: VideoModel) -> List[str]:
     try:
         mods = json.loads(video.indexed_modalities or "[]")
     except (TypeError, ValueError):
         mods = []
-    if not mods and video.status == "ready" and not video.index_version:
+    if not isinstance(mods, list):
+        mods = []
+    if not mods and video.status != "processing" and not _int(video.index_version):
         return list(ALL_MODALITIES)  # indexed before progressive indexing (or imported)
     return [m for m in ALL_MODALITIES if m in mods]
 
 
 def is_searchable(video: VideoModel) -> bool:
-    return video.status == "ready" or bool((video.index_version or 0) > 0 and indexed_modalities(video))
+    """Anything not being processed is searched as before; a processing video once its index has content."""
+    if video.status != "processing":
+        return True
+    return _int(video.index_version) > 0 and bool(indexed_modalities(video))
 
 
 def is_partial(video: VideoModel) -> bool:
@@ -40,8 +49,8 @@ def active_job_id(db: Session, video_id: str) -> Optional[str]:
 
 
 def index_state(db: Session, video: VideoModel) -> Dict[str, Any]:
-    ocr_done = video.ocr_slides_indexed or 0
-    if video.status == "ready" and not video.index_version:
+    ocr_done = _int(video.ocr_slides_indexed)
+    if video.status == "ready" and not _int(video.index_version):
         ocr_done = video.slide_count or 0
     return {
         "searchable": is_searchable(video),
@@ -49,3 +58,28 @@ def index_state(db: Session, video: VideoModel) -> Dict[str, Any]:
         "ocr_slides_indexed": ocr_done,
         "active_job_id": active_job_id(db, video.id),
     }
+
+
+_MODALITY_NAMES = {"visual": "slide images", "asr": "speech", "ocr": "slide text"}
+
+
+def search_warnings(videos: List[VideoModel]) -> List[str]:
+    """Warnings for search results drawn from incomplete indices."""
+    out: List[str] = []
+    for v in videos:
+        mods = indexed_modalities(v)
+        names = ", ".join(_MODALITY_NAMES[m] for m in mods)
+        if v.status == "processing":
+            if not is_searchable(v):
+                out.append(f"'{v.title}' is still being indexed and cannot be searched yet.")
+                continue
+            ocr = ""
+            if "ocr" in mods and _int(v.ocr_slides_indexed) < _int(v.slide_count):
+                ocr = f"; slide text for {v.ocr_slides_indexed}/{v.slide_count} slides"
+            out.append(
+                f"'{v.title}' is still being indexed (searchable so far: {names}{ocr}); results may be incomplete."
+            )
+        elif v.status == "ready" and len(mods) < len(ALL_MODALITIES):
+            missing = ", ".join(_MODALITY_NAMES[m] for m in ALL_MODALITIES if m not in mods)
+            out.append(f"'{v.title}' was indexed without {missing} (a processing stage failed); results may be incomplete.")
+    return out

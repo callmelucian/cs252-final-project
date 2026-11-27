@@ -15,7 +15,7 @@ from pathlib import Path
 import shutil
 import threading
 import time
-from typing import List, Optional, Callable, Dict, Any
+from typing import List, Optional, Callable, Dict, Any, Set
 import numpy as np
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ from app.schemas.search import (
     SearchModality,
 )
 from app.services.metadata_service import MetadataService
+from app.services.index_state import indexed_modalities, is_partial, is_searchable, search_warnings
 from app.pipeline.progress import (
     StageTracker, FAILED, SEGMENTING, VISUAL_INDEXING, TRANSCRIBING, OCR, FINALIZING,
 )
@@ -440,7 +441,6 @@ class PipelineOrchestrator:
                     asyncio.to_thread(_run_in_worker_thread, self._encode_images, state, embed_dim, tracker),
                     tracker,
                 )
-                tracker.finish(VISUAL_INDEXING)
             except IngestionCancelled:
                 raise
             except Exception as exc:
@@ -448,6 +448,8 @@ class PipelineOrchestrator:
                 tracker.finish(VISUAL_INDEXING, status=FAILED, error=str(exc))
             _stop_if_video_deleted("visual index publish")
             await self._publish(db, video, state, embed_dim, final=False)
+            if tracker.status_of(VISUAL_INDEXING) == "running":
+                tracker.finish(VISUAL_INDEXING)  # done once its index is published
             tracker.flush(force=True)
             logger.info(f"[Stage 2 Complete] Visual index published for {len(segments)} slides in {time.perf_counter() - t_stage:.2f}s.")
 
@@ -840,24 +842,33 @@ class PipelineOrchestrator:
             f"[Intent Parsed] Topic: '{query_schema.topic}' | FigureType: {query_schema.figure_type} | On-screen: '{query_schema.on_screen_text}'"
         )
 
-        # Collect target video IDs
-        video_ids: List[str] = []
+        # Collect target videos. Videos still being indexed are searched with whatever
+        # their index holds so far (progressive indexing) and flagged as partial.
+        target_videos: List[VideoModel] = []
         if req.target.type == "video":
             video = db.query(VideoModel).filter(VideoModel.id == req.target.id).first()
             if video:
-                video_ids.append(video.id)
+                target_videos.append(video)
         elif req.target.type == "corpus":
             corpus = db.query(CorpusModel).filter(CorpusModel.id == req.target.id).first()
             if corpus:
-                video_ids.extend([v.id for v in corpus.videos])
+                target_videos.extend(corpus.videos)
+
+        video_ids = [v.id for v in target_videos if is_searchable(v)]
+        partial_video_ids: Set[str] = {v.id for v in target_videos if is_partial(v)}
+        modalities_by_video: Dict[str, List[str]] = {v.id: indexed_modalities(v) for v in target_videos}
+        warnings = search_warnings(target_videos)
+        for w in warnings:
+            logger.info(f"[Search Warning] {w}")
 
         if not video_ids:
-            logger.warning(f"[Search Aborted] No target videos found matching {req.target.type}='{req.target.id}'.")
+            logger.warning(f"[Search Aborted] No searchable target videos matching {req.target.type}='{req.target.id}'.")
             return SearchResponse(
                 query=req.query,
                 parsed_schema=query_schema,
                 results_count=0,
                 hits=[],
+                warnings=warnings,
             )
 
         logger.info(f"[Search Targets] Querying {len(video_ids)} video index(es): {video_ids}")
@@ -905,6 +916,7 @@ class PipelineOrchestrator:
         segment_figures_map: Dict[str, List[str]] = {}
         segment_texts_map: Dict[str, str] = {}
         segment_ocr_map: Dict[str, str] = {}
+        partial_segment_ids: Set[str] = set()
         all_cand_seg_ids = list({h.segment_id for h in all_lexical_hits + all_dense_hits})
         if all_cand_seg_ids:
             seg_rows = (
@@ -914,11 +926,14 @@ class PipelineOrchestrator:
                     SegmentModel.asr_transcript,
                     SegmentModel.figures_json,
                     SegmentModel.ocr_json,
+                    SegmentModel.video_id,
                 )
                 .filter(SegmentModel.id.in_(all_cand_seg_ids))
                 .all()
             )
-            for s_id, ocr_txt, asr_txt, f_json, o_json in seg_rows:
+            for s_id, ocr_txt, asr_txt, f_json, o_json, seg_video_id in seg_rows:
+                if seg_video_id in partial_video_ids:
+                    partial_segment_ids.add(s_id)
                 fig_types: List[str] = []
                 if f_json:
                     try:
@@ -933,6 +948,9 @@ class PipelineOrchestrator:
                     [ocr_txt or "", formula_search_text(segment_formulas(o_json)), asr_txt or "", *fig_types]
                 )
 
+        ranker_kwargs: Dict[str, Any] = {}
+        if partial_segment_ids and _accepts_kwarg(self.ranker.process, "partial_segment_ids"):
+            ranker_kwargs["partial_segment_ids"] = partial_segment_ids
         candidates = await self.ranker.process(
             lexical_scores=all_lexical_hits,
             dense_scores=all_dense_hits,
@@ -942,6 +960,7 @@ class PipelineOrchestrator:
             segment_figures_map=segment_figures_map,
             segment_texts_map=segment_texts_map,
             segment_ocr_map=segment_ocr_map,
+            **ranker_kwargs,
         )
 
         if not candidates:
@@ -952,6 +971,7 @@ class PipelineOrchestrator:
                 parsed_schema=query_schema,
                 results_count=0,
                 hits=[],
+                warnings=warnings,
             )
 
         logger.info(
@@ -970,7 +990,7 @@ class PipelineOrchestrator:
             if not batch:
                 break
             rounds_run += 1
-            hits = (await self._verify_candidates(db, req, batch))[:req.max_results]
+            hits = (await self._verify_candidates(db, req, batch, partial_video_ids, modalities_by_video))[:req.max_results]
             if hits:
                 break
             if round_idx + 1 < max_rounds and len(candidates) > (round_idx + 1) * batch_size:
@@ -989,31 +1009,50 @@ class PipelineOrchestrator:
             parsed_schema=query_schema,
             results_count=len(hits),
             hits=hits,
+            warnings=warnings,
         )
 
-    async def _verify_candidates(self, db: Session, req: SearchRequest, candidates) -> List[SearchHit]:
+    async def _verify_candidates(
+        self,
+        db: Session,
+        req: SearchRequest,
+        candidates,
+        partial_video_ids: Optional[Set[str]] = None,
+        modalities_by_video: Optional[Dict[str, List[str]]] = None,
+    ) -> List[SearchHit]:
         """Verify one round of candidates and build the hits that pass verification and the cutoff."""
+        partial_video_ids = partial_video_ids or set()
+        modalities_by_video = modalities_by_video or {}
         cand_segs = []
         for cand in candidates:
             seg = db.query(SegmentModel).filter(SegmentModel.id == cand.segment_id).first()
             if seg:
                 cand_segs.append((cand, seg))
 
+        # A slide of a video still being indexed may have no OCR/ASR text yet. A text-only
+        # verifier would reject it for "no overlap", so it is returned unverified instead.
+        sees_images = bool(getattr(self.verifier, "sees_images", False))
+        unverifiable = [
+            seg.video_id in partial_video_ids and not (seg.ocr_text or seg.asr_transcript) and not sees_images
+            for _, seg in cand_segs
+        ]
+
         vlm_results: List[Optional[VLMVerificationRecord]] = [None] * len(cand_segs)
-        if req.enable_vlm_verification and self.verifier is not None and cand_segs:
+        to_verify = [i for i, skip in enumerate(unverifiable) if not skip]
+        if req.enable_vlm_verification and self.verifier is not None and to_verify:
             items = [
                 VerificationItem(
-                    keyframe_image=seg.keyframe_path or "",
-                    ocr_context=seg.ocr_text or "",
-                    asr_context=seg.asr_transcript or "",
+                    keyframe_image=cand_segs[i][1].keyframe_path or "",
+                    ocr_context=cand_segs[i][1].ocr_text or "",
+                    asr_context=cand_segs[i][1].asr_transcript or "",
                 )
-                for _, seg in cand_segs
+                for i in to_verify
             ]
             if isinstance(self.verifier, BaseVLMVerifier):
                 # One call for all candidates (a single API request for API-backed verifiers).
-                vlm_results = list(await self.verifier.process_batch(items, req.query))
+                results = list(await self.verifier.process_batch(items, req.query))
             else:
-                vlm_results = [
+                results = [
                     await self.verifier.process(
                         keyframe_image=it.keyframe_image,
                         raw_prompt=req.query,
@@ -1022,10 +1061,14 @@ class PipelineOrchestrator:
                     )
                     for it in items
                 ]
+            for i, res in zip(to_verify, results):
+                vlm_results[i] = res
 
         hits: List[SearchHit] = []
-        for (cand, seg), vlm_res in zip(cand_segs, vlm_results):
+        for (cand, seg), vlm_res, skipped in zip(cand_segs, vlm_results, unverifiable):
             reason = f"Matched via {', '.join(m.value.upper() for m in cand.matched_modalities)} search."
+            if skipped and req.enable_vlm_verification:
+                reason += " Unverified: this slide's text is not indexed yet."
             final_conf = cand.confidence
 
             if vlm_res is not None:
@@ -1060,6 +1103,8 @@ class PipelineOrchestrator:
                     keyframe_thumbnail_url=keyframe_url,
                     slide_snippet=slide_snippet,
                     speech_snippet=speech_snippet,
+                    partial_index=seg.video_id in partial_video_ids,
+                    indexed_modalities=modalities_by_video.get(seg.video_id, []),
                 )
             )
         return hits
