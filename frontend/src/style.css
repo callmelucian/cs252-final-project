@@ -1978,3 +1978,52 @@ html, body {
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Hardware effort selector (applies to new uploads) */
+.effort-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 26px 12px;
+}
+
+.effort-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.effort-select {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: #f4f4f4;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.effort-select:focus-visible {
+  outline: 2px solid rgba(251, 191, 36, 0.6);
+  outline-offset: 1px;
+}
+
+.effort-select option {
+  background: #171717;
+  color: #f4f4f4;
+}
+
+.effort-hint {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.45);
+  margin: 0;
+}
+
+.indexing-effort {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+}

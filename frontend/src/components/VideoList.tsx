@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { StageProgress, VideoItem } from '../types';
+import type { BackendHardwareInfo, EffortLevel } from '../services/api';
 import { isSearchable } from '../types';
 import videoIconSvg from '../assets/video-icon.svg';
 import checkIconSvg from '../assets/check.svg';
@@ -17,6 +18,10 @@ export interface VideoListProps {
   onDeleteVideo: (video: VideoItem) => void;
   onToggleSelectAll: () => void;
   onUploadVideo: (file: File) => void;
+  /** Hardware effort levels offered by the server (null while loading / unavailable). */
+  hardware?: BackendHardwareInfo | null;
+  effort?: EffortLevel | null;
+  onEffortChange?: (level: EffortLevel) => void;
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -52,6 +57,12 @@ const IndexingProgressView: React.FC<{ video: VideoItem }> = ({ video }) => {
       <div className="indexing-progress-bar">
         <div className="indexing-progress-fill" style={{ width: `${progress.percent}%` }} />
       </div>
+      {progress.effort && (
+        <span className="indexing-effort">
+          {progress.effort.charAt(0).toUpperCase() + progress.effort.slice(1)} effort
+          {progress.cpuThreads ? ` · up to ${progress.cpuThreads} CPU threads` : ''}
+        </span>
+      )}
       <ul className="stage-chips">
         {progress.stages.map((st) => (
           <li
@@ -77,7 +88,11 @@ export const VideoList: React.FC<VideoListProps> = ({
   onDeleteVideo,
   onToggleSelectAll,
   onUploadVideo,
+  hardware,
+  effort,
+  onEffortChange,
 }) => {
+  const selectedEffort = hardware?.effort_levels.find((l) => l.level === effort);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const readyVideos = videos.filter(isSearchable);
@@ -148,6 +163,35 @@ export const VideoList: React.FC<VideoListProps> = ({
             </button>
           )}
         </div>
+
+        {/* Hardware effort for new uploads */}
+        {hardware && hardware.effort_levels.length > 0 && onEffortChange && (
+          <div className="effort-row">
+            <label htmlFor="effort-select" className="effort-label">
+              Hardware effort
+            </label>
+            <select
+              id="effort-select"
+              className="effort-select"
+              value={effort ?? hardware.default_effort}
+              onChange={(e) => onEffortChange(e.target.value as EffortLevel)}
+            >
+              {hardware.effort_levels.map((lv) => (
+                <option key={lv.level} value={lv.level}>
+                  {lv.label} — {lv.cpu_threads.total} of {hardware.cpu_count} CPU threads
+                </option>
+              ))}
+            </select>
+            {selectedEffort && (
+              <p
+                className="effort-hint"
+                title={`OCR ${selectedEffort.cpu_threads.ocr} · speech ${selectedEffort.cpu_threads.asr} · embedding ${selectedEffort.cpu_threads.embed} · video ${selectedEffort.cpu_threads.video} threads`}
+              >
+                {selectedEffort.description}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Divider */}
         <div className="panel-divider" data-node-id="27:6" />

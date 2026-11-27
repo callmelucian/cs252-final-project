@@ -31,6 +31,9 @@ export interface IndexingProgress {
   percent: number;
   detail?: string;
   stages: StageProgress[];
+  /** Hardware effort level of the job and the CPU threads it may use. */
+  effort?: string;
+  cpuThreads?: number;
 }
 
 export interface VideoItem {

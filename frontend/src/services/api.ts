@@ -93,6 +93,31 @@ export type BackendJobStatus =
 
 export const TERMINAL_JOB_STATUSES: BackendJobStatus[] = ['completed', 'completed_with_errors', 'failed'];
 
+export type EffortLevel = 'low' | 'balanced' | 'high' | 'max';
+
+/** CPU threads an ingestion job may use per engine. */
+export interface BackendThreadBudget {
+  total: number;
+  asr: number;
+  ocr: number;
+  embed: number;
+  video: number;
+}
+
+export interface BackendEffortLevelInfo {
+  level: EffortLevel;
+  label: string;
+  description: string;
+  cpu_share: number;
+  cpu_threads: BackendThreadBudget;
+}
+
+export interface BackendHardwareInfo {
+  cpu_count: number;
+  default_effort: EffortLevel;
+  effort_levels: BackendEffortLevelInfo[];
+}
+
 export interface BackendJobStatusResponse extends BackendIndexState {
   job_id: string;
   video_id: string;
@@ -104,6 +129,8 @@ export interface BackendJobStatusResponse extends BackendIndexState {
   finished_at?: string;
   stages: BackendJobStage[];
   slide_count: number;
+  effort?: EffortLevel | null;
+  cpu_threads?: BackendThreadBudget;
 }
 
 export interface BackendSearchHit {
@@ -156,12 +183,24 @@ export const videoApi = {
     return res.data;
   },
 
+  // Hardware effort levels the user can choose, with this server's thread counts
+  async getHardware(): Promise<BackendHardwareInfo> {
+    const res = await apiClient.get<BackendHardwareInfo>('/system/hardware');
+    return res.data;
+  },
+
   // Upload video file
-  async uploadVideo(file: File, title?: string, mode: 'basic' | 'deep' = 'basic'): Promise<BackendUploadResponse> {
+  async uploadVideo(
+    file: File,
+    title?: string,
+    mode: 'basic' | 'deep' = 'basic',
+    effort?: EffortLevel
+  ): Promise<BackendUploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
     if (title) formData.append('title', title);
     formData.append('mode', mode);
+    if (effort) formData.append('effort', effort);
 
     const res = await apiClient.post<BackendUploadResponse>('/videos/upload', formData, {
       headers: {

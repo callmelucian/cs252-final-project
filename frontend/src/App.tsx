@@ -9,7 +9,9 @@ import {
   videoApi,
   watchJob,
   TERMINAL_JOB_STATUSES,
+  type BackendHardwareInfo,
   type BackendIndexState,
+  type EffortLevel,
   type BackendJobStatusResponse,
   type BackendSegmentSummary,
 } from './services/api';
@@ -76,7 +78,19 @@ function progressFromJob(job: BackendJobStatusResponse): IndexingProgress {
       message: st.message ?? undefined,
       error: st.error ?? undefined,
     })),
+    effort: job.effort ?? undefined,
+    cpuThreads: job.cpu_threads?.total,
   };
+}
+
+const EFFORT_STORAGE_KEY = 'lectureNav.hardwareEffort';
+
+function loadStoredEffort(): EffortLevel | null {
+  try {
+    return (window.localStorage.getItem(EFFORT_STORAGE_KEY) as EffortLevel | null) || null;
+  } catch {
+    return null;
+  }
 }
 
 export const App: React.FC = () => {
@@ -95,6 +109,9 @@ export const App: React.FC = () => {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [searchWarnings, setSearchWarnings] = useState<string[]>([]);
+  // Hardware effort levels offered by the server, and the one used for new uploads.
+  const [hardware, setHardware] = useState<BackendHardwareInfo | null>(null);
+  const [effort, setEffort] = useState<EffortLevel | null>(loadStoredEffort);
   // Only the latest search may update the results (older, slower responses are ignored).
   const latestSearchId = useRef(0);
   // One live progress subscription per video being indexed (video id -> stop function).
@@ -174,6 +191,28 @@ export const App: React.FC = () => {
       () => jobWatchers.current.delete(videoId)
     );
     jobWatchers.current.set(videoId, stop);
+  };
+
+  useEffect(() => {
+    videoApi
+      .getHardware()
+      .then((info) => {
+        setHardware(info);
+        // Keep a remembered choice only if the server still offers it.
+        setEffort((current) =>
+          current && info.effort_levels.some((l) => l.level === current) ? current : info.default_effort
+        );
+      })
+      .catch((err) => console.warn('Hardware effort levels unavailable:', err));
+  }, []);
+
+  const handleEffortChange = (level: EffortLevel) => {
+    setEffort(level);
+    try {
+      window.localStorage.setItem(EFFORT_STORAGE_KEY, level);
+    } catch {
+      /* private mode: the choice just isn't remembered */
+    }
   };
 
   // Initial Load: Fetch video list from backend if available
@@ -354,7 +393,7 @@ export const App: React.FC = () => {
     showToast(`Uploading: ${cleanName}`);
 
     try {
-      const uploadRes = await videoApi.uploadVideo(file, cleanName, 'basic');
+      const uploadRes = await videoApi.uploadVideo(file, cleanName, 'basic', effort ?? undefined);
       const assignedId = uploadRes.video_id || localId;
       const jobId = uploadRes.job_id;
 
@@ -551,6 +590,9 @@ export const App: React.FC = () => {
               onDeleteVideo={handleDeleteVideo}
               onToggleSelectAll={handleToggleSelectAll}
               onUploadVideo={handleUploadVideo}
+              hardware={hardware}
+              effort={effort}
+              onEffortChange={handleEffortChange}
             />
             <VideoSearchLayout
               isSidebarCollapsed={isSidebarCollapsed}
