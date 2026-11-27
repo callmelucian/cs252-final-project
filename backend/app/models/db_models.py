@@ -42,6 +42,11 @@ class VideoModel(Base):
     file_size_bytes = Column(Integer, default=0)
     status = Column(String(32), default="ready")  # ready, processing, failed
     slide_count = Column(Integer, default=0)
+    # Progressive indexing: bumped on every index publish; > 0 means the video is searchable
+    # (possibly only partially while status == "processing").
+    index_version = Column(Integer, default=0)
+    indexed_modalities = Column(Text, default="[]")  # JSON list of "visual" | "asr" | "ocr"
+    ocr_slides_indexed = Column(Integer, default=0)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
@@ -85,3 +90,29 @@ class JobModel(Base):
 
     # Relationships
     video = relationship("VideoModel", back_populates="jobs")
+    stages = relationship(
+        "JobStageModel",
+        back_populates="job",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="JobStageModel.position",
+    )
+
+
+class JobStageModel(Base):
+    """Live progress of one ingestion stage of a job (see app.pipeline.progress)."""
+    __tablename__ = "job_stages"
+
+    job_id = Column(String(64), ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
+    stage = Column(String(32), primary_key=True)  # segmenting, visual_indexing, transcribing, ocr, finalizing
+    position = Column(Integer, default=0)  # display order
+    status = Column(String(16), default="pending")  # pending, running, done, failed, skipped
+    done = Column(Float, default=0.0)
+    total = Column(Float, nullable=True)
+    unit = Column(String(16), nullable=True)  # "s" (seconds of media), "slides"
+    message = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+
+    job = relationship("JobModel", back_populates="stages")

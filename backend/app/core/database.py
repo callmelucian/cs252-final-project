@@ -68,6 +68,9 @@ engine = create_engine(
 def set_sqlite_pragma(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
+    # Ingestion now writes progress and partial indices while requests read and write:
+    # wait for a lock instead of failing at once with "database is locked".
+    cursor.execute("PRAGMA busy_timeout=5000")
     try:
         cursor.execute("PRAGMA journal_mode=WAL")
     except Exception:
@@ -95,6 +98,17 @@ def run_schema_migrations(target_engine):
                 cursor.execute("ALTER TABLE videos ADD COLUMN frame_count INTEGER DEFAULT 0;")
             if "file_size_bytes" not in v_cols:
                 cursor.execute("ALTER TABLE videos ADD COLUMN file_size_bytes INTEGER DEFAULT 0;")
+            # Progressive indexing columns. Videos indexed before them are fully indexed.
+            if "index_version" not in v_cols:
+                cursor.execute("ALTER TABLE videos ADD COLUMN index_version INTEGER DEFAULT 0;")
+            if "ocr_slides_indexed" not in v_cols:
+                cursor.execute("ALTER TABLE videos ADD COLUMN ocr_slides_indexed INTEGER DEFAULT 0;")
+                cursor.execute("UPDATE videos SET ocr_slides_indexed = slide_count WHERE status = 'ready';")
+            if "indexed_modalities" not in v_cols:
+                cursor.execute("ALTER TABLE videos ADD COLUMN indexed_modalities TEXT DEFAULT '[]';")
+                cursor.execute(
+                    "UPDATE videos SET indexed_modalities = '[\"visual\", \"asr\", \"ocr\"]' WHERE status = 'ready';"
+                )
                 
         if "segments" in tables:
             s_cols = {row[1] for row in cursor.execute("PRAGMA table_info(segments);").fetchall()}
