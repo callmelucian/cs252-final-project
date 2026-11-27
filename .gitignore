@@ -111,3 +111,8 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# chart_processor local test data & outputs
+Test_Sample/
+output/
+/yolov8n.pt

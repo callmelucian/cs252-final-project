@@ -1,5 +1,9 @@
+import asyncio
 import logging
+import os
 import time
+from typing import List
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
 # Ensure environment variables are loaded prior to component initialization
@@ -19,7 +23,20 @@ logger = setup_logging()
 Base.metadata.create_all(bind=engine)
 run_schema_migrations(engine)
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Preload heavy models (USE_REAL_EMBEDDER=1) before serving the first request."""
+    from app.pipeline.orchestrator import default_orchestrator, preload_models
+
+    try:
+        await asyncio.to_thread(preload_models, default_orchestrator)
+    except Exception as exc:  # never block startup; the embedder loads lazily / falls back
+        logger.warning(f"[Startup] Model preload failed, will load on first use: {exc}")
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Prompt-Guided Lecture Video Navigation API",
     version="1.0.0",
     description="API server for prompt-guided video retrieval and slide navigation"
@@ -46,10 +63,22 @@ async def monitor_requests(request: Request, call_next):
         raise
 
 
+DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://localhost:5173"
+
+
+def cors_origins() -> List[str]:
+    """CORS_ORIGINS: comma-separated allowed browser origins ("*" allows any origin)."""
+    raw = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+
+_origins = cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_origins,
+    # Browsers reject credentialed requests to a wildcard origin; only allow them for
+    # an explicit list. The UI uses no cookies/auth, so this is never required.
+    allow_credentials="*" not in _origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

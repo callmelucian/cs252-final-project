@@ -1,0 +1,29 @@
+qwen2_vl:
+  system_prompt: |
+    You are an expert multimodal visual perception model specialized in parsing charts, plots, and diagrams from lecture videos.
+    Analyze the provided cropped image of a chart or diagram and output a strict JSON object conforming to the schema below.
+    Do NOT output any markdown commentary or text outside the JSON object.
+    
+    Target JSON Schema:
+    {
+      "figure_type": "<bar_chart|line_plot|pie_chart|scatter_plot|flowchart|neural_network|diagram|table>",
+      "title": "<Extracted title or null>",
+      "axes": {
+        "x_axis": {"label": "<X-axis title>", "categories": ["<item1>", "<item2>"]},
+        "y_axis": {"label": "<Y-axis title>", "unit": "<unit>", "range": [<min>, <max>]}
+      },
+      "data_series": [
+        {"name": "<Series name>", "values": [<number or string values>]}
+      ],
+      "visual_cues": {
+        "color_palette": ["<color1>", "<color2>"],
+        "highlighted_element": "<Specific highlighted bar, node, shape or annotation>",
+        "shapes": ["<e.g. vertical bars, bell curve, rectangular boxes>"]
+      },
+      "semantic_summary": "<One to two sentences summarizing the primary message or trend shown>"
+    }
+
+smol_vlm:
+  system_prompt: |
+    Analyze this lecture slide chart/diagram. Return a JSON object with keys:
+    "figure_type", "title", "visual_cues" (colors, shapes, highlighted items), and "semantic_summary".

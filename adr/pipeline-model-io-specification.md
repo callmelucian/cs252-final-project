@@ -34,7 +34,7 @@ The modular system is decomposed into independent, black-box processing stages a
   5. *Vision-Language Model (VLM) Visual Verifier*: Keyframe + query to verified confidence and natural-language rationale.
 
 #### 2. Pattern Recognition
-* **Modular Plug-and-Play Pattern**: Individual modules adhere to standard input/output boundaries. A teammate can swap Faster-Whisper for PhoWhisper, PPStructureV3 for EasyOCR, or MiniLM for BGE without altering database schemas or API routes.
+* **Modular Plug-and-Play Pattern**: Individual modules adhere to standard input/output boundaries. A teammate can swap Faster-Whisper for PhoWhisper, PPStructureV3 for another OCR engine, or SigLIP 2 for another embedder without altering database schemas or API routes.
 * **Coordinate Invariant Pattern**: All spatial coordinates across all visual models must be normalized to [0.0, 1.0]. This guarantees resolution invariance across 720p, 1080p, and 4K video sources.
 
 #### 3. Abstraction
@@ -194,15 +194,14 @@ flowchart TD
 
 | Target | Parameter | Type | Constraints | Description |
 |---|---|---|---|---|
-| Text Embedding | `text` | `str` | Max 512 tokens | Concatenation of OCR text and ASR transcript. |
-| Visual Embedding (Optional) | `image` | `np.ndarray`, Tensor | Normalized (3, 224, 224) | Keyframe image. |
+| Text Embedding | `text`, `ocr_text`, `asr_text` | `str` | SigLIP 2 text length limit (long text is chunked) | Combined segment text plus the separate OCR / ASR texts used for weighting. |
+| Visual Embedding (Optional) | `image` | path, `np.ndarray` or PIL image | Any size (processor resizes to 224×224) | Keyframe image. |
 
 ##### Output Specification
 
 | Target | Output Vector | Dimensions | Constraints | Description |
 |---|---|---|---|---|
-| Text Embedding | `text_embedding` | R^384 | Float32, L2-normalized (norm = 1.0) | Dense semantic text vector. |
-| Visual Embedding (Optional) | `visual_embedding` | R^512 | Float32, L2-normalized (norm = 1.0) | Dense visual keyframe vector. |
+| Segment Embedding | `embedding` | R^768 (`EMBEDDING_DIM`) | Float32, L2-normalized (norm = 1.0) | SigLIP 2 (`google/siglip2-base-patch16-224`): normalized mean of the text vector (0.6 OCR + 0.4 ASR) and the keyframe image vector; text-only or image-only when one is missing. Text and image share one 768-d space. |
 
 ---
 
@@ -223,11 +222,12 @@ flowchart TD
 | Field | Type | Example | Description |
 |---|---|---|---|
 | `raw_prompt` | `str` | `"Show the slide comparing VGG-19 with a bar graph"` | Original prompt. |
-| `topic` | `Optional[str]` | `"VGG-19 comparison"` | Core subject matter or lecture topic. |
-| `on_screen_text` | `Optional[str]` | `"19 layers"` | Quoted or expected on-screen text. |
-| `figure_type` | `Optional[str]` | `"chart"` | Target visual element type if requested. |
-| `visual_attrs` | `Optional[dict]` | `{"shapes": ["bar graph"], "colors": []}` | Visual cues (shapes, colors). |
-| `temporal` | `Optional[str]` | `"second half"` | Temporal constraint if specified. |
+| `topic` | `Optional[str]` | `"Show the slide comparing VGG-19 with a bar graph"` | Prompt minus parsed constraints (the default parser only removes temporal phrases). Drives dense retrieval and the relevance gate. |
+| `on_screen_text` | `Optional[str]` | `"19 layers"` | Quoted on-screen text; OCR phrase matches are boosted. |
+| `figure_type` | `Optional[str]` | `"chart"` | Requested figure type; matching segments are boosted. |
+| `temporal` | `Optional["first half" \| "second half"]` | `"second half"` | Enforced: only segments whose midpoint lies in that half of the video are kept. |
+
+Every field is applied by retrieval. The former `visual_attrs` (shapes/colors) field was removed because nothing could enforce it (no colour/shape data is extracted).
 
 ---
 
@@ -259,7 +259,7 @@ flowchart TD
 
 | Parameter | Type | Constraints | Description |
 |---|---|---|---|
-| `query_vector` | `np.ndarray` (float32) | Shape (1, 384), L2-normalized | Dense embedding of user query prompt. |
+| `query_vector` | `np.ndarray` (float32) | Shape (768,), L2-normalized | SigLIP 2 text embedding of the query topic. |
 | `target_id` | `str` | Valid video or corpus ID | Retrieval search target. |
 | `top_k` | `int` | 1 <= k <= 50 (default 10) | Maximum candidates to return. |
 
@@ -281,7 +281,9 @@ flowchart TD
 |---|---|---|---|
 | `lexical_scores` | `List[Tuple[str, float]]` | Yes | Candidate matches from Lexical Engine. |
 | `dense_scores` | `List[Tuple[str, float]]` | Yes | Candidate matches from Vector Engine. |
-| `query_schema` | `QuerySchema` | Yes | Parsed prompt targets (for figure matching). |
+| `query_schema` | `QuerySchema` | Yes | Parsed prompt targets (relevance gate, figure / on-screen boosts). |
+| `segment_texts_map` | `Dict[str, str]` | No | All text per segment (OCR + formulas + ASR + figure types) for the relevance gate. |
+| `segment_ocr_map`, `segment_formula_map`, `segment_asr_map` | `Dict[str, str]` | No | Per-source text used for the on-screen boost and modality attribution. |
 | `min_confidence` | `float` | No (default 0.40) | Minimum score cutoff [0.0, 1.0]. |
 | `max_results` | `int` | No (default 5) | Maximum ranked results to return. |
 
@@ -291,7 +293,7 @@ flowchart TD
 |---|---|---|---|
 | `segment_id` | `str` | Valid segment ID | Matched lecture segment identifier. |
 | `confidence` | `float` | [0.0, 1.0] | Fused composite match confidence score. |
-| `matched_modalities` | `List[str]` | Subset of `["ocr", "asr", "visual"]` | Modalities contributing to this match. |
+| `matched_modalities` | `List[str]` | Subset of `["ocr", "asr", "visual"]`, in that order | `ocr`: query content terms occur in the slide text (OCR + formulas); `asr`: they occur in the speech transcript; `visual`: dense similarity or a matching figure type. |
 
 ---
 
@@ -348,10 +350,10 @@ To ensure seamless drop-in interoperability, any implementation of the above mod
 | **2. ASR Engine** | Ingestion | Audio file or 16 kHz Mono PCM float32 array, `language` | `full_transcript: str`, `words: List[TimedWordRecord]` |
 | **3. OCR & Formula** | Ingestion | Keyframe image path or RGB array (H, W, 3) | `full_text: str`, `blocks: List[OCRBlockRecord]` (text, bbox [0,1], conf, LaTeX) |
 | **4. Figure Detector** | Ingestion | Keyframe image path or RGB array (H, W, 3) | `figures: List[FigureRecord]` (type, bbox [0,1], colors, table_data) |
-| **5. Dense Embedder** | Ingestion | String (max 512 tokens) or Keyframe image | Float32 vector R^384 / R^512 (L2 normalized) |
-| **6. Intent Parser** | Retrieval | User query string `raw_prompt` | `QuerySchema` (topic, on_screen_text, figure_type, visual_attrs) |
+| **5. Dense Embedder** | Ingestion | Segment text (+ OCR/ASR parts) and/or keyframe image | Float32 vector R^768 (L2 normalized, SigLIP 2) |
+| **6. Intent Parser** | Retrieval | User query string `raw_prompt` | `QuerySchema` (topic, on_screen_text, figure_type, temporal) |
 | **7. Lexical Search** | Retrieval | `query_tokens: List[str]`, `target_id`, `top_k` | `List[Tuple[segment_id, score >= 0.0]]` |
-| **8. Vector Search** | Retrieval | `query_vector: ndarray(1, 384)`, `target_id`, `top_k` | `List[Tuple[segment_id, cosine_sim in [-1.0, 1.0]]]` |
+| **8. Vector Search** | Retrieval | `query_vector: ndarray(768,)`, `target_id`, `top_k` | `List[Tuple[segment_id, cosine_sim in [-1.0, 1.0]]]` |
 | **9. Multi-Modal Fusion** | Retrieval | Lexical scores + Vector scores + QuerySchema | `List[CandidateRecord]` (segment_id, confidence in [0.0, 1.0], modalities) |
 | **10. VLM Verifier** | Retrieval | Keyframe JPEG + Prompt + OCR/ASR context | `is_verified: bool`, `adjusted_confidence in [0.0, 1.0]`, `reason: str` |
 

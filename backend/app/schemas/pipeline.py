@@ -145,7 +145,7 @@ class DenseEmbeddingRecord(BaseModel):
 # Part 2: Online Query Processing Pipeline (Retrieval Schemas)
 # ---------------------------------------------------------------------------
 
-from app.schemas.search import QuerySchema, VisualAttrs
+from app.schemas.search import QuerySchema
 
 
 class ScoredCandidate(BaseModel):
@@ -184,7 +184,6 @@ __all__ = [
     "OCRResultRecord",
     "FigureRecord",
     "DenseEmbeddingRecord",
-    "VisualAttrs",
     "QuerySchema",
     "ScoredCandidate",
     "CandidateRecord",

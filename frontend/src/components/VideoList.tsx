@@ -1,11 +1,28 @@
 import React, { useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import type { VideoItem } from '../types';
+import type { VideoItem, JobStage } from '../types';
 import videoIconSvg from '../assets/video-icon.svg';
 import checkIconSvg from '../assets/check.svg';
 import trashIconSvg from '../assets/trash.svg';
 import hidePanelSvg from '../assets/hide-panel.svg';
 import showPanelSvg from '../assets/show-panel.svg';
+
+const JOB_STAGE_LABELS: Record<JobStage, string> = {
+  queued: 'Queued',
+  segmenting: 'Detecting slides',
+  transcribing: 'Transcribing audio',
+  ocr: 'Reading slides (OCR)',
+  figure_detection: 'Detecting figures',
+  indexing: 'Building search index',
+  completed: 'Completed',
+  failed: 'Failed',
+};
+
+function processingLabel(video: VideoItem): string {
+  const stage = video.jobStage ? JOB_STAGE_LABELS[video.jobStage] : 'Processing';
+  const pct = typeof video.progressPercent === 'number' ? ` · ${video.progressPercent}%` : '';
+  return `${stage}${pct}`;
+}
 
 export interface VideoListProps {
   videos: VideoItem[];
@@ -30,7 +47,7 @@ export const VideoList: React.FC<VideoListProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+  const readyVideos = videos.filter((v) => v.status === 'ready');
   const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -75,7 +92,7 @@ export const VideoList: React.FC<VideoListProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept="video/*"
+          accept=".mp4,.mkv,.mov,.webm,video/mp4,video/x-matroska,video/quicktime,video/webm"
           style={{ display: 'none' }}
           onChange={handleFileChange}
         />
@@ -169,12 +186,9 @@ export const VideoList: React.FC<VideoListProps> = ({
                       {video.title}
                     </div>
                     <div className="video-duration">
-                      <span>{isProcessing ? 'Processing indexing...' : video.duration}</span>
-                      {isProcessing && (
-                        <span className="indexing-progress-badge">
-                          {video.progressPercent !== undefined ? video.progressPercent : 0}%
-                        </span>
-                      )}
+                      <span title={isProcessing ? video.jobDetail : undefined}>
+                        {isProcessing ? processingLabel(video) : video.duration}
+                      </span>
                       {isFailed && (
                         <div
                           className="indexing-failed-badge"
@@ -182,10 +196,27 @@ export const VideoList: React.FC<VideoListProps> = ({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <AlertTriangle className="warning-icon" size={13} />
-                          <span className="warning-tooltip">Indexing process failed</span>
+                          <span className="warning-tooltip">
+                            {video.errorMessage ? `Failed: ${video.errorMessage}` : 'Indexing process failed'}
+                          </span>
                         </div>
                       )}
                     </div>
+                    {isProcessing && (
+                      <div
+                        className="video-progress-track"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={video.progressPercent ?? 0}
+                        aria-label={`Indexing progress for ${video.title}`}
+                      >
+                        <div
+                          className="video-progress-fill"
+                          style={{ width: `${Math.min(100, Math.max(0, video.progressPercent ?? 0))}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Action Controls (Node 63:7) */}

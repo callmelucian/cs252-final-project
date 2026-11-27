@@ -1,14 +1,46 @@
 import mimetypes
 from pathlib import Path
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
-from app.core.database import KEYFRAMES_DIR, get_db
-from app.models.db_models import VideoModel
+from app.core.database import KEYFRAMES_DIR, UPLOADS_DIR, get_db
+from app.core.paths import is_within, resolve_stored_path
+from app.models.db_models import SegmentModel, VideoModel
 
 router = APIRouter(prefix="/media", tags=["Media"])
 
 CHUNK_SIZE = 1024 * 1024  # 1MB chunks
+
+
+def _parse_range(header: str, file_size: int):
+    """Parse a single ``bytes=`` range (RFC 9110).
+
+    Returns (start, end) inclusive, ``"unsatisfiable"`` (-> 416), or None when the header
+    is malformed or asks for several ranges (it is then ignored and the whole file sent).
+    """
+    unit, _, spec = header.partition("=")
+    if unit.strip().lower() != "bytes" or not spec or "," in spec:
+        return None
+    first, sep, last = spec.strip().partition("-")
+    if not sep:
+        return None
+    try:
+        if first == "":  # suffix range: the last N bytes
+            suffix = int(last)
+            if suffix <= 0 or file_size == 0:
+                return "unsatisfiable"
+            return max(0, file_size - suffix), file_size - 1
+        start = int(first)
+        end = int(last) if last else file_size - 1
+    except ValueError:
+        return None
+    if start < 0 or end < 0:
+        return None
+    if start >= file_size or start > end:
+        return "unsatisfiable"
+    return start, min(end, file_size - 1)
+
 
 @router.get(
     "/keyframes/{video_id}/{segment_id}.jpg",
@@ -19,9 +51,9 @@ CHUNK_SIZE = 1024 * 1024  # 1MB chunks
         404: {"description": "Keyframe not found"},
     },
 )
-def get_keyframe_thumbnail(video_id: str, segment_id: str):
-    file_path = KEYFRAMES_DIR / video_id / f"{segment_id}.jpg"
-    if not file_path.is_file():
+def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends(get_db)):
+    file_path = _keyframe_file(db, video_id, segment_id)
+    if file_path is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
@@ -35,6 +67,26 @@ def get_keyframe_thumbnail(video_id: str, segment_id: str):
         headers={"Cache-Control": "public, max-age=86400"},
     )
 
+
+def _keyframe_file(db: Session, video_id: str, segment_id: str) -> Optional[Path]:
+    """The segment's stored keyframe (e.g. seg_001.jpg), else <video_id>/<segment_id>.jpg.
+
+    Only files inside KEYFRAMES_DIR are ever served.
+    """
+    seg = (
+        db.query(SegmentModel.keyframe_path)
+        .filter(SegmentModel.id == segment_id, SegmentModel.video_id == video_id)
+        .first()
+    )
+    candidates = []
+    if seg is not None and seg.keyframe_path:
+        candidates.append(resolve_stored_path(seg.keyframe_path, KEYFRAMES_DIR))
+    candidates.append((KEYFRAMES_DIR / video_id / f"{segment_id}.jpg").resolve())
+    for candidate in candidates:
+        if candidate is not None and candidate.is_file() and is_within(candidate, KEYFRAMES_DIR):
+            return candidate
+    return None
+
 @router.get("/videos/{video_id}", summary="Stream Video")
 async def stream_video(video_id: str, request: Request, db: Session = Depends(get_db)):
     video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
@@ -44,8 +96,8 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
             detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
         )
 
-    file_path = Path(video.file_path)
-    if not file_path.is_file():
+    file_path = resolve_stored_path(video.file_path, UPLOADS_DIR)
+    if file_path is None or not file_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "FILE_NOT_FOUND", "message": f"Video file for '{video_id}' not found on disk."},
@@ -56,17 +108,16 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
 
     media_type = mimetypes.guess_type(str(file_path))[0] or "video/mp4"
 
-    if range_header:
-        try:
-            h = range_header.replace("bytes=", "").strip()
-            parts = h.split("-")
-            start = int(parts[0]) if parts[0] else 0
-            end = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
-        except ValueError:
-            start = 0
-            end = file_size - 1
+    byte_range = _parse_range(range_header, file_size) if range_header else None
+    if byte_range == "unsatisfiable":
+        raise HTTPException(
+            status_code=416,  # Range Not Satisfiable
+            detail={"code": "RANGE_NOT_SATISFIABLE", "message": f"Requested range cannot be served from a {file_size}-byte file."},
+            headers={"Content-Range": f"bytes */{file_size}", "Accept-Ranges": "bytes"},
+        )
 
-        end = min(end, file_size - 1)
+    if isinstance(byte_range, tuple):
+        start, end = byte_range
         content_length = (end - start) + 1
 
         def iterfile():

@@ -9,7 +9,8 @@ This guide describes how to run and manage the frontend and backend services usi
 Before running the containers, ensure you have:
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
 - Docker Compose v2 (bundled by default with modern Docker Desktop).
-- Minimum recommended hardware: 4 GB available RAM (for Python ML/Vision package building).
+- Minimum recommended hardware: 4 GB available RAM (for Python ML/Vision package building); 16 GB+ and several GB of disk for the real ML models (PaddleX cache alone is ~3–4 GB).
+- For GPU acceleration: an NVIDIA GPU with the NVIDIA Container Toolkit (Docker Desktop + WSL2 on Windows). See [GPU](#5-gpu-reservation).
 
 Verify your installation:
 ```bash
@@ -47,7 +48,8 @@ docker compose version
 - **Backend Container (`lecture_nav_backend`)**:
   - Python 3.12-slim base image with `ffmpeg`, `libgl1`, and OpenCV system dependencies.
   - Exposes port `8000`.
-  - Persists uploads, processed media, keyframes, and vector indices via host volume mounts.
+  - Persists the SQLite database, uploads, keyframes, vector indices and the model cache via host volume mounts.
+  - Media paths in SQLite are stored relative to the uploads/keyframes folders, so the same `backend/` data works both from a Windows host run and inside the container.
 
 ---
 
@@ -107,18 +109,50 @@ docker compose up -d --build
 
 ---
 
-## 5. Storage & Persistence
+## 5. Storage, GPU & Configuration
+
+### 5.1 Volumes
 
 The `docker-compose.yml` mounts host folders under `backend/` to persist files across container restarts:
 
 | Host Path | Container Path | Purpose |
 | :--- | :--- | :--- |
+| `backend/data/` | `/app/data` | SQLite database (`lecture_nav.db`), canonical `metadata/` JSON, `logs/` |
 | `backend/uploads/` | `/app/uploads` | Uploaded raw video files |
-| `backend/media/` | `/app/media` | Processed video segments |
-| `backend/keyframes/` | `/app/keyframes` | Extracted keyframe thumbnails |
-| `backend/indices/` | `/app/indices` | Search & vector index caches |
+| `backend/keyframes/` | `/app/keyframes` | Extracted slide keyframes (`<video_id>/seg_NNN.jpg`) |
+| `backend/indices/` | `/app/indices` | Per-video FAISS + BM25 indices |
+| `backend/cache/` | `/app/cache` | PaddleOCR/PaddleX model cache (`PADDLE_PDX_CACHE_HOME=/app/cache/paddlex`), so models are downloaded once |
+| `backend/media/` | `/app/media` | Reserved; not used by the current code |
 
 These directories are ignored by git in `.gitignore` to prevent committing heavy binaries.
+
+<a id="5-gpu-reservation"></a>
+### 5.2 GPU Reservation
+
+The backend service reserves all NVIDIA GPUs:
+
+```yaml
+deploy:
+  resources:
+    reservations:
+      devices:
+        - driver: nvidia
+          count: all
+          capabilities: [gpu]
+```
+
+`ASR_DEVICE` and `OCR_DEVICE` default to `cuda` and fall back to CPU automatically when no usable
+GPU is visible. On a machine **without** the NVIDIA runtime, Compose refuses to start a service that
+reserves GPUs: remove (or comment out) the `deploy:` block in `docker-compose.yml`.
+
+### 5.3 Environment
+
+Compose sets the backend variables with defaults that mirror `backend/.env.example`; override any of
+them in a root `.env` file or the shell (e.g. `USE_REAL_OCR=1`, `GEMINI_API_KEY=...`). Notable ones:
+`USE_REAL_*` (mock stages by default), `GEMINI_MODELS` (verifier model ladder), `MAX_UPLOAD_BYTES`
+(default 1 GiB; nginx's `client_max_body_size 1G` in `frontend/nginx.conf` must be raised too for
+larger files), `CORS_ORIGINS` and `ENABLE_ADMIN_ENDPOINTS`. The full list is in
+`adr/environment-configuration-and-secret-management.md`.
 
 ---
 
@@ -133,4 +167,6 @@ These directories are ignored by git in `.gitignore` to prevent committing heavy
 2. **Container Exit on First Build**:
    - Ensure Docker Desktop has allocated at least 4 GB of RAM in `Settings -> Resources`.
 3. **Environment Files**:
-   - To pass custom configuration or API keys, create a `.env` file in the root directory; Docker Compose will read it automatically.
+   - To pass custom configuration or API keys, create a `.env` file in the root directory; Docker Compose will read it automatically for the `${VAR:-default}` substitutions in `docker-compose.yml`.
+4. **`could not select device driver "nvidia"`**:
+   - The host has no NVIDIA Container Toolkit. Remove the `deploy:` GPU block (see 5.2); the pipeline then runs on CPU.

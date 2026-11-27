@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -98,10 +99,10 @@ MOCK_SPEECH_DATA = [
 def resolve_asr_device(requested: Optional[str] = None) -> str:
     """
     Resolve computation device for faster-whisper.
-    Defaults to ASR_DEVICE env var or 'cpu'.
+    Defaults to ASR_DEVICE env var or 'cuda'.
     Gracefully falls back to 'cpu' if 'cuda'/'gpu' is requested but unavailable.
     """
-    dev = (requested or os.getenv("ASR_DEVICE", "cpu")).strip().lower()
+    dev = (requested or os.getenv("ASR_DEVICE", "cuda")).strip().lower()
     if dev in ("gpu", "cuda"):
         try:
             import ctranslate2
@@ -119,6 +120,9 @@ def resolve_asr_device(requested: Optional[str] = None) -> str:
             logger.warning("torch not found to verify CUDA. Falling back to CPU for ASR.")
             return "cpu"
     return "cpu"
+
+
+_MODEL_LOAD_LOCK = threading.Lock()
 
 
 class BaseASREngine(BasePipelineStage, ABC):
@@ -189,6 +193,12 @@ class FasterWhisperASREngine(BaseASREngine):
     def _ensure_model(self) -> None:
         if self._model is not None:
             return
+        # Two ingestion jobs can reach this at once; load the model only once.
+        with _MODEL_LOAD_LOCK:
+            if self._model is None:
+                self._load_model()
+
+    def _load_model(self) -> None:
 
         # Preload PyTorch CUDA dynamic libraries and ensure Linux site-packages CUDA dirs are discoverable
         if self._device == "cuda":

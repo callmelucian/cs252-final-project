@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import shutil
@@ -8,19 +9,61 @@ from fastapi import HTTPException, UploadFile, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.database import UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR
+from app.core.paths import resolve_stored_path
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
     VideoListItem,
+    VideoJobSummary,
     VideoDetailResponse,
     SegmentSummary,
+    ReindexResponse,
 )
-from app.schemas.common import PreprocessingMode, VideoStatus
+from app.schemas.common import JobStage, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
 from app.services.metadata_extractor import MetadataExtractor
 
 logger = logging.getLogger("app.services.video_service")
+
+# Accepted upload containers (lower-case extensions).
+ALLOWED_VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".webm")
+# Default upload cap: 1 GiB, matching nginx's client_max_body_size in frontend/nginx.conf.
+DEFAULT_MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
+UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+def max_upload_bytes() -> int:
+    """MAX_UPLOAD_BYTES env override (bytes); invalid or non-positive values use the default."""
+    try:
+        value = int(os.getenv("MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES))
+    except ValueError:
+        return DEFAULT_MAX_UPLOAD_BYTES
+    return value if value > 0 else DEFAULT_MAX_UPLOAD_BYTES
+
+
+async def _save_upload(file: UploadFile, dest: Path, limit: int) -> int:
+    """Stream the upload to ``dest`` in chunks; 413 (and no file left behind) past ``limit`` bytes."""
+    import aiofiles
+
+    written = 0
+    try:
+        async with aiofiles.open(dest, "wb") as out:
+            while chunk := await file.read(UPLOAD_CHUNK_BYTES):
+                written += len(chunk)
+                if written > limit:
+                    raise HTTPException(
+                        status_code=413,
+                        detail={
+                            "code": "VIDEO_TOO_LARGE",
+                            "message": f"Video exceeds the maximum upload size of {limit} bytes.",
+                        },
+                    )
+                await out.write(chunk)
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+    return written
 
 class VideoService:
     @staticmethod
@@ -28,7 +71,6 @@ class VideoService:
         db: Session,
         file: UploadFile,
         title: Optional[str] = None,
-        mode: PreprocessingMode = PreprocessingMode.BASIC,
         corpus_id: Optional[str] = None,
         background_tasks: Optional[BackgroundTasks] = None,
     ) -> VideoUploadResponse:
@@ -40,18 +82,29 @@ class VideoService:
                     detail={"code": "CORPUS_NOT_FOUND", "message": f"Corpus '{corpus_id}' not found."},
                 )
 
+        file_ext = Path(file.filename or "").suffix.lower()
+        if file_ext not in ALLOWED_VIDEO_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "VIDEO_UNSUPPORTED_FORMAT",
+                    "message": (
+                        f"Unsupported video format '{file_ext or file.filename}'. "
+                        f"Allowed: {', '.join(ALLOWED_VIDEO_EXTENSIONS)}."
+                    ),
+                },
+            )
+
         video_id = generate_id("vid")
         job_id = generate_id("job")
-        file_ext = Path(file.filename or "video.mp4").suffix or ".mp4"
         saved_filename = f"{video_id}{file_ext}"
         file_path = UPLOADS_DIR / saved_filename
 
-        # Write uploaded file to uploads directory
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        # Stream the upload to disk without blocking the event loop, enforcing the size cap.
+        await _save_upload(file, file_path, max_upload_bytes())
 
-        # Synchronously extract real video stream metadata
-        meta = MetadataExtractor.extract_stream_metadata(file_path)
+        # OpenCV metadata probing is blocking: run it in a worker thread.
+        meta = await asyncio.to_thread(MetadataExtractor.extract_stream_metadata, file_path)
 
         display_title = title if title else (file.filename or "Untitled Video")
 
@@ -60,7 +113,7 @@ class VideoService:
             corpus_id=corpus_id,
             title=display_title,
             filename=saved_filename,
-            file_path=str(file_path),
+            file_path=saved_filename,  # relative to UPLOADS_DIR (portable across hosts)
             duration=meta.duration,
             resolution=meta.resolution,
             fps=meta.fps,
@@ -73,11 +126,9 @@ class VideoService:
         )
         db.add(video)
 
-        mode_str = mode.value if hasattr(mode, "value") else str(mode)
         job = JobModel(
             id=job_id,
             video_id=video_id,
-            mode=mode_str,
             status="queued",
             progress_percent=0,
             detail_message="Video uploaded. Waiting for preprocessing pipeline.",
@@ -89,18 +140,17 @@ class VideoService:
         db.refresh(job)
 
         if background_tasks is not None:
-            background_tasks.add_task(run_mock_pipeline, video_id=video.id, job_id=job.id, mode=mode_str)
+            background_tasks.add_task(run_mock_pipeline, video_id=video.id, job_id=job.id)
 
         logger.info(
             f"Video uploaded: id='{video.id}', title='{video.title}', size={meta.file_size_bytes}B, "
-            f"duration={meta.duration:.2f}s, job='{job.id}', mode='{mode_str}'"
+            f"duration={meta.duration:.2f}s, job='{job.id}'"
         )
 
         return VideoUploadResponse(
             video_id=video.id,
             title=video.title,
             job_id=job.id,
-            mode=mode,
             status="queued",
             message="Video uploaded successfully. Offline preprocessing initiated.",
         )
@@ -122,6 +172,18 @@ class VideoService:
         total = query.count()
         videos = query.order_by(VideoModel.created_at.desc()).offset(offset).limit(limit).all()
 
+        # Latest job per listed video (one query), so clients can resume polling.
+        latest_jobs = {}
+        if videos:
+            jobs = (
+                db.query(JobModel)
+                .filter(JobModel.video_id.in_([v.id for v in videos]))
+                .order_by(JobModel.started_at.asc())
+                .all()
+            )
+            for j in jobs:
+                latest_jobs[j.video_id] = j  # ascending order: the last one wins
+
         items = []
         for v in videos:
             st = VideoStatus.READY
@@ -140,10 +202,24 @@ class VideoService:
                     corpus_id=v.corpus_id,
                     created_at=v.created_at,
                     updated_at=v.updated_at,
+                    latest_job=VideoService._job_summary(latest_jobs.get(v.id)),
                 )
             )
 
         return VideoListResponse(total=total, items=items)
+
+    @staticmethod
+    def _job_summary(job: Optional[JobModel]) -> Optional[VideoJobSummary]:
+        if job is None:
+            return None
+        stage = JobStage(job.status) if job.status in JobStage._value2member_map_ else JobStage.QUEUED
+        return VideoJobSummary(
+            job_id=job.id,
+            status=stage,
+            progress_percent=job.progress_percent or 0,
+            detail_message=job.detail_message,
+            error=job.error,
+        )
 
     @staticmethod
     def get_video(db: Session, video_id: str) -> VideoDetailResponse:
@@ -194,9 +270,10 @@ class VideoService:
                 detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
             )
 
-        if video.file_path and os.path.exists(video.file_path):
+        source = resolve_stored_path(video.file_path, UPLOADS_DIR)
+        if source is not None and source.is_file():
             try:
-                os.remove(video.file_path)
+                os.remove(source)
             except OSError:
                 pass
 
@@ -219,3 +296,17 @@ class VideoService:
         db.commit()
         logger.info(f"Video deleted: id='{video_id}', title='{video.title}'")
         return None
+
+    @staticmethod
+    async def reindex_video(db: Session, video_id: str) -> ReindexResponse:
+        """Re-embed a video's stored segments and rebuild its FAISS/BM25 indices (no re-ingestion)."""
+        from app.pipeline.orchestrator import default_orchestrator
+
+        try:
+            result = await default_orchestrator.reindex_video(db=db, video_id=video_id)
+        except LookupError:
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+            )
+        return ReindexResponse(**result)

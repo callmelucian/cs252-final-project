@@ -63,7 +63,8 @@ def test_upload_video_with_real_extraction(client, tmp_path):
     assert data["fps"] == 30.0
     assert data["duration"] == 1.0
 
-def test_metadata_endpoints_lifecycle(client, tmp_path):
+def test_metadata_endpoints_lifecycle(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("ENABLE_ADMIN_ENDPOINTS", "1")
     # 1. Upload video
     temp_vid = tmp_path / "lifecycle_sample.mp4"
     create_synthetic_video(temp_vid, duration_seconds=2, fps=30, width=800, height=600)
@@ -132,8 +133,16 @@ def test_metadata_endpoints_lifecycle(client, tmp_path):
     assert updated_video["duration"] == 999.0
     assert len(updated_video["segments"]) == 1
 
-def test_metadata_not_found(client):
+def test_metadata_not_found(client, monkeypatch):
+    monkeypatch.setenv("ENABLE_ADMIN_ENDPOINTS", "1")
     assert client.get("/api/v1/videos/vid_non_existent/metadata").status_code == 404
     assert client.post("/api/v1/videos/vid_non_existent/metadata/extract").status_code == 404
     assert client.get("/api/v1/videos/vid_non_existent/metadata/export").status_code == 404
     assert client.post("/api/v1/videos/vid_non_existent/metadata/import", json={"video_id": "vid_non_existent"}).status_code == 404
+
+
+def test_metadata_import_is_disabled_by_default(client, monkeypatch):
+    monkeypatch.delenv("ENABLE_ADMIN_ENDPOINTS", raising=False)
+    res = client.post("/api/v1/videos/vid_any/metadata/import", json={"video_id": "vid_any"})
+    assert res.status_code == 403
+    assert res.json()["detail"]["code"] == "ADMIN_ENDPOINTS_DISABLED"

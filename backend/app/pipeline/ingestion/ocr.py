@@ -7,6 +7,8 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
+from collections import OrderedDict
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -104,13 +106,44 @@ def split_math_markdown(md: str) -> Tuple[str, List[str]]:
     return text, formulas
 
 
+_LATEX_COMMAND_RE = re.compile(r"\\([A-Za-z]+)")
+# Layout-only commands that carry no searchable meaning.
+_LATEX_LAYOUT_COMMANDS = {
+    "left", "right", "big", "bigl", "bigr", "Big", "Bigl", "Bigr", "mathrm", "mathbf", "mathit",
+    "mathcal", "mathbb", "boldsymbol", "text", "textrm", "textbf", "operatorname", "displaystyle",
+    "begin", "end", "quad", "qquad", "array", "aligned", "hspace", "vspace",
+}
+
+
+def latex_to_search_text(latex: str) -> str:
+    """
+    Turn a LaTeX formula into plain words for keyword search, keeping symbol names:
+    r"\\hat{\\beta}_{1} = \\frac{S_{xy}}{S_{xx}}" -> "hat beta 1 frac S xy S xx".
+    """
+    words = _LATEX_COMMAND_RE.sub(
+        lambda m: " " if m.group(1) in _LATEX_LAYOUT_COMMANDS else f" {m.group(1)} ", latex or ""
+    )
+    words = re.sub(r"[^\w]+|_", " ", words)
+    return " ".join(words.split())
+
+
+def formula_search_text(formulas: List[str]) -> str:
+    """Search words for a slide's formulas (duplicates removed, order kept)."""
+    seen: List[str] = []
+    for f in formulas:
+        f = (f or "").strip()
+        if f and f not in seen:
+            seen.append(f)
+    return " ".join(w for w in (latex_to_search_text(f) for f in seen) if w)
+
+
 def resolve_ocr_device(requested_device: Optional[str] = None) -> str:
     """
     Resolves computation device for PaddleOCR.
-    Defaults to OCR_DEVICE environment variable or 'cpu'.
+    Defaults to OCR_DEVICE environment variable or 'cuda'.
     Gracefully falls back to 'cpu' if 'gpu'/'cuda' is requested but unavailable.
     """
-    dev = (requested_device or os.getenv("OCR_DEVICE", "cpu")).strip().lower()
+    dev = (requested_device or os.getenv("OCR_DEVICE", "cuda")).strip().lower()
     if dev in ("gpu", "cuda"):
         try:
             import paddle
@@ -132,11 +165,23 @@ class _PPStructureV3Singleton:
     _engine: Any = None
     _loaded_formula_model: Optional[str] = None
     _loaded_device: Optional[str] = None
-    _cached_key: Optional[str] = None
-    _cached_result: Optional[Dict[str, Any]] = None
+    # Small LRU of parsed results keyed by keyframe. The orchestrator runs OCR and figure
+    # detection back to back for each slide, so one entry per in-flight job is enough;
+    # a few spare entries keep concurrent ingestion jobs from evicting each other's
+    # result between those two calls (which would re-run inference).
+    CACHE_SIZE = 8
+    _cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    # One model + cache are shared by every ingestion job in the process. Paddle
+    # predictors are not re-entrant, so two jobs OCR-ing at once take turns here.
+    _lock = threading.RLock()
 
     @classmethod
     def get_engine(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
+        with cls._lock:
+            return cls._get_engine_locked(formula_model=formula_model, device=device)
+
+    @classmethod
+    def _get_engine_locked(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
         target_model = (formula_model or os.getenv("OCR_FORMULA_MODEL", "S")).strip().upper()
         target_device = resolve_ocr_device(device)
 
@@ -167,8 +212,7 @@ class _PPStructureV3Singleton:
             )
             cls._loaded_formula_model = target_model
             cls._loaded_device = target_device
-            cls._cached_key = None
-            cls._cached_result = None
+            cls._cache.clear()
 
         return cls._engine
 
@@ -182,16 +226,34 @@ class _PPStructureV3Singleton:
         """
         Executes prediction on a keyframe with caching for identical images across stages.
         Returns a dictionary containing 'full_text', 'blocks', and 'figures'.
+        Serialized process-wide (see _lock): concurrent ingestion jobs share this model.
         """
+        with cls._lock:
+            return cls._process_keyframe_locked(image, formula_model=formula_model, device=device)
+
+    @classmethod
+    def _process_keyframe_locked(
+        cls,
+        image: Union[str, Path, np.ndarray],
+        formula_model: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> Dict[str, Any]:
         if isinstance(image, (str, Path)):
-            cache_key = str(Path(image).resolve())
+            resolved = Path(image).resolve()
+            try:
+                mtime = resolved.stat().st_mtime_ns  # a rewritten keyframe is a new entry
+            except OSError:
+                mtime = 0
+            cache_key = f"{resolved}|{mtime}"
         elif isinstance(image, np.ndarray):
             cache_key = f"ndarray_{id(image)}_{image.shape}"
         else:
             cache_key = str(image)
 
-        if cls._cached_key == cache_key and cls._cached_result is not None:
-            return cls._cached_result
+        cached = cls._cache.get(cache_key)
+        if cached is not None:
+            cls._cache.move_to_end(cache_key)
+            return cached
 
         engine = cls.get_engine(formula_model=formula_model, device=device)
 
@@ -297,8 +359,10 @@ class _PPStructureV3Singleton:
             "figures": figures,
             "markdown": str(raw_md or ""),
         }
-        cls._cached_key = cache_key
-        cls._cached_result = parsed_output
+        cls._cache[cache_key] = parsed_output
+        cls._cache.move_to_end(cache_key)
+        while len(cls._cache) > cls.CACHE_SIZE:
+            cls._cache.popitem(last=False)
         return parsed_output
 
 
@@ -321,7 +385,7 @@ class BaseOCREngine(BasePipelineStage, ABC):
 class DefaultOCREngine(BaseOCREngine):
     """
     Default OCR & LaTeX formula engine (mock baseline).
-    Teammates can swap this with PPStructureV3OCREngine or EasyOCR.
+    Teammates can swap this with PPStructureV3OCREngine (USE_REAL_OCR=1).
     """
 
     async def process(

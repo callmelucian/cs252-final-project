@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
-from app.schemas.common import JobStage, PreprocessingMode
+from app.schemas.common import JobStage
 
 class JobStatusResponse(BaseModel):
     job_id: str
@@ -12,12 +12,3 @@ class JobStatusResponse(BaseModel):
     error: Optional[str] = None
     started_at: datetime
     finished_at: Optional[datetime] = None
-
-class ReprocessRequest(BaseModel):
-    mode: PreprocessingMode = PreprocessingMode.DEEP
-
-class ReprocessResponse(BaseModel):
-    video_id: str
-    job_id: str
-    status: str
-    message: str

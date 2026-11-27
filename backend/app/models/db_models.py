@@ -25,7 +25,9 @@ class CorpusModel(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # Relationships
-    videos = relationship("VideoModel", back_populates="corpus", cascade="all, delete-orphan")
+    # Deleting a corpus must not delete its videos: they stay, with corpus_id set to NULL
+    # (matching the FK's ondelete="SET NULL"). No delete/delete-orphan cascade here.
+    videos = relationship("VideoModel", back_populates="corpus", cascade="save-update, merge", passive_deletes=True)
 
 class VideoModel(Base):
     __tablename__ = "videos"
@@ -75,7 +77,9 @@ class JobModel(Base):
 
     id = Column(String(64), primary_key=True, default=lambda: generate_id("job"))
     video_id = Column(String(64), ForeignKey("videos.id", ondelete="CASCADE"), nullable=False)
-    mode = Column(String(32), default="basic")  # basic, deep
+    # Legacy column kept so existing SQLite files keep working; ingestion has a single
+    # pipeline now (no basic/deep modes), so it is not read anywhere.
+    mode = Column(String(32), default="basic")
     status = Column(String(32), default="queued")  # queued, segmenting, transcribing, ocr, figure_detection, indexing, completed, failed
     progress_percent = Column(Integer, default=0)
     detail_message = Column(Text, nullable=True)

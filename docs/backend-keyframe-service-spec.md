@@ -1,137 +1,67 @@
 # Backend Specification: Keyframe Thumbnail Service
-**Feature:** Video Frame Preview for Search Hit Timestamps  
-**Target Service:** FastAPI Backend (`backend/`)  
-**Status:** Ready for Backend Implementation  
-**Frontend Status:** Fully Integrated & Awaiting Backend Binary Image Delivery  
+**Feature:** Slide keyframe previews for segments and search hits
+**Target Service:** FastAPI Backend (`backend/`)
+**Status:** Implemented (`backend/app/routers/media.py`, `backend/app/pipeline/ingestion/segmenter.py`)
 
 ---
 
-## 1. Overview & Objective
+## 1. Overview
 
-When the user queries the multimodal agent (e.g., *"Where did the lecturer show the bar graph comparing VGG-19?"*), the backend search response returns one or more `SearchHit` items with `keyframe_thumbnail_url`.
-
-The frontend chat stream renders a visual preview thumbnail for each matched moment. This document specifies the exact endpoint contract, storage schema, and frame extraction pipeline needed in the backend.
+Every slide segment found during ingestion has one keyframe image. Search hits
+(`SearchHit.keyframe_thumbnail_url`) and video details (`SegmentSummary.keyframe_thumbnail_url`)
+point to it; the frontend shows it on result cards (`VideoSearchLayout.tsx`).
 
 ---
 
-## 2. API Endpoint Specification
+## 2. API Endpoint
 
 ### `GET /api/v1/media/keyframes/{video_id}/{segment_id}.jpg`
 
-Serves the JPEG image of the video frame captured at the segment's starting timestamp.
-
 - **URL Parameters:**
-  - `video_id` (string): Unique identifier of the video (e.g. `vid_9f8a2c1b`).
-  - `segment_id` (string): ID of the lecture segment/slide (e.g. `seg_012`).
-- **Response Headers:**
-  - `Content-Type: image/jpeg`
-  - `Cache-Control: public, max-age=86400` (keyframes are static once generated)
-- **Status Codes:**
-  - `200 OK`: Binary image content stream.
-  - `404 Not Found`: If `video_id` or `segment_id` does not exist on disk.
+  - `video_id` (string): e.g. `vid_9f8a2c1b`.
+  - `segment_id` (string): the segment's database id, e.g. `seg_4c1d9e2a` (as returned in the API).
+- **Lookup:** the route reads the segment's stored `keyframe_path` (e.g. `vid_9f8a2c1b/seg_003.jpg`,
+  relative to `KEYFRAMES_DIR`) and serves that file. If the segment has no stored path it falls back to
+  `KEYFRAMES_DIR/<video_id>/<segment_id>.jpg`. Only files inside `KEYFRAMES_DIR` are ever served.
+- **Response Headers:** `Content-Type: image/jpeg`, `Cache-Control: public, max-age=86400`.
+- **Status Codes:** `200 OK`; `404 KEYFRAME_NOT_FOUND` when no such file exists.
 
 ---
 
-## 3. Storage Architecture & Directory Structure
+## 3. Storage Layout
 
-Keyframes should be persisted under a dedicated directory on the filesystem (or shared Docker volume):
+Keyframes live in `KEYFRAMES_DIR` (default `backend/keyframes/`, `/app/keyframes` in Docker), one
+folder per video, named by segment order:
 
 ```
 backend/
-├── data/
-│   ├── lecture_nav.db
-│   └── keyframes/
-│       ├── vid_9f8a2c1b/
-│       │   ├── seg_001.jpg
-│       │   ├── seg_002.jpg
-│       │   ├── seg_012.jpg
-│       │   └── seg_015.jpg
-│       └── vid_a1b2c3d4/
-│           └── ...
+├── data/lecture_nav.db          # SQLite (DATA_DIR)
+└── keyframes/                   # KEYFRAMES_DIR
+    ├── vid_9f8a2c1b/
+    │   ├── seg_001.jpg
+    │   ├── seg_002.jpg
+    │   └── ...
+    └── vid_a1b2c3d4/
+        └── ...
 ```
+
+`segments.keyframe_path` stores the path **relative to `KEYFRAMES_DIR`** (POSIX separators), so the
+same database works on a Windows host and in the container. Rows written by older versions with
+absolute paths are still resolved (`backend/app/core/paths.py`).
 
 ---
 
-## 4. Keyframe Extraction Pipeline (Ingestion / Worker)
+## 4. Extraction (ingestion Stage 1)
 
-During video upload preprocessing (Touchpoint A background job), extract one high-quality thumbnail frame per detected slide segment.
+With `USE_REAL_SEGMENTER=1`, `PySceneDetectVisualSegmenter` detects slide boundaries and grabs one
+frame per segment **1 s before the segment end** (so slide animations have settled):
 
-### Recommended `ffmpeg` Command
 ```bash
-ffmpeg -ss <timestamp_in_seconds> -i <input_video_path> -vframes 1 -q:v 2 -vf "scale=640:-1" <output_directory>/<segment_id>.jpg
-```
-*Note: `-vf "scale=640:-1"` downscales to 640px width (maintaining original aspect ratio), which produces crisp ~40KB thumbnails optimized for network delivery.*
-
-### Python Ingestion Helper
-```python
-import os
-import subprocess
-
-def extract_segment_keyframe(
-    video_path: str,
-    timestamp_secs: float,
-    output_dir: str,
-    segment_id: str,
-) -> str:
-    os.makedirs(output_dir, exist_ok=True)
-    output_path = os.path.join(output_dir, f"{segment_id}.jpg")
-    
-    cmd = [
-        "ffmpeg", "-y",
-        "-ss", f"{timestamp_secs:.2f}",
-        "-i", video_path,
-        "-vframes", "1",
-        "-q:v", "2",
-        "-vf", "scale=640:-1",
-        output_path,
-    ]
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-    return output_path
+ffmpeg -y -loglevel error -ss <kf_time> -i <video> -frames:v 1 -q:v 2 <KEYFRAMES_DIR>/<video_id>/seg_NNN.jpg
 ```
 
----
+Frames are kept at the **source resolution** (no scaling) because OCR and SigLIP2 run on the same
+image. Without ffmpeg, OpenCV `VideoCapture` is used. A 64-bit dHash of each keyframe is stored in
+`segments.keyframe_hash` (used to reuse OCR for repeated slides).
 
-## 5. FastAPI Route Implementation
-
-Replace the current placeholder in `backend/app/routers/media.py` (which currently raises `501`) with:
-
-```python
-import os
-from fastapi import APIRouter, HTTPException, status
-from fastapi.responses import FileResponse
-
-router = APIRouter(prefix="/media", tags=["Media"])
-
-KEYFRAMES_DIR = os.getenv("KEYFRAMES_DIR", "data/keyframes")
-
-@router.get(
-    "/keyframes/{video_id}/{segment_id}.jpg",
-    summary="Get Keyframe Thumbnail",
-    response_class=FileResponse,
-    responses={
-        200: {"content": {"image/jpeg": {}}},
-        404: {"description": "Keyframe not found"},
-    },
-)
-def get_keyframe_thumbnail(video_id: str, segment_id: str):
-    file_path = os.path.join(KEYFRAMES_DIR, video_id, f"{segment_id}.jpg")
-    if not os.path.isfile(file_path):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "code": "KEYFRAME_NOT_FOUND",
-                "message": f"Thumbnail for segment '{segment_id}' in video '{video_id}' not found.",
-            },
-        )
-    return FileResponse(file_path, media_type="image/jpeg")
-```
-
----
-
-## 6. Seed Data for Demos & Testing
-
-To test immediately without waiting for long ingestion jobs, create mock keyframes for the Stanford lecture (`vid_9f8a2c1b`):
-- `data/keyframes/vid_9f8a2c1b/seg_012.jpg` (VGG 19 Comparison Slide at `12:54` / `774s`)
-- `data/keyframes/vid_9f8a2c1b/seg_015.jpg` (Architecture Trade-offs Slide at `15:30` / `930s`)
-
-The frontend automatically requests `/api/v1/media/keyframes/vid_9f8a2c1b/seg_012.jpg` and displays it directly in the chat hit card!
+With `USE_REAL_SEGMENTER=0` (mock stage), 640×360 placeholder images are generated instead.

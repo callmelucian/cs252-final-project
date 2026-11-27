@@ -67,7 +67,7 @@ flowchart LR
 | Parameter | Environment Variable | Type | Default | Allowed Values | Rationale for Default Choice |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `device` | `ASR_DEVICE` | `str` | `"cuda"` | `"cuda"`, `"cpu"` | Targets NVIDIA GPU hardware acceleration via CUDA. CTranslate2 utilizes cuBLAS and cuDNN tensor libraries with automatic and graceful fallback to `cpu` (`int8`) if CUDA is unavailable. |
-| `model_size` | `ASR_MODEL` | `str` | `"small.en"` | `"tiny.en"`, `"base.en"`, `"small.en"`, `"medium.en"`, `"large-v3"` | `small.en` (244M parameters, ~480 MB) provides near-human accuracy on academic lecture English with precise word-level timestamps, requiring ~1 GB VRAM in float16. In ultra-constrained or rapid CPU testing, `"base.en"` or `"tiny.en"` can be substituted. |
+| `model_size` | `ASR_MODEL` | `str` | `"small"` | `"tiny"`, `"base"`, `"small"`, `"medium"`, `"large-v3"` and the English-only `*.en` variants | Multilingual `small` (244M parameters, ~480 MB) works with any `ASR_LANGUAGE` and gives precise word-level timestamps, requiring ~1 GB VRAM in float16. For English-only lectures `small.en` is slightly more accurate; `base`/`tiny` for constrained hardware. |
 | `compute_type` | *(dynamic)* | `str` | `"float16"` (CUDA) / `"int8"` (CPU) | `"float16"`, `"int8"`, `"float32"` | 16-bit half precision on CUDA delivers maximum throughput ($0.05\times - 0.10\times$ Real-Time Factor); 8-bit integer quantization on CPU reduces RAM footprint below 500 MB. |
 | `beam_size` | `ASR_BEAM_SIZE` | `int` | `1` | `1` - `10` | Greedy search (`beam_size=1`) provides $2.5\times - 3.5\times$ faster transcription than beam search with virtually identical Word Error Rate (WER) on clear lecture audio. Configurable up to 5 or 10 if maximum beam search decoding is requested. |
 | `vad_filter` | `ASR_VAD_FILTER` | `bool` | `True` (`1`) | `True`, `False` (`1`, `0`) | Silero Voice Activity Detection (VAD) preprocesses audio chunks, skipping non-speech pauses and blackboard writing intervals to reduce transcription time by 25–40%. |
@@ -77,41 +77,41 @@ flowchart LR
   - **CUDA (float16)**: RTF $\approx 0.05\times - 0.10\times$ ($\approx 3 - 6$ minutes for a 93-minute video on an NVIDIA RTX 3050 Laptop GPU).
   - **CPU (int8)**: RTF $\approx 0.35\times - 0.50\times$ on modern multi-core CPUs.
 * **Docker Container Passthrough**: Enabled via `deploy.resources.reservations.devices` with driver `nvidia`, utilizing PyTorch's bundled CUDA runtime libraries mapped via `site-packages/torch/lib` in `LD_LIBRARY_PATH`.
+* **Segment assignment**: words are assigned to the slide whose `[start_time, end_time]` contains their start; a slide with no words keeps an empty `asr_transcript` (it does not borrow other text).
 * **Env Flags**: `USE_REAL_ASR=1`, `ASR_DEVICE=cuda`, `ASR_BEAM_SIZE=1`, `ASR_VAD_FILTER=1`
 
 ---
 
 ### Module 3: Optical Character Recognition (OCR) & Formula Engine
 * **Implementation Class**: `PPStructureV3OCREngine` (Fallback: `DefaultOCREngine`)
-* **Underlying Model**: PaddleOCR / PP-StructureV3 text detection (`ch_PP-OCRv4_det`) and SVTR text recognition (`ch_PP-OCRv4_rec`).
+* **Underlying Model**: PaddleOCR PP-StructureV3 with `PP-OCRv6_small_det` (text detection), `PP-OCRv6_small_rec` (text recognition) and `PP-FormulaNet_plus-S` / `-L` (LaTeX formulas, `OCR_FORMULA_MODEL`).
 * **Input Contract**: `keyframe_image: Union[str, Path, np.ndarray]`
-* **Output Contract**: `OCRResultRecord` (`full_text: str`, `blocks: List[OCRBlockRecord]`)
+* **Output Contract**: `OCRResultRecord` (`full_text: str`, `blocks: List[OCRBlockRecord]`); formula blocks carry `is_formula=True` and `latex`.
 
-#### Hyperparameters
-| Parameter | Type | Default | Allowed Values | Rationale for Default Choice |
-| :--- | :--- | :--- | :--- | :--- |
-| `drop_score` | `float` | `0.50` | `0.10` - `0.90` | Minimum text recognition confidence score. Text blocks below 0.50 confidence are discarded to eliminate false-positive detections from visual textures. |
-| `det_db_thresh` | `float` | `0.30` | `0.10` - `0.60` | Binarization threshold for DBNet text boundary detection. |
-| `det_db_box_thresh` | `float` | `0.60` | `0.30` - `0.80` | Minimum average pixel score inside candidate text bounding boxes. |
+#### Configuration (set in `_PPStructureV3Singleton`)
+| Parameter | Value | Note |
+| :--- | :--- | :--- |
+| `text_detection_model_name` | `"PP-OCRv6_small_det"` | Small, fast detector. |
+| `text_recognition_model_name` | `"PP-OCRv6_small_rec"` | Small recognizer. |
+| `formula_recognition_model_name` | `"PP-FormulaNet_plus-S"` | `OCR_FORMULA_MODEL=L` selects the large model. |
+| `device` | `OCR_DEVICE` (default `cuda`, CPU fallback) | |
+| orientation / unwarping / textline orientation / seal / chart recognition | disabled | Slides are upright digital images. |
 
-* **Hardware & Latency**: CPU / GPU. Uses process-level singleton caching (`_SHARED_PPSTRUCTURE_ENGINE`) to prevent repeated neural network reloading.
-* **Env Flag**: `USE_REAL_OCR=1`
+Other PaddleOCR thresholds are left at the pipeline defaults.
+
+* **Shared inference**: one process-wide engine (thread-locked) and a small LRU of parsed results keyed by keyframe path + mtime. The orchestrator runs OCR and figure detection back to back for each slide, so Module 4 reuses Module 3's inference (one PP-StructureV3 run per distinct keyframe, also with concurrent ingestion jobs).
+* **Repeated slides**: when a slide's dHash is within `OCR_REUSE_MAX_HAMMING` (default 4) bits of the previous slide's, its OCR/figure results are copied without inference.
+* **Env Flags**: `USE_REAL_OCR=1`, `OCR_DEVICE`, `OCR_FORMULA_MODEL`, `PADDLE_PDX_CACHE_HOME`
 
 ---
 
-### Module 4: Visual Figure & Chart Detector / De-Renderer
+### Module 4: Visual Figure & Chart Detector
 * **Implementation Class**: `PPStructureV3FigureDetector` (Fallback: `DefaultFigureDetector`)
-* **Underlying Model**: PP-StructureV3 PicoDet layout model (`picodet_lcnet_x1_0_fgd_layout`).
+* **Underlying Model**: the layout detection of the same PP-StructureV3 run as Module 3 (pipeline default layout model). Boxes labelled `chart`, `table`, `image`, `figure`, `diagram`, `flowchart` become `FigureRecord`s.
 * **Input Contract**: `keyframe_image: Union[str, Path, np.ndarray]`
-* **Output Contract**: `List[FigureRecord]` (`type: FigureType`, `bbox: [x1, y1, x2, y2]`, `confidence`, `table_data`)
+* **Output Contract**: `List[FigureRecord]` (`type: FigureType`, `bbox: [x1, y1, x2, y2]` normalized, `confidence`; `dominant_colors` and `table_data` are not filled)
 
-#### Hyperparameters
-| Parameter | Type | Default | Allowed Values | Rationale for Default Choice |
-| :--- | :--- | :--- | :--- | :--- |
-| `layout_threshold` | `float` | `0.50` | `0.20` - `0.80` | Minimum confidence score for layout bounding box classification (tables, charts, figures, equations). |
-| `table_max_len` | `int` | `488` | `256` - `1024` | Maximum image side dimension resized for table structure de-rendering. |
-
-* **Hardware & Latency**: Shared model weights with Module 3; adds $<30$ms per keyframe on CPU.
+* **Hardware & Latency**: no extra inference (cached result of Module 3).
 * **Env Flag**: `USE_REAL_OCR=1`
 
 ---
@@ -142,9 +142,12 @@ flowchart LR
 
 ### Module 6: Prompt Intent Parser
 * **Implementation Class**: `DefaultIntentParser` (Extensible to `FastLLMIntentParser`)
-* **Underlying Algorithm**: Rule-based regex pattern extraction and keyword matching for topic extraction, quoted on-screen text, visual shapes, and figure types.
+* **Underlying Algorithm**: Rule-based regex pattern extraction: quoted on-screen text, figure type keywords, and an explicit position constraint.
 * **Input Contract**: `raw_prompt: str`
-* **Output Contract**: `QuerySchema` (`raw_prompt`, `topic`, `on_screen_text`, `figure_type`, `visual_attrs`, `temporal`)
+* **Output Contract**: `QuerySchema` (`raw_prompt`, `topic`, `on_screen_text`, `figure_type`, `temporal`)
+
+#### Temporal constraint
+`temporal` is `"first half"` or `"second half"`, set only by explicit phrases: "first/second/latter/last half (of the lecture)", "later/early in the lecture|video|talk|class|session", "towards/near/at the end", "at/near the beginning|start", "beginning/start of the lecture". The phrase is removed from `topic`. Retrieval keeps only segments whose midpoint lies in that half of their video (`PipelineOrchestrator._segments_in_half`).
 
 #### Recognized Figure Types
 * `FigureType.CHART`: Keywords: `"bar graph"`, `"chart"`, `"plot"`, `"histogram"`, `"graph"`
@@ -160,16 +163,17 @@ flowchart LR
 
 ### Module 7: Lexical Retrieval Engine
 * **Implementation Class**: `LexicalSearchEngine`
-* **Underlying Algorithm**: Okapi BM25 (`rank-bm25` library) over combined slide text (`ocr_text` + `asr_transcript`).
+* **Underlying Algorithm**: **BM25Plus** (`rank-bm25`) over each segment's index text (OCR + formula words + ASR transcript, or a figure-type placeholder for text-less slides), tokenized by `app/core/text_tokenizer.py` (stopwords and search-filler words removed, light plural stemming).
 * **Input Contract**: `query: str`, `video_id: str`, `top_k: int = 10`
 * **Output Contract**: `List[ScoredCandidate]` (`segment_id: str`, `score: float`)
 
 #### Hyperparameters
 | Parameter | Type | Default | Allowed Values | Rationale for Default Choice |
 | :--- | :--- | :--- | :--- | :--- |
-| `k1` | `float` | `1.5` | `1.2` - `2.0` | Controls term frequency saturation. 1.5 is the standard information retrieval benchmark default. |
-| `b` | `float` | `0.75` | `0.5` - `0.9` | Document length normalization penalty. 0.75 penalizes long transcript segments slightly while rewarding concise slide bullet matches. |
-| `top_k` | `int` | `10` | `1` - `50` | Number of candidate segments retrieved for score fusion. |
+| `k1` | `float` | `1.5` | `1.2` - `2.0` | Term frequency saturation (`rank-bm25` default). |
+| `b` | `float` | `0.75` | `0.5` - `0.9` | Document length normalization (`rank-bm25` default). |
+| `delta` | `float` | `1.0` | `0.5` - `1.5` | BM25Plus lower bound so very short slide documents are not over-penalized. |
+| `top_k` | `int` | pool size | `1` - `50` | `SEARCH_VERIFY_BATCH_SIZE × SEARCH_MAX_VERIFY_ROUNDS` when verification is on, else `max_results`. |
 
 * **Latency**: $<5$ms in-memory query across thousands of segments.
 
@@ -194,45 +198,61 @@ flowchart LR
 
 ### Module 9: Multimodal Score Fusion & Candidate Ranker
 * **Implementation Class**: `ReciprocalRankFusionRanker`
-* **Underlying Algorithm**: Modified Reciprocal Rank Fusion (RRF) with dense similarity scaling and visual figure type bonus.
-* **Input Contract**: `lexical_scores: List[ScoredCandidate]`, `dense_scores: List[ScoredCandidate]`, `query_schema: QuerySchema`, `segment_figures_map: Optional[Dict[str, List[str]]]`
+* **Underlying Algorithm**: score fusion with dense similarity scaling, a content-word relevance gate, figure-type and on-screen-text boosts, and per-source modality attribution.
+* **Input Contract**: `lexical_scores`, `dense_scores`, `query_schema`, `segment_figures_map`, `segment_texts_map`, `segment_ocr_map`, `segment_formula_map`, `segment_asr_map`
 * **Output Contract**: `List[CandidateRecord]` (`segment_id: str`, `confidence: float`, `matched_modalities: List[SearchModality]`)
 
 #### Hyperparameters
-| Parameter | Type | Default | Allowed Values | Rationale for Default Choice |
-| :--- | :--- | :--- | :--- | :--- |
-| `dense_weight` | `float` | `2.0` | `1.0` - `4.0` | Multiplier applied to normalized dense vector similarity scores ($norm\_sim \times 2.0$) relative to raw BM25 scores, weighting semantic intent higher than exact keyword matches. |
-| `figure_type_boost` | `float` | `1.20` | `1.00` - `2.00` | Multiplicative boost (+20%) applied to candidate score when the segment's detected figure types (`figures_json`) contain the figure type requested by `query_schema.figure_type`. |
-| `min_confidence` | `float` | `0.40` | `0.0` - `1.0` | Minimum confidence score required to include a segment in the ranked candidate list. |
-| `max_results` | `int` | `5` | `1` - `20` | Maximum candidate segments forwarded to the VLM verifier and returned to the client. |
+| Parameter | Env | Default | Rationale |
+| :--- | :--- | :--- | :--- |
+| `dense_weight` | – | `2.0` | Dense cosine is multiplied by 2.0 relative to raw BM25 scores. |
+| `figure_type_boost` | – | `1.20` | Applied when the segment's figures contain `query_schema.figure_type` (boost only; there is no hard figure filter). |
+| `on_screen_text_boost` | – | `1.25` | Applied when the segment's OCR contains the quoted `on_screen_text` phrase (normalized tokens). |
+| `MIN_TERM_COVERAGE` | – | `0.5` | Relevance gate: share of the query's content terms that must occur in the segment's text. |
+| `MIN_MATCHED_TERMS` | – | `2` | … and at least `min(2, #terms)` matched terms. |
+| `dense_min_cosine` | `RANKER_DENSE_MIN_COSINE` | `0.60` | A segment with dense cosine ≥ this passes the gate on similarity alone (to be recalibrated on real SigLIP2 scores). |
+| `MIN_ABSOLUTE_SCORE` | – | `0.30` | If the best fused score is below this, nothing is returned. |
+| `min_confidence` | request | `0.40` | Minimum confidence for a candidate. |
+
+#### Relevance gate
+Query content terms come from `query_schema.topic` (the prompt minus parsed constraints). A candidate is kept if any holds:
+1. coverage ≥ `MIN_TERM_COVERAGE` and matched ≥ `min(MIN_MATCHED_TERMS, #terms)` against its text (OCR + formulas + ASR + figure types);
+2. dense cosine ≥ `RANKER_DENSE_MIN_COSINE`;
+3. the requested figure type is present and ≥ 1 term matches;
+4. its OCR contains the quoted on-screen text.
+
+#### Modality attribution
+* `ocr`: a lexical hit whose slide text (OCR + formula words) shares a query content term, or an on-screen-text match.
+* `asr`: a lexical hit whose speech transcript shares a query content term (shown as "Audio").
+* `visual`: any dense hit or figure-type match.
+
+Output order is always `ocr, asr, visual`.
 
 #### Score Fusion Formula
 For each candidate segment $s$:
-$$S_{\text{raw}}(s) = \sum \text{BM25}(s) + 2.0 \cdot \max(0.0, \text{Sim}_{\text{dense}}(s))$$
-If $s$ matches `query_schema.figure_type`:
-$$S_{\text{boosted}}(s) = S_{\text{raw}}(s) \cdot figure\_type\_boost$$
-Confidence score is normalized:
-$$\text{confidence}(s) = \min\left(0.99, \max\left(0.40, \frac{S(s)}{\max_{s'} S(s')}\right)\right)$$
+$$S(s) = \sum \text{BM25}(s) + 2.0 \cdot \max(0.0, \text{Sim}_{\text{dense}}(s))$$
+multiplied by 1.20 for a figure-type match and by 1.25 for an on-screen-text match. With $M = \max_{s'} S(s')$ over the candidates that pass the gate:
+$$\text{conf\_scale} = \min(1.0, M), \qquad \text{confidence}(s) = \min\left(0.99, \frac{S(s)}{M} \cdot \text{conf\_scale}\right)$$
+Candidates below `min_confidence` are dropped. After verification the final confidence is the mean of this value and the verifier's `adjusted_confidence`.
 
 ---
 
 ### Module 10: Vision-Language Model (VLM) Visual Verifier
 * **Implementation Class**: `FastVLMVerifier` with fallback to `PerceptualVisualVerifier` (Base default: `DefaultVLMVerifier`)
-* **Underlying Model**: Google Gemini 1.5/2.0 Flash API (when `GEMINI_API_KEY` is present) or local heuristic perceptual matcher (offline).
-* **Input Contract**: `keyframe_image: Union[str, Path, bytes]`, `raw_prompt: str`, `ocr_context: str`, `asr_context: str`
-* **Output Contract**: `VLMVerificationRecord` (`is_verified: bool`, `adjusted_confidence: float`, `reason: str`)
+* **Underlying Model**: Google Gemini via the `google-genai` SDK (when `GEMINI_API_KEY`/`GOOGLE_API_KEY` is set) or the local perceptual matcher.
+* **Input Contract**: one batch of `VerificationItem`s (keyframe image, OCR context, ASR context) + the raw prompt
+* **Output Contract**: one `VLMVerificationRecord` (`is_verified`, `adjusted_confidence`, `reason`) per item
 
-#### Dual-Mode Behavior
-1. **Online Mode (`GEMINI_API_KEY` present)**:
-   * Calls Gemini Flash with keyframe image and context text.
-   * Model returns structured JSON: `{"is_verified": bool, "confidence": float, "reason": str}`.
-   * Latency: ~400–800ms per candidate.
-2. **Offline / Fallback Mode (`PerceptualVisualVerifier`)**:
-   * Evaluates keyframe file existence and readability.
-   * Computes lexical word overlap ratio between query tokens and `ocr_context` + `asr_context`.
-   * Checks for visual cue keywords (e.g. `"diagram"`, `"table"`, `"graph"`).
-   * Calculates `adjusted_confidence = min(0.98, max(0.40, base_confidence + overlap_ratio * 0.3))`.
-   * Latency: $<2$ms, 0 external network requests.
+#### Online mode
+* **Batch verification**: each round sends up to `SEARCH_VERIFY_BATCH_SIZE` (default 10, never fewer than `max_results`) ranked candidates in **one** Gemini request. If none is verified, the next batch is tried, for at most `SEARCH_MAX_VERIFY_ROUNDS` (default 2) rounds.
+* **Model ladder**: `GEMINI_MODELS` (default `gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-3.5-flash`; `GEMINI_MODEL` pins the first rung when `GEMINI_MODELS` is unset). On 429 (quota), 503/504 (busy), 404 (retired) or errors the next model is tried.
+* **Cooldowns**: a model that returned 429 is skipped until the suggested retry delay; 503/504 for `GEMINI_BUSY_COOLDOWN_S` (default 60 s); 404 for an hour. Shared across the process.
+* **Time limits**: `GEMINI_TIMEOUT_S` (default 20 s) per request, `GEMINI_LADDER_BUDGET_S` (default 45 s) for the whole ladder. The frontend allows 90 s per search.
+* When every model fails, the batch goes to the perceptual fallback.
+
+#### Offline / fallback mode (`PerceptualVisualVerifier`)
+* Rejects candidates with zero content-word overlap between the query and the OCR/ASR context (the mock `DefaultVLMVerifier`, used with `USE_REAL_VERIFIER=0`, applies the same rejection and approves the rest).
+* Otherwise scores keyword overlap and visual cue words; latency $<2$ms, no network.
 
 * **Env Flag**: `USE_REAL_VERIFIER=1`
 
@@ -245,14 +265,19 @@ $$\text{confidence}(s) = \min\left(0.99, \max\left(0.40, \frac{S(s)}{\max_{s'} S
 | **M1 Segmenter** | `threshold` | `8.0` | Increase to 12.0 for noisy webcam video; decrease to 5.0 for clean digital slide decks. |
 | **M1 Segmenter** | `sample_fps` | `2.0` | Increase to 4.0 if slides change more frequently than every 2 seconds. |
 | **M2 ASR** | `device` | `"cuda"` | Defaults to CUDA GPU acceleration with automatic fallback to CPU. |
-| **M2 ASR** | `model_size` | `"small.en"` | Use `"tiny.en"` for low RAM ($<1$ GB); use `"base.en"` for moderate balance; use `"medium.en"` for technical vocabulary. |
+| **M2 ASR** | `model_size` | `"small"` | Multilingual; `"small.en"` for English-only lectures, `"tiny"`/`"base"` for low RAM, `"medium"` for technical vocabulary. |
 | **M2 ASR** | `beam_size` | `1` | Greedy decoding (`1`) delivers $2.5\times - 3.5\times$ speedup; increase to `5` for beam search decoding. |
 | **M2 ASR** | `vad_filter` | `True` | Silero VAD skips silence and blackboard pauses, accelerating transcription by 25–40%. |
 | **M2 ASR** | `compute_type` | `"float16"` (CUDA) | Half-precision on CUDA ($\sim 1$ GB VRAM); uses `"int8"` quantization when running on CPU. |
-| **M3 OCR** | `drop_score` | `0.50` | Lower to 0.30 if low-resolution video text is being dropped. |
-| **M5 Embedder** | `model_name` | `"all-MiniLM-L6-v2"` | Fast 384-d text model. If changing to 768-d model (e.g. BGE), FAISS index must be recreated. |
-| **M7 Lexical** | `k1` / `b` | `1.5` / `0.75` | Standard BM25 values; modify `b` towards 0.5 to reduce length penalty on long lectures. |
+| **M3 OCR** | `OCR_FORMULA_MODEL` | `"S"` | `"L"` for harder formulas (slower). Models: `PP-OCRv6_small_det/rec`, `PP-FormulaNet_plus-S/L`. |
+| **M3 OCR** | `OCR_REUSE_MAX_HAMMING` | `4` | Max dHash distance for reusing the previous slide's OCR; negative disables. |
+| **M5 Embedder** | `model_name` | `"google/siglip2-base-patch16-224"` | SigLIP 2, 768-d text + image. Changing the model/dimension requires `/reindex`. |
+| **M7 Lexical** | `k1` / `b` / `delta` | `1.5` / `0.75` / `1.0` | BM25Plus (`rank-bm25` defaults). |
+| **M9 Ranker** | `MIN_TERM_COVERAGE` / `RANKER_DENSE_MIN_COSINE` | `0.5` / `0.60` | Relevance gate; recalibrate the cosine with real SigLIP2 scores. |
+| **M9 Ranker** | `on_screen_text_boost` | `1.25` | Boost for quoted on-screen text found in OCR. |
 | **M9 Ranker** | `figure_type_boost` | `1.20` | Boost factor (+20%) for visual figure queries. Increase to 1.50 for strict visual search. |
 | **M9 Ranker** | `dense_weight` | `2.0` | Balance between exact keyword match (BM25) and conceptual similarity (dense vectors). |
 | **M9 Ranker** | `min_confidence`| `0.40` | Minimum score threshold for search hit results. |
-| **M10 Verifier** | `model_name` | `"gemini-1.5-flash"`| Set `GEMINI_API_KEY` for live VLM reasoning; runs offline via perceptual fallback otherwise. |
+| **M10 Verifier** | `GEMINI_MODELS` | `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash,gemini-3.5-flash` | Model ladder; set `GEMINI_API_KEY` for live verification, perceptual fallback otherwise. |
+| **M10 Verifier** | `SEARCH_VERIFY_BATCH_SIZE` / `SEARCH_MAX_VERIFY_ROUNDS` | `10` / `2` | Candidates per Gemini request / max rounds. |
+| **M10 Verifier** | `GEMINI_TIMEOUT_S` / `GEMINI_LADDER_BUDGET_S` / `GEMINI_BUSY_COOLDOWN_S` | `20` / `45` / `60` | Per-request cap / whole-ladder budget / skip time for busy models. |

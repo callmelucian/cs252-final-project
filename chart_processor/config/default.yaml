@@ -1,0 +1,35 @@
+# Default Configuration for Chart Processor
+
+hardware:
+  gpu_cap: 0.70                      # Hard cap at 70% VRAM (2,867 MB on 4GB RTX 2050)
+  device: "cuda"                     # "cuda", "cpu", or "auto"
+  quantization: "4bit"               # "4bit", "8bit", or "fp16"
+  offload_curator_to_cpu: true       # Run person detection on CPU to conserve VRAM
+
+models:
+  extractor_model: "qwen2-vl"        # "qwen2-vl", "smol-vlm", "deplot", or "hybrid-paddle"
+  detector_model: "yolo"             # "yolo" (DocLayNet) or "picodet"
+  person_detector: "yolov8n"         # "yolov8n" or "none"
+
+sampling:
+  sample_fps: 1.0                    # Frame extraction rate
+  curator_method: "auto"             # "auto", "temporal-median", "occlusion-score", "last-frame"
+  curator_window: 7                  # Number of frames evaluated per segment
+
+resolution:
+  detection_max_size: 640            # Max dimension for full slide sent to detector (CPU resize)
+  extraction_max_pixels: 589824      # Max total pixels (768x768) for cropped chart passed to VLM
+
+thresholds:
+  det_conf: 0.45                     # Detection confidence threshold
+  det_iou: 0.45                      # NMS IoU threshold
+  target_classes:
+    - "chart"
+    - "diagram"
+    - "table"
+    - "flowchart"
+
+paths:
+  output_dir: "./output"
+  save_crops: true
+  log_level: "INFO"
