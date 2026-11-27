@@ -358,6 +358,26 @@ Browser clients can use `new EventSource('/api/v1/jobs/{job_id}/events')`, and s
 
 ---
 
+### 4.1c Hardware Effort Levels
+
+Users choose how much of the machine an ingestion job may use. Each level is a predefined share of the server's CPU threads, split between the engines. Speech recognition runs alongside the other stages, so it gets 40 % of the budget. Segmentation, embedding and OCR run one after another and share the rest.
+
+| Level | CPU threads used | e.g. 12 threads: total / OCR / speech / embedding / video |
+|---|---|---|
+| `low` | 25 % | 3 / 2 / 1 / 2 / 2 |
+| `balanced` (default, `HARDWARE_EFFORT`) | 50 % | 6 / 4 / 2 / 4 / 4 |
+| `high` | 75 % | 9 / 5 / 4 / 5 / 5 |
+| `max` | 100 % | 12 / 7 / 5 / 7 / 7 |
+
+- **Choose it**: `effort` form field on `POST /videos/upload`, or `"effort"` in the `POST /videos/{id}/reprocess` body. Leave it out to use the server default. Unknown values return `422`.
+- **List the levels**: `GET /system/hardware` returns `cpu_count`, `default_effort` and, for each level, its `label`, `description`, `cpu_share` and `cpu_threads` on this machine.
+- **Job status**: `GET /jobs/{id}` (and the event stream) include `effort` and `cpu_threads`.
+- **Where the limits apply**:
+  - PaddleOCR and faster-whisper `cpu_threads` are fixed when the model is created, so the first job at a different level reloads that model once. PP-StructureV3 takes about 50 s to load on CPU.
+  - PyTorch (SigLIP2) and OpenCV limits are process-wide and set when a job starts; when jobs overlap, the latest job's level wins.
+  - ffmpeg keyframe extraction gets `-threads`.
+  - GPU work is not limited by the levels (`OCR_DEVICE` / `ASR_DEVICE` choose the device).
+
 ### 4.2 Reprocess Video
 
 Trigger deep multimodal processing (extracting fine-grained figures, detailed diagrams, high-resolution embeddings) on a video originally indexed under `basic` mode.
