@@ -6,6 +6,8 @@ import type {
   SearchHitItem,
   CorpusFolder,
   UploadQueueItem,
+  UserProfile,
+  PipelinePreferences,
 } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { MainHeader } from './components/MainHeader';
@@ -14,6 +16,10 @@ import { VideoSearchLayout, type ScopeChip } from './components/VideoSearchLayou
 import { VideoPreview } from './components/VideoPreview';
 import { UploadVideoModal } from './components/UploadVideoModal';
 import { ManageCorpusDrawer } from './components/ManageCorpusDrawer';
+import { LoginPage } from './components/LoginPage';
+import { AuthGateModal } from './components/AuthGateModal';
+import { SettingsModal } from './components/SettingsModal';
+import { mockAuthService } from './services/auth';
 import {
   videoApi,
   type BackendJobStatusResponse,
@@ -82,6 +88,31 @@ function formatJobStage(status: BackendJobStatusResponse['status'], pct: number)
 }
 
 export const App: React.FC = () => {
+  const [routePath, setRoutePath] = useState<string>(() => window.location.pathname || '/');
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() =>
+    mockAuthService.getCurrentUser()
+  );
+  const [isAuthGateOpen, setIsAuthGateOpen] = useState<boolean>(
+    () => !mockAuthService.getCurrentUser()
+  );
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
+  const [pipelinePreferences, setPipelinePreferences] = useState<PipelinePreferences>(() =>
+    mockAuthService.getPreferences()
+  );
+
+  const navigate = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setRoutePath(path);
+  };
+
+  useEffect(() => {
+    const onPopState = () => setRoutePath(window.location.pathname || '/');
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('input');
   const [folders, setFolders] = useState<CorpusFolder[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>(USE_MOCK ? INITIAL_VIDEOS : []);
@@ -823,6 +854,51 @@ export const App: React.FC = () => {
     showToast(`Jumped to [${formatSecondsToTimeString(hit.timestamp)}]: ${hit.videoTitle}`);
   };
 
+  const requireAuth = (actionLabel: string): boolean => {
+    if (currentUser) return true;
+    setIsAuthGateOpen(true);
+    showToast(`Sign in required to ${actionLabel}.`);
+    return false;
+  };
+
+  const handleLoginSuccess = (user: UserProfile) => {
+    setCurrentUser(user);
+    setIsAuthGateOpen(false);
+    navigate('/');
+    showToast(`Signed in as ${user.name}`);
+  };
+
+  const handleLogout = () => {
+    mockAuthService.logout();
+    setCurrentUser(null);
+    setIsSettingsModalOpen(false);
+    setIsCorpusDrawerOpen(false);
+    setIsUploadModalOpen(false);
+    setIsAuthGateOpen(true);
+    showToast('Signed out of workspace');
+  };
+
+  const handleSavePreferences = (prefs: PipelinePreferences) => {
+    const saved = mockAuthService.savePreferences(prefs);
+    setPipelinePreferences(saved);
+    showToast('Saved pipeline & indexing preferences');
+  };
+
+  if (routePath === '/login') {
+    return (
+      <>
+        {toastMessage && <div className="toast-notice">{toastMessage}</div>}
+        <LoginPage
+          onLoginSuccess={handleLoginSuccess}
+          onExplorePreview={() => {
+            setIsAuthGateOpen(false);
+            navigate('/');
+          }}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       {toastMessage && <div className="toast-notice">{toastMessage}</div>}
@@ -834,8 +910,14 @@ export const App: React.FC = () => {
           data-name="Html → Body"
         >
           <MainHeader
-            onOpenManageCorpus={() => setIsCorpusDrawerOpen(true)}
-            onOpenSettings={() => showToast('Settings panel coming soon')}
+            isAuthenticated={Boolean(currentUser)}
+            onOpenManageCorpus={() => {
+              if (requireAuth('manage corpus folders')) {
+                setIsCorpusDrawerOpen(true);
+              }
+            }}
+            onOpenSettings={() => setIsSettingsModalOpen(true)}
+            onGoToLogin={() => navigate('/login')}
           />
 
           <div className="workspace-main-body" data-node-id="176:665">
@@ -845,11 +927,19 @@ export const App: React.FC = () => {
               activeVideoId={selectedVideo?.id}
               isCollapsed={isSidebarCollapsed}
               onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-              onOpenUploadModal={() => setIsUploadModalOpen(true)}
+              onOpenUploadModal={() => {
+                if (requireAuth('upload lecture videos')) {
+                  setIsUploadModalOpen(true);
+                }
+              }}
               onSelectVideo={handleSelectVideo}
               onToggleCheck={handleToggleCheck}
               onToggleFolderCheck={handleToggleFolderCheck}
-              onDeleteVideo={handleDeleteVideo}
+              onDeleteVideo={(video) => {
+                if (requireAuth('delete lecture videos')) {
+                  void handleDeleteVideo(video);
+                }
+              }}
               onToggleSelectAll={handleToggleSelectAll}
             />
 
@@ -889,6 +979,29 @@ export const App: React.FC = () => {
             onBulkMoveVideos={handleBulkMoveVideos}
             onExportFolder={handleExportFolder}
             onClose={() => setIsCorpusDrawerOpen(false)}
+          />
+
+          <SettingsModal
+            isOpen={isSettingsModalOpen}
+            user={currentUser}
+            videos={videos}
+            preferences={pipelinePreferences}
+            onSavePreferences={handleSavePreferences}
+            onLogout={handleLogout}
+            onGoToLogin={() => {
+              setIsSettingsModalOpen(false);
+              navigate('/login');
+            }}
+            onClose={() => setIsSettingsModalOpen(false)}
+          />
+
+          <AuthGateModal
+            isOpen={!currentUser && isAuthGateOpen}
+            onGoToLogin={() => navigate('/login')}
+            onExplorePreview={() => {
+              setIsAuthGateOpen(false);
+              showToast('Exploring in read-only preview mode');
+            }}
           />
         </div>
       ) : (

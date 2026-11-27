@@ -4,13 +4,17 @@ import manageCorpusSvg from '../assets/figma/manage-corpus.svg';
 import settingsSvg from '../assets/figma/settings.svg';
 
 export interface MainHeaderProps {
+  isAuthenticated?: boolean;
   onOpenManageCorpus: () => void;
   onOpenSettings?: () => void;
+  onGoToLogin?: () => void;
 }
 
 export const MainHeader: React.FC<MainHeaderProps> = ({
+  isAuthenticated = true,
   onOpenManageCorpus,
   onOpenSettings,
+  onGoToLogin,
 }) => {
   return (
     <header className="main-header" data-node-id="176:631" data-name="MainHeader">
@@ -24,6 +28,16 @@ export const MainHeader: React.FC<MainHeaderProps> = ({
       </div>
 
       <div className="main-header-utilities" data-node-id="176:649">
+        {!isAuthenticated && onGoToLogin && (
+          <button
+            type="button"
+            className="header-signin-pill"
+            onClick={onGoToLogin}
+          >
+            Sign In
+          </button>
+        )}
+
         <button
           type="button"
           className="manage-corpus-btn"
@@ -38,8 +52,8 @@ export const MainHeader: React.FC<MainHeaderProps> = ({
           type="button"
           className="header-settings-btn"
           data-node-id="176:662"
-          title="Settings"
-          aria-label="Settings"
+          title="Settings & Preferences"
+          aria-label="Settings & Preferences"
           onClick={onOpenSettings}
         >
           <img src={settingsSvg} width={16} height={16} alt="" />
