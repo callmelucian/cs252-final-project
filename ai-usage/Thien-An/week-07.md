@@ -30,6 +30,37 @@
 
 – Antigravity. Gemini 4, Google, Antigravity IDE, accessed 00:06 on November 27, 2026, prompt: “don't show the video title in the timestamp content, make sure the `No active query` text is sticking to the right (the current one is floating in middle)”, used to clean up the Timestamped Content panel header and right-align status metadata; AI removed .content-sub-title from VideoPreview.tsx and added flex-shrink: 0, margin-left: auto, white-space: nowrap, and text-align: right to .content-meta-block and its children in style.css, student verified build.
 
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:22 on November 27, 2026, prompt: “oh i forgot to add the feature where you can speed up the video playback by dragging on the screen, but what is cool here is, the amount of speed up depends on the position of the user mouse. It's calculated on the difference between the mouse y postion to the bottom of the video. smaller difference meaning larger speed and vice versa. Tha maximum speed is 2x.”, used to implement variable drag-to-speed-up playback gesture on the video canvas; AI computed linear playbackRate interpolation (1.00x at top to 2.00x at bottom based on distance from rect.bottom) in VideoPreview.tsx with 180ms hold / 5px drag detection, reset to 1.00x on release, suppressed unintended play/pause toggles, and added .speed-drag-indicator pill in style.css, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:26 on November 27, 2026, prompt: “uhh the new updated web will failed to upload the video when the backend is turned off, can you make it able to upload to preview even if the backend is turned off (ofc make sure only for review, can't be used to search)”, used to implement offline preview-only video upload fallback; AI added isLocalOnly flag in types.ts, caught network/5xx upload failures in App.tsx to mark local files as ready for preview while disabling search selection, scope chip inclusion, and backend delete/detail calls, and updated VideoList.tsx to display a "Preview only" label with a disabled search checkbox, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:32 on November 27, 2026, prompt: “no you're wrong in the speed up video thing, the drag direction is actually in horizontal! The amount of speed up still depend on the difference between y postion of mouse and the bottom of the video”, used to refine drag-to-speed-up activation to horizontal dragging while keeping Y-position speed mapping; AI updated VideoPreview.tsx to trigger speed-up mode on horizontal mouse drag (dx >= 5px) while computing playbackRate from distance to rect.bottom, and updated cursor (ew-resize) and indicator hint in style.css, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:38 on November 27, 2026, prompt: “when dragging higher, set the playback speed decrease to minimum of 0.25x”, used to extend drag playback speed range down to 0.25x slow-motion; AI updated computeSpeedFromClientY in VideoPreview.tsx to interpolate playbackRate linearly across 0.25x (top) to 2.00x (bottom) and updated the speed indicator hint, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:43 on November 27, 2026, prompt: “asking to move the mouse to the bottom of the screen to speed up is a bit uncomfortable, pls only calculate based on the difference between the y position of cursor and video bottom -/+ (i don't know the y position is increase upside down or not) 20px”, used to add a 20px bottom comfort margin to drag-speed calculation; AI updated computeSpeedFromClientY in VideoPreview.tsx to measure distance from (rect.bottom - 20) since browser Y coordinates increase downward, allowing 2.00x speed to be reached comfortably 20px above the video bottom edge, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:44 on November 27, 2026, prompt: “maybe -60px”, used to increase bottom drag-speed threshold comfort margin from 20px to 60px; AI updated targetBottom in VideoPreview.tsx to (rect.bottom - 60), student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:48 on November 27, 2026, prompt: “i modifed it to -150px myself, hmm i also would like apply the same thing to 0.25x. Now it's +150px”, used to apply a symmetric 150px top comfort margin for reaching 0.25x speed; AI updated computeSpeedFromClientY in VideoPreview.tsx with targetTop = rect.top + margin and targetBottom = rect.bottom - margin (150px capped safely at 35% of height on compact viewports), student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:53 on November 27, 2026, prompt: “finally add a speed changing button on the playback control, may resure the audio volume adjustment design, min 0.25x, max 2x. (remember to change the icon). Put it next the left of the show timestamp content panel button”, used to add a playback speed control group to the right-side playback controls; AI reused the volume slider and level-label design in VideoPreview.tsx and style.css with a Gauge icon button, 0.25x–2.00x slider range, and persistent speed restoration across horizontal canvas drags, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 19:58 on November 27, 2026, prompt: “oh remember to replace all font with IBM Plex Mono”, used to enforce uniform IBM Plex Mono typography across newly merged workspace UI stylesheets; AI audited frontend CSS and HTML font declarations, updated --font-ui-sans, --font-ui-serif, and --font-ui-mono in input-ui.css to 'IBM Plex Mono', monospace, and streamlined Google Fonts imports in index.html to IBM Plex Mono, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 20:03 on November 27, 2026, prompt: “i think font in the main video input layout is a bit small, consider increase them all by 10px”, used to scale all typography in the main video input layout (header, sidebar, and search discovery canvas) up by 10px; AI updated all font-size declarations across Sections 1–3 of input-ui.css and relaxed rigid height, line-height, and sidebar width constraints to prevent text clipping, student verified build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 20:05 on November 27, 2026, prompt: “oh no, too big now, decrease it by umm 5?”, used to reduce the oversized main video input layout font scale by 5px (+5px net over original baseline); AI decremented all font-size declarations in Sections 1–3 of input-ui.css by 5px and tuned min-height, sidebar width clamp, and textarea max-height proportionally, student verified build.
+
+
+
+
+
+
+
+
+
+
 
 
 

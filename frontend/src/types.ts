@@ -27,6 +27,7 @@ export interface VideoItem {
   durationSecs?: number;
   file?: File;
   selected?: boolean;
+  isLocalOnly?: boolean;
   status?: VideoProcessingStatus;
   jobId?: string;
   corpusId?: string;

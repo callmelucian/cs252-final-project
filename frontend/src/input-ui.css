@@ -15,9 +15,9 @@
   --ui-text-secondary: #d4d4d8;
   --ui-text-muted: #a1a1aa;
   --ui-text-dim: #71717a;
-  --font-ui-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-ui-serif: 'Newsreader', Georgia, serif;
-  --font-ui-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  --font-ui-sans: 'IBM Plex Mono', monospace;
+  --font-ui-serif: 'IBM Plex Mono', monospace;
+  --font-ui-mono: 'IBM Plex Mono', monospace;
 }
 
 #app {
@@ -54,11 +54,12 @@
    1. MAIN HEADER (Node 176:631)
    ========================================================= */
 .main-header {
-  height: 64px;
+  min-height: 64px;
+  height: auto;
   width: 100%;
   background: var(--ui-bg);
   border-bottom: 1px solid var(--ui-border);
-  padding: 0 24px;
+  padding: 8px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -86,9 +87,9 @@
 
 .brand-title {
   font-family: var(--font-ui-sans);
-  font-size: 18px;
+  font-size: 23px;
   font-weight: 500;
-  line-height: 28px;
+  line-height: 1.35;
   letter-spacing: -0.45px;
   color: #f4f4f5;
   margin: 0;
@@ -109,9 +110,9 @@
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -174,7 +175,7 @@
 }
 
 .left-sidebar {
-  width: 360px;
+  width: clamp(360px, 26vw, 420px);
   height: 100%;
   background: var(--ui-bg);
   border-right: 1px solid var(--ui-border);
@@ -204,15 +205,16 @@
 
 .sidebar-upload-btn {
   flex: 1;
-  height: 32px;
+  min-height: 38px;
+  height: auto;
   padding: 8px 12px;
   border-radius: 8px;
   background: #ffffff;
   color: #000000;
   border: none;
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -273,14 +275,16 @@
 
 .sidebar-filter-input {
   width: 100%;
-  height: 32px;
+  min-height: 38px;
+  height: auto;
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
   padding: 7px 13px 8px 33px;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 400;
+  line-height: 1.35;
   outline: none;
   transition: border-color 0.15s ease;
 }
@@ -307,8 +311,8 @@
   background: transparent;
   border: none;
   color: var(--ui-text-dim);
-  font-size: 11px;
-  line-height: 16.5px;
+  font-size: 16px;
+  line-height: 1.35;
   cursor: pointer;
   padding: 0;
 }
@@ -365,9 +369,9 @@
 .sidebar-empty-state {
   padding: 36px 20px;
   text-align: center;
-  font-size: 13px;
+  font-size: 18px;
   color: var(--ui-text-dim);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .sidebar-empty-state strong {
@@ -426,9 +430,9 @@
 }
 
 .corpus-folder-name {
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   color: #e4e4e7;
   white-space: nowrap;
   overflow: hidden;
@@ -442,8 +446,8 @@
 
 .corpus-folder-count {
   font-family: var(--font-ui-mono);
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 15px;
+  line-height: 1.35;
   color: var(--ui-text-dim);
   flex-shrink: 0;
 }
@@ -456,7 +460,8 @@
 }
 
 .corpus-folder-empty {
-  font-size: 11px;
+  font-size: 16px;
+  line-height: 1.35;
   color: var(--ui-text-dim);
   padding: 6px 8px;
 }
@@ -511,9 +516,9 @@
 }
 
 .lecture-item-title {
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   color: #e4e4e7;
   white-space: nowrap;
   overflow: hidden;
@@ -526,8 +531,8 @@
 
 .lecture-item-duration {
   font-family: var(--font-ui-mono);
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 15px;
+  line-height: 1.35;
   color: var(--ui-text-dim);
 }
 
@@ -600,17 +605,17 @@
 }
 
 .capacity-label {
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   color: var(--ui-text-muted);
 }
 
 .capacity-value {
   font-family: var(--font-ui-mono);
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   color: var(--ui-text-secondary);
 }
 
@@ -668,9 +673,9 @@
 
 .canvas-title {
   font-family: var(--font-ui-serif);
-  font-size: 18px;
+  font-size: 23px;
   font-weight: 400;
-  line-height: 28px;
+  line-height: 1.35;
   letter-spacing: 0.45px;
   color: #f4f4f5;
   margin: 0;
@@ -678,21 +683,21 @@
 }
 
 .canvas-heading-dot {
-  font-size: 12px;
+  font-size: 17px;
   color: var(--ui-text-dim);
 }
 
 .canvas-subtitle {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 17px;
+  line-height: 1.35;
   color: var(--ui-text-muted);
   margin: 0;
 }
 
 .canvas-results-count {
   font-family: var(--font-ui-mono);
-  font-size: 11px;
-  line-height: 16.5px;
+  font-size: 16px;
+  line-height: 1.35;
   letter-spacing: 0.55px;
   text-transform: uppercase;
   color: var(--ui-text-dim);
@@ -716,8 +721,8 @@
 }
 
 .scope-label {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 16px;
+  line-height: 1.35;
   color: var(--ui-text-dim);
 }
 
@@ -726,8 +731,8 @@
   border-radius: 4px;
   padding: 3px 9px;
   font-family: var(--font-ui-mono);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 16px;
+  line-height: 1.35;
   color: var(--ui-text-secondary);
 }
 
@@ -744,8 +749,8 @@
   border-radius: 8px;
   padding: 4px 10px;
   color: #ffffff;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 17px;
+  line-height: 1.35;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -811,7 +816,8 @@
   justify-content: center;
   padding: 10px;
   text-align: center;
-  font-size: 12px;
+  font-size: 17px;
+  line-height: 1.35;
   color: var(--ui-text-muted);
 }
 
@@ -824,8 +830,8 @@
   border-radius: 4px;
   padding: 3px 7px;
   font-family: var(--font-ui-mono);
-  font-size: 11px;
-  line-height: 16.5px;
+  font-size: 16px;
+  line-height: 1.35;
   color: #ffffff;
 }
 
@@ -860,9 +866,9 @@
 }
 
 .discovery-card-title {
-  font-size: 14px;
+  font-size: 19px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.35;
   color: #ffffff;
   margin: 0;
   white-space: nowrap;
@@ -874,8 +880,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 17px;
+  line-height: 1.35;
   color: rgba(255, 255, 255, 0.8);
   margin: 0;
 }
@@ -885,8 +891,8 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-ui-mono);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 17px;
+  line-height: 1.35;
   color: #ffffff;
   flex-shrink: 0;
 }
@@ -899,8 +905,8 @@
 }
 
 .discovery-card-reason {
-  font-size: 12px;
-  line-height: 19.5px;
+  font-size: 17px;
+  line-height: 1.45;
   color: rgba(255, 255, 255, 0.9);
   margin: 0;
 }
@@ -917,8 +923,8 @@
 
 .discovery-snippet-line {
   margin: 0;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 16px;
+  line-height: 1.4;
   color: #d4d4d8;
   display: flex;
   align-items: baseline;
@@ -927,7 +933,8 @@
 
 .snippet-tag {
   font-family: var(--font-ui-mono);
-  font-size: 10px;
+  font-size: 15px;
+  line-height: 1.35;
   color: var(--ui-text-muted);
   flex-shrink: 0;
 }
@@ -945,8 +952,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  line-height: 16.5px;
+  font-size: 16px;
+  line-height: 1.35;
   color: rgba(255, 255, 255, 0.75);
 }
 
@@ -957,8 +964,8 @@
   background: transparent;
   border: none;
   color: #ffffff;
-  font-size: 11px;
-  line-height: 16.5px;
+  font-size: 16px;
+  line-height: 1.35;
   cursor: pointer;
   padding: 0;
 }
@@ -1005,11 +1012,11 @@
   border: none;
   outline: none;
   color: #ffffff;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 21px;
+  line-height: 1.35;
   resize: none;
   padding: 8px 4px;
-  max-height: 96px;
+  max-height: 120px;
 }
 
 .prompt-bar-textarea::placeholder {
@@ -1022,9 +1029,9 @@
   border: none;
   border-radius: 12px;
   padding: 10px 20px;
-  font-size: 14px;
+  font-size: 19px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 1.35;
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.15s ease, opacity 0.15s ease;
@@ -1042,14 +1049,16 @@
 /* Empty & Waiting States inside Canvas */
 .search-discovery-canvas .empty-search-title {
   font-family: var(--font-ui-serif);
-  font-size: 22px;
+  font-size: 27px;
+  line-height: 1.35;
   color: #e4e4e7;
   margin-bottom: 6px;
 }
 
 .search-discovery-canvas .empty-search-desc {
   font-family: var(--font-ui-sans);
-  font-size: 13px;
+  font-size: 18px;
+  line-height: 1.4;
   color: var(--ui-text-muted);
 }
 

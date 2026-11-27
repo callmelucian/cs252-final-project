@@ -1190,6 +1190,42 @@ html, body {
   pointer-events: none;
 }
 
+.video-canvas.is-speed-dragging {
+  cursor: ew-resize;
+}
+
+.speed-drag-indicator {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(14, 14, 14, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+  user-select: none;
+}
+
+.speed-drag-value {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.speed-drag-hint {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
 .canvas-placeholder {
   display: flex;
   flex-direction: column;
@@ -1480,6 +1516,24 @@ html, body {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.speed-toggle-btn {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+}
+
+.speed-toggle-btn.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+.speed-level-label {
+  min-width: 44px;
+  text-align: right;
 }
 
 .fullscreen-toggle-btn {

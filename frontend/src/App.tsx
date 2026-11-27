@@ -192,7 +192,7 @@ export const App: React.FC = () => {
   // Compute Scope Chips from selected ready videos
   const scopeChips = useMemo<ScopeChip[]>(() => {
     const selectedReady = videos.filter(
-      (v) => v.selected && v.status !== 'processing' && v.status !== 'failed'
+      (v) => v.selected && !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
     );
     if (selectedReady.length === 0) return [];
 
@@ -235,7 +235,7 @@ export const App: React.FC = () => {
       entries: [],
     };
 
-    if (!video.durationSecs) {
+    if (!video.durationSecs && !video.isLocalOnly) {
       try {
         const details = await videoApi.getVideoDetails(video.id);
         targetVideo = {
@@ -257,6 +257,10 @@ export const App: React.FC = () => {
   };
 
   const handleToggleCheck = (video: VideoItem) => {
+    if (video.isLocalOnly) {
+      showToast(`"${video.title}" is preview-only (backend offline) and cannot be searched.`);
+      return;
+    }
     if (video.status === 'processing' || video.status === 'failed') {
       showToast(`Cannot select "${video.title}" for search right now.`);
       return;
@@ -275,7 +279,7 @@ export const App: React.FC = () => {
         : v.corpusId === folderId;
 
     const readyInFolder = videos.filter(
-      (v) => matchesFolder(v) && v.status !== 'processing' && v.status !== 'failed'
+      (v) => matchesFolder(v) && !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
     );
     if (readyInFolder.length === 0) return;
 
@@ -284,7 +288,7 @@ export const App: React.FC = () => {
 
     setVideos((prev) =>
       prev.map((v) =>
-        matchesFolder(v) && v.status !== 'processing' && v.status !== 'failed'
+        matchesFolder(v) && !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
           ? { ...v, selected: nextState }
           : v
       )
@@ -297,12 +301,14 @@ export const App: React.FC = () => {
     );
     if (!confirmed) return;
 
-    try {
-      await videoApi.deleteVideo(video.id);
-    } catch (err) {
-      console.error('Delete request failed:', err);
-      showToast(`Could not delete "${video.title}": ${describeApiError(err)}`);
-      return;
+    if (!video.isLocalOnly) {
+      try {
+        await videoApi.deleteVideo(video.id);
+      } catch (err) {
+        console.error('Delete request failed:', err);
+        showToast(`Could not delete "${video.title}": ${describeApiError(err)}`);
+        return;
+      }
     }
     if (video.jobId) {
       stopJobPolling(video.jobId);
@@ -318,12 +324,14 @@ export const App: React.FC = () => {
   };
 
   const handleToggleSelectAll = () => {
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter(
+      (v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
+    );
     const allReadySelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
     const nextState = !allReadySelected;
     setVideos((prev) =>
       prev.map((v) =>
-        v.status === 'processing' || v.status === 'failed'
+        v.isLocalOnly || v.status === 'processing' || v.status === 'failed'
           ? { ...v, selected: false }
           : { ...v, selected: nextState }
       )
@@ -556,6 +564,43 @@ export const App: React.FC = () => {
         pollIntervalsRef.current.set(jobId, intervalId);
       }
     } catch (err) {
+      const httpStatus = (err as { response?: { status?: number } })?.response?.status;
+      const isBackendOffline = !httpStatus || httpStatus >= 500;
+
+      if (isBackendOffline) {
+        console.warn('Backend unreachable — keeping local file for preview-only mode:', err);
+        setVideos((prev) =>
+          prev.map((v) =>
+            v.id === localId
+              ? {
+                  ...v,
+                  status: 'ready',
+                  isLocalOnly: true,
+                  selected: false,
+                  progressPercent: undefined,
+                  duration: v.durationSecs ? v.duration : initialDurationStr,
+                }
+              : v
+          )
+        );
+        setUploadQueue((prev) =>
+          prev.map((q) =>
+            q.id === item.id
+              ? {
+                  ...q,
+                  videoId: localId,
+                  status: 'completed',
+                  progressPercent: 100,
+                  stageLabel: 'Local preview ready',
+                  detailMessage: 'Backend offline (preview only)',
+                }
+              : q
+          )
+        );
+        showToast(`Backend offline — "${item.title}" added for preview only (search disabled).`);
+        return;
+      }
+
       const errMsg = describeApiError(err);
       console.warn('Upload failed:', err);
       setVideos((prev) =>
@@ -684,9 +729,11 @@ export const App: React.FC = () => {
     setSearchQuery(queryText);
     setSearchError(null);
 
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter(
+      (v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
+    );
     if (readyVideos.length === 0) {
-      showToast('No indexed lectures available yet. Please upload a video first.');
+      showToast('No indexed lectures available yet. Preview-only videos cannot be searched.');
       setSearchResults([]);
       return;
     }

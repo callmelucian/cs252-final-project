@@ -60,7 +60,7 @@ export const VideoList: React.FC<VideoListProps> = ({
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
 
   const readyVideos = useMemo(
-    () => videos.filter((v) => v.status !== 'processing' && v.status !== 'failed'),
+    () => videos.filter((v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'),
     [videos]
   );
   const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
@@ -204,7 +204,7 @@ export const VideoList: React.FC<VideoListProps> = ({
             folderGroups.map((group) => {
               const isOpen = normalizedFilter ? true : !collapsedFolders[group.key];
               const readyInGroup = group.items.filter(
-                (v) => v.status !== 'processing' && v.status !== 'failed'
+                (v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
               );
               const folderChecked =
                 readyInGroup.length > 0 && readyInGroup.every((v) => v.selected);
@@ -254,6 +254,7 @@ export const VideoList: React.FC<VideoListProps> = ({
                         group.items.map((video) => {
                           const isProcessing = video.status === 'processing';
                           const isFailed = video.status === 'failed';
+                          const isLocalOnly = !!video.isLocalOnly;
                           const isActive = activeVideoId === video.id;
 
                           return (
@@ -289,6 +290,8 @@ export const VideoList: React.FC<VideoListProps> = ({
                                         <AlertTriangle size={11} />
                                         Failed
                                       </span>
+                                    ) : isLocalOnly ? (
+                                      `${video.duration} · Preview only`
                                     ) : (
                                       video.duration
                                     )}
@@ -303,13 +306,15 @@ export const VideoList: React.FC<VideoListProps> = ({
                                     video.selected ? 'is-checked' : ''
                                   }`}
                                   title={
-                                    isFailed
+                                    isLocalOnly
+                                      ? 'Preview only — backend offline (search disabled)'
+                                      : isFailed
                                       ? 'Indexing failed'
                                       : video.selected
                                       ? 'Exclude from search scope'
                                       : 'Include in search scope'
                                   }
-                                  disabled={isProcessing || isFailed}
+                                  disabled={isProcessing || isFailed || isLocalOnly}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     onToggleCheck(video);

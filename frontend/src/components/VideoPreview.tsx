@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { PanelRightOpen, PanelRightClose, Maximize, Minimize } from 'lucide-react';
+import { PanelRightOpen, PanelRightClose, Maximize, Minimize, FastForward, Gauge } from 'lucide-react';
 import type { VideoItem, TimestampEntry } from '../types';
 import arrowLeftSvg from '../assets/arrow-left.svg';
 import playBadgeSvg from '../assets/play-badge.svg';
@@ -79,6 +79,13 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const [areControlsVisible, setAreControlsVisible] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isDraggingScrubber, setIsDraggingScrubber] = useState<boolean>(false);
+  const [isCanvasPressed, setIsCanvasPressed] = useState<boolean>(false);
+  const [isSpeedDragging, setIsSpeedDragging] = useState<boolean>(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [isAdjustingSpeed, setIsAdjustingSpeed] = useState<boolean>(false);
+  const prevSpeedRef = useRef<number>(1.5);
+  const baseSpeedBeforeDragRef = useRef<number>(1);
+  const speedTimerRef = useRef<number | null>(null);
 
   // Scrubber hover frame preview state
   const [hoverState, setHoverState] = useState<{
@@ -92,6 +99,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
   const pendingSeekRef = useRef<number | null>(initialSeekSeconds || 0);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const videoCanvasRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewVideoRef = useRef<HTMLVideoElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -99,6 +107,10 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const isPreviewSeekingRef = useRef<boolean>(false);
   const hideControlsTimeoutRef = useRef<number | null>(null);
   const progressTrackRef = useRef<HTMLDivElement>(null);
+  const canvasStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const canvasLastYRef = useRef<number>(0);
+  const didSpeedDragRef = useRef<boolean>(false);
+  const speedHoldTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -153,8 +165,122 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
       if (volumeTimerRef.current !== null) {
         window.clearTimeout(volumeTimerRef.current);
       }
+      if (speedHoldTimerRef.current !== null) {
+        window.clearTimeout(speedHoldTimerRef.current);
+      }
+      if (speedTimerRef.current !== null) {
+        window.clearTimeout(speedTimerRef.current);
+      }
     };
   }, []);
+
+  const applyPlaybackSpeed = (speed: number) => {
+    setPlaybackSpeed(speed);
+    if (videoRef.current) {
+      videoRef.current.playbackRate = speed;
+    }
+  };
+
+  const showSpeedLevelBriefly = () => {
+    setIsAdjustingSpeed(true);
+    if (speedTimerRef.current !== null) {
+      window.clearTimeout(speedTimerRef.current);
+    }
+    speedTimerRef.current = window.setTimeout(() => {
+      setIsAdjustingSpeed(false);
+    }, 1200);
+  };
+
+  const handleSpeedToggle = () => {
+    if (playbackSpeed !== 1) {
+      prevSpeedRef.current = playbackSpeed;
+      applyPlaybackSpeed(1);
+      showSpeedLevelBriefly();
+      onToast('Speed: 1.00x');
+    } else {
+      const targetSpeed = prevSpeedRef.current !== 1 ? prevSpeedRef.current : 1.5;
+      applyPlaybackSpeed(targetSpeed);
+      showSpeedLevelBriefly();
+      onToast(`Speed: ${targetSpeed.toFixed(2)}x`);
+    }
+  };
+
+  const handleSpeedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newSpeed = parseFloat(e.target.value);
+    applyPlaybackSpeed(newSpeed);
+    if (newSpeed !== 1) {
+      prevSpeedRef.current = newSpeed;
+    }
+    showSpeedLevelBriefly();
+    revealControls();
+  };
+
+  const computeSpeedFromClientY = (clientY: number) => {
+    if (!videoCanvasRef.current) return 1;
+    const rect = videoCanvasRef.current.getBoundingClientRect();
+    // Apply 150px comfort margin from both top (0.25x) and bottom (2.00x), clamped on tiny viewports.
+    const margin = Math.min(150, Math.floor(rect.height * 0.35));
+    const targetTop = rect.top + margin;
+    const targetBottom = rect.bottom - margin;
+    const effectiveHeight = targetBottom - targetTop;
+    if (effectiveHeight <= 0) return 1;
+    const minSpeed = 0.25;
+    const maxSpeed = 2.0;
+    const distFromTargetBottom = Math.max(0, Math.min(effectiveHeight, targetBottom - clientY));
+    const ratioFromTop = 1 - distFromTargetBottom / effectiveHeight;
+    const rawSpeed = minSpeed + ratioFromTop * (maxSpeed - minSpeed);
+    return Math.round(rawSpeed * 20) / 20;
+  };
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    didSpeedDragRef.current = false;
+    baseSpeedBeforeDragRef.current = playbackSpeed;
+    canvasStartPosRef.current = { x: e.clientX, y: e.clientY };
+    canvasLastYRef.current = e.clientY;
+    setIsCanvasPressed(true);
+  };
+
+  const handleCanvasClick = () => {
+    if (didSpeedDragRef.current) {
+      didSpeedDragRef.current = false;
+      return;
+    }
+    togglePlayback();
+  };
+
+  useEffect(() => {
+    if (!isCanvasPressed) return;
+
+    const handleWindowMouseMove = (ev: MouseEvent) => {
+      canvasLastYRef.current = ev.clientY;
+      if (!didSpeedDragRef.current && canvasStartPosRef.current) {
+        const dx = Math.abs(ev.clientX - canvasStartPosRef.current.x);
+        if (dx >= 5) {
+          didSpeedDragRef.current = true;
+          setIsSpeedDragging(true);
+        }
+      }
+      if (didSpeedDragRef.current) {
+        applyPlaybackSpeed(computeSpeedFromClientY(ev.clientY));
+      }
+    };
+
+    const handleWindowMouseUp = () => {
+      setIsCanvasPressed(false);
+      setIsSpeedDragging(false);
+      if (didSpeedDragRef.current) {
+        applyPlaybackSpeed(baseSpeedBeforeDragRef.current);
+      }
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+    };
+  }, [isCanvasPressed]);
 
   // Stable video stream generation: local Blob URL or backend HTTP byte-range stream
   useEffect(() => {
@@ -568,12 +694,14 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             onMouseMove={revealControls}
             onMouseLeave={handlePlayerMouseLeave}
           >
-            {/* Canvas - Click to Play / Pause */}
+            {/* Canvas - Click to Play / Pause, Horizontal Drag to Adjust Speed */}
             <div
-              className="video-canvas"
+              ref={videoCanvasRef}
+              className={`video-canvas ${isSpeedDragging ? 'is-speed-dragging' : ''}`}
               data-node-id="35:21"
-              title="Click video to Play / Pause"
-              onClick={togglePlayback}
+              title="Click to Play / Pause, or drag horizontally to adjust speed (0.25x–2x)"
+              onMouseDown={handleCanvasMouseDown}
+              onClick={handleCanvasClick}
             >
               {videoSrc && (
                 <>
@@ -614,8 +742,17 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                 </>
               )}
 
-              {/* Play Badge Center (shown when paused) */}
-              {!isPlaying && (
+              {/* Dynamic Drag-to-Adjust-Speed Indicator */}
+              {isSpeedDragging && (
+                <div className="speed-drag-indicator" style={{ pointerEvents: 'none' }}>
+                  <FastForward size={16} />
+                  <span className="speed-drag-value">{playbackSpeed.toFixed(2)}x</span>
+                  <span className="speed-drag-hint">Higher = 0.25x • Lower = 2.00x</span>
+                </div>
+              )}
+
+              {/* Play Badge Center (shown when paused and not speed-dragging) */}
+              {!isPlaying && !isSpeedDragging && (
                 <div
                   className="play-badge-center"
                   data-node-id="35:22"
@@ -631,7 +768,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
             {/* Playback Controls Bar (Node 35:25) */}
             <div
-              className={`playback-controls-bar ${areControlsVisible ? 'is-visible' : ''}`}
+              className={`playback-controls-bar ${areControlsVisible && !isSpeedDragging ? 'is-visible' : ''}`}
               data-node-id="35:25"
             >
               {/* Progress Scrubber */}
@@ -773,8 +910,52 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                   </div>
                 </div>
 
-                {/* Right Controls: Timestamped Content Toggle + Fullscreen */}
+                {/* Right Controls: Speed Control + Timestamped Content Toggle + Fullscreen */}
                 <div className="playback-actions-right">
+                  {/* Speed Control Group (reuses volume control design) */}
+                  <div className="volume-control-group speed-control-group">
+                    <span
+                      className={`volume-level-label speed-level-label ${
+                        isAdjustingSpeed || playbackSpeed !== 1 ? 'is-visible' : ''
+                      }`}
+                    >
+                      {playbackSpeed.toFixed(2)}x
+                    </span>
+                    <div className="volume-slider-wrapper">
+                      <input
+                        type="range"
+                        min="0.25"
+                        max="2"
+                        step="0.05"
+                        value={playbackSpeed}
+                        onChange={handleSpeedChange}
+                        className="volume-slider"
+                        aria-label="Playback speed slider"
+                        title={`Playback speed: ${playbackSpeed.toFixed(2)}x`}
+                        style={{
+                          background: `linear-gradient(to right, #ffffff 0%, #ffffff ${
+                            ((playbackSpeed - 0.25) / 1.75) * 100
+                          }%, rgba(255, 255, 255, 0.2) ${
+                            ((playbackSpeed - 0.25) / 1.75) * 100
+                          }%, rgba(255, 255, 255, 0.2) 100%)`,
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className={`playback-action-btn speed-toggle-btn ${playbackSpeed !== 1 ? 'is-active' : ''}`}
+                      title={playbackSpeed !== 1 ? `Reset speed to 1.00x (currently ${playbackSpeed.toFixed(2)}x)` : 'Toggle playback speed'}
+                      aria-label="Playback speed"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSpeedToggle();
+                      }}
+                    >
+                      <Gauge size={18} />
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     className={`playback-action-btn moments-panel-toggle-btn ${isContentOpen ? 'is-active' : ''}`}
