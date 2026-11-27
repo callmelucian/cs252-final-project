@@ -1,4 +1,4 @@
-# Plan: User Management (SQLite) & Preprocessing Efficiency
+# Plan: User Management (SQLite), Preprocessing Efficiency & Progressive Indexing
 
 Status: **Proposal / research** (nothing implemented yet)
 Date: 2026-11-27
@@ -376,6 +376,129 @@ PaddleOCR 3.x has a high-performance inference plugin (OpenVINO / ONNX Runtime o
 4. B-4 ASR batching + threads, B-9 thread budgets, B-5 pipeline overlap.
 5. B-6 basic/deep (with the reprocess fix) and B-7/B-8 OCR trimming and reuse.
 6. P2 items as time allows; B-14 is a quick win for search latency.
+
+---
+
+## Part C — Progressive (stage-by-stage) indexing with live progress
+
+**Goal.** A video is indexed stage by stage, and each stage reports its own live progress. After **each** stage finishes, the video can already be searched with whatever is indexed so far. Results are marked as coming from a partial index, and their quality is not guaranteed.
+
+### C.1 Current state
+
+| Area | Today | Where |
+|---|---|---|
+| Segments in DB | Created only at the very end, after OCR, figures and embedding | `orchestrator.py:433-470` |
+| Search index | `dense.faiss` + `metadata.json` written once at the end (stage 5) | `orchestrator.py:485-507` |
+| Progress | Fixed values (20/40/60/80/95) set when a stage *starts*; nothing happens inside a stage | `orchestrator.py:316-423` |
+| Status | `video.status = processing` until everything is done | `db_models.py` |
+| Frontend | Polls `GET /jobs/{id}` every 2 s, only right after an upload in the same tab, and only reacts to `completed`/`failed`. Processing videos cannot be previewed, selected or searched. | `App.tsx:111-160`, `:259-320`, `:335` |
+| Ranker | The relevance gate keeps a candidate only if its text matches the query or its dense cosine ≥ 0.60 (`RANKER_DENSE_MIN_COSINE`). A segment with **no text yet** passes only through the cosine rule, and SigLIP2 text-to-image cosines are usually far below 0.60. As it stands, a visual-only index would return almost nothing. | `ranker.py:62-77`, `:135-150` |
+
+### C.2 Stages and what becomes searchable after each
+
+```text
+               ┌──────────────── ASR (faster-whisper, streamed) ─────────────────┐
+upload ─► S1 Segment + keyframes ─► S2 Visual embed ─► S4 OCR+figures (batches of N slides) ─► S5 Finalize
+                                    │ publish v1     ASR done ─► S3 publish speech   │ publish every N   │ final publish
+```
+
+| Stage | Work | Published when it finishes | Searchable with | Expected quality |
+|---|---|---|---|---|
+| S1 `segmenting` | Scene detection + keyframes (+ dHash) | **Segment rows are written to the DB immediately** (empty OCR/ASR). The timeline and thumbnails become available. | — (nothing searchable yet; preview/scrubbing works) | — |
+| S2 `visual_indexing` | SigLIP2 **image** vector per keyframe (batched, B-10) | Index v1: dense = image vectors only, BM25 empty | Visual similarity, plus the VLM verifier looking at the keyframe | Low–medium. Works for "the slide with a bar chart"-style queries. |
+| S3 `transcribing` (runs **in parallel** from upload time) | ASR; words mapped to segments when done | Index v2: BM25 over ASR text; dense = fuse(image, asr) | Speech + visual | Medium. Good for topics the lecturer talks about. |
+| S4 `ocr` (+ figures, one PP-StructureV3 pass, B-1) | OCR slide by slide | Every **N slides** (default 10) or every 60 s: BM25 + dense updated for the finished slides | Speech + visual + OCR on the slides done so far | Rising toward full quality |
+| S5 `finalizing` | Final fused vectors, final index, metadata export | `status = ready` | Everything | Full |
+
+S3 and S4 finish in either order; whichever finishes first publishes first. If a stage fails (e.g. ASR crashes), the video keeps what earlier stages published. The job ends as `completed_with_errors` with the failed stage named, instead of throwing everything away.
+
+### C.3 Key design points
+
+**1. Store each embedding component separately, and fuse at publish time.** Today `SigLIP2DenseEmbedder.process` computes and fuses the image, OCR and ASR vectors in one call (`embedder.py:267-420`). Split it into `encode_images(batch)`, `encode_text(chunks)` and a pure `fuse(img, ocr, asr)` that reproduces today's formula exactly: `txt = norm(0.6·ocr + 0.4·asr)` (or whichever exists), then `final = norm((img + txt)/2)`. Keep component vectors per segment in `indices/{video_id}/components.npz`. A publish just re-fuses what exists. Nothing is re-encoded, and when all components exist the final vectors equal today's.
+
+**2. Publishing is a full, cheap, atomic rebuild.** A lecture has ~50–200 segments. Rebuilding a flat FAISS index and BM25 from scratch takes milliseconds. To avoid half-written files while a search reads them:
+- write `dense.v{n}.faiss`, then write `metadata.json` to a temp file and `os.replace()` it. `metadata.json` names the FAISS file and the version;
+- readers open `metadata.json` first, then the file it names;
+- delete versions older than n-1.
+
+This also works with the index cache proposed in B-14 (key it by version).
+
+**3. Per-stage progress model (new table, additive API).**
+
+```text
+job_stages
+  job_id        FK jobs(id) ON DELETE CASCADE
+  stage         TEXT   -- segmenting | visual_indexing | transcribing | ocr | finalizing
+  status        TEXT   -- pending | running | done | failed | skipped
+  done, total   INTEGER  -- seconds of audio / slides / frames, whatever the stage counts
+  unit          TEXT   -- "s", "slides", ...
+  message       TEXT
+  started_at, finished_at
+  PRIMARY KEY (job_id, stage)
+
+videos (+ columns)
+  index_version         INTEGER DEFAULT 0      -- bumps on every publish
+  indexed_modalities    TEXT DEFAULT '[]'      -- e.g. ["visual","asr"]; ["visual","asr","ocr","figures"] when ready
+  ocr_slides_done       INTEGER DEFAULT 0
+```
+
+- `GET /jobs/{id}` keeps its fields. `progress_percent` becomes a weighted sum of the stages. New fields: `stages: [...]`, `searchable: bool`, `indexed_modalities`.
+- `GET /videos` and `GET /videos/{id}` gain `searchable`, `indexed_modalities` and `active_job_id`, so the frontend can re-attach to running jobs after a page reload.
+- Existing clients keep working: `video.status` stays `processing`/`ready`/`failed`.
+
+**Progress sources inside each stage:**
+- segmenter: call `detect_scenes(..., duration=chunk)` in a loop for frame progress, then count keyframes extracted;
+- ASR: faster-whisper yields segments lazily, so progress is `segment.end / info.duration`;
+- OCR: slides done / slides to OCR (reused slides count as done);
+- embedding: items done / total.
+
+DB writes are throttled (at most one per second per job, or one per 5% change). Each write uses a short-lived session, so long stages never hold a transaction open.
+
+**4. Live updates: Server-Sent Events, with polling kept as fallback.** Add `GET /jobs/{id}/events` (`text/event-stream`). The server checks the job row every ~0.5–1 s and sends an event when something changed. It reads from the DB, not memory, so it still works when ingestion moves to a worker process (B-13). Browser `EventSource` sends cookies on the same origin, so it fits Part A's auth without extra work. nginx needs a location with `proxy_buffering off` and a long `proxy_read_timeout`. The 2-second polling stays for older clients and as a fallback.
+
+**5. Search over partially indexed videos.**
+- `execute_search` already ignores `video.status`. It just needs the published index and segment rows, which now exist early.
+- **Ranker:** for a segment whose text modalities are not indexed yet, skip the text-match gate and rank on the dense score alone. The VLM verifier (when enabled) becomes the real quality gate here, since it looks at the keyframe image. Ready videos keep the current gate unchanged.
+- **Response (additive):** each `SearchHit` gets `partial_index: bool` and `indexed_modalities`. `SearchResponse` gets `warnings: ["'Lecture 3' is still indexing (visual, speech only) — results may be incomplete."]`.
+- **Reprocess:** keep serving the old index until the new run's S2 publish replaces it. Segment IDs change, and hits on deleted IDs are already skipped in `_verify_candidates`.
+
+**6. Frontend.**
+- A per-stage progress list on the video card or preview: ✓ Segmented · ✓ Visual index · Speech 45% · OCR 12/50 slides.
+- A "Searchable (partial)" badge once `searchable` is true.
+- Partial videos can be selected for search and previewed (streaming already works; the timeline appears after S1).
+- Partial results carry a "partial index" badge, plus the response warning shown in the chat stream.
+- On page load, open an `EventSource` for every video with an `active_job_id`.
+
+**7. Tests.**
+- Unit: `fuse()` reproduces today's vectors.
+- Unit: atomic publish (a reader never sees a FAISS file that doesn't match `metadata.json`).
+- Unit: ranker keeps text-less segments only for partial videos.
+- Integration (mock pipeline with controllable pauses between stages): search after S2 returns visual hits marked partial; after S3, ASR text matches; after S5, there are no partial flags and the results equal today's.
+- Integration: job `stages` progress values only move forward; the SSE stream emits each stage transition; a failure in ASR still leaves an OCR-searchable video.
+
+### C.4 How this fits the branches
+
+| Item | Belongs in | Why |
+|---|---|---|
+| Pipeline restructure, stage table, publish logic, embedder split, ranker partial mode | **`feature/preprocessing-efficiency`, as its first milestone** | It rewrites the same ingestion code as B-1 (one OCR pass), B-5 (OCR not waiting for ASR), B-10 (batched embedding) and B-12 (real progress). Doing it in a separate branch would conflict with almost every B change. B-2, B-4, B-6 to B-9 then slot into the new stages. |
+| SSE endpoint + new job/video fields | same branch | Small router/schema additions. They conflict with Part A only on the line where the login dependency is added. |
+| Frontend progress UI + partial search | same branch, separate commits | Touches `App.tsx`/`VideoList.tsx`/`ChatStream.tsx`. Part A touches `App.tsx` too (login gate), so expect a small merge there. |
+| Part A's `allowed_video_ids` in `execute_search` | `feature/user-management` | Unchanged. It is a different hunk from the partial-search warnings. |
+
+Suggested commit order inside the branch:
+1. `refactor(embedder): split encoding from fusion; store per-segment components`
+2. `feat(index): versioned atomic publish`
+3. `feat(pipeline): persist segments after segmentation; publish after each stage`
+4. `feat(jobs): per-stage progress table + API fields`
+5. `feat(jobs): SSE progress stream`
+6. `feat(search): partial-index ranking + hit flags + warnings`
+7. `feat(frontend): live per-stage progress + search on partial videos`
+
+### C.5 Decisions to confirm
+
+1. OCR publish granularity: every **10 slides / 60 s** (recommended), or only when the whole OCR stage is done (simpler, fewer index rebuilds)?
+2. Live updates via **SSE** (recommended), or keep polling and only add per-stage fields?
+3. When a later stage fails, keep the video searchable with what it has (`completed_with_errors`, recommended), or mark the whole job failed as today?
 
 ---
 
