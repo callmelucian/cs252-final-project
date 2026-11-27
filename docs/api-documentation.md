@@ -307,6 +307,57 @@ Poll the execution status of background indexing or reprocessing pipelines.
 
 ---
 
+### 4.1a Progressive Indexing: Per-Stage Progress & Partial Search
+
+A video is indexed stage by stage and becomes searchable after each stage. Search results may be incomplete until indexing finishes.
+
+| Stage (`stages[].stage`) | Searchable afterwards with | Progress unit |
+|---|---|---|
+| `segmenting` | nothing yet (segments, timeline and thumbnails exist) | `%` |
+| `visual_indexing` | slide images (`indexed_modalities: ["visual"]`) | `slides` |
+| `transcribing` (runs in parallel from the start) | + speech (`"asr"`) | `s` (seconds of audio) |
+| `ocr` (published every `OCR_PUBLISH_EVERY_SLIDES` slides / `OCR_PUBLISH_EVERY_S` s) | + slide text, formulas, figures (`"ocr"`) | `slides` |
+| `finalizing` | everything; the video becomes `ready` | — |
+
+`GET /jobs/{job_id}` adds these fields (all additive):
+
+```json
+{
+  "status": "ocr",
+  "progress_percent": 58,
+  "stages": [
+    {"stage": "segmenting", "status": "done", "done": 100, "total": 100, "unit": "%", "progress_percent": 100, "message": "Found 52 slide(s)", "error": null},
+    {"stage": "visual_indexing", "status": "done", "done": 52, "total": 52, "unit": "slides", "progress_percent": 100},
+    {"stage": "transcribing", "status": "running", "done": 2400, "total": 3600, "unit": "s", "progress_percent": 66},
+    {"stage": "ocr", "status": "running", "done": 20, "total": 52, "unit": "slides", "progress_percent": 38},
+    {"stage": "finalizing", "status": "pending", "done": 0, "total": null, "unit": null, "progress_percent": 0}
+  ],
+  "searchable": true,
+  "indexed_modalities": ["visual", "ocr"],
+  "ocr_slides_indexed": 20,
+  "slide_count": 52
+}
+```
+
+- New `status` values: `visual_indexing`, `finalizing`, and `completed_with_errors`. The last one means a stage after segmentation failed (see `error` and `stages[].error`); the video is `ready` and searchable with what was indexed. A failure during segmentation still ends as `failed`.
+- `GET /videos` and `GET /videos/{video_id}` add `searchable`, `indexed_modalities`, `ocr_slides_indexed` and `active_job_id` (the running job, so a client can resume following it after a reload).
+- `POST /search` searches processing videos whose `searchable` is true. Each hit adds `partial_index` and `indexed_modalities`; the response adds `warnings: string[]` (e.g. *"'Lecture 3' is still being indexed (searchable so far: slide images, speech); results may be incomplete."*).
+
+### 4.1b Stream Job Progress (Server-Sent Events)
+
+- **Method**: `GET`
+- **Path**: `/jobs/{job_id}/events`
+- **Response**: `text/event-stream`. An `event: progress` (same body as `GET /jobs/{job_id}`) is sent whenever the job or a stage changes, plus a `: keep-alive` comment every 15 s while nothing changes. The stream ends after the job reaches `completed`, `completed_with_errors` or `failed`; `event: gone` is sent if the job is deleted. Returns `404` for an unknown job.
+
+```text
+event: progress
+data: {"job_id": "job_e7d23a10", "status": "ocr", "progress_percent": 58, "stages": [...], ...}
+```
+
+Browser clients can use `new EventSource('/api/v1/jobs/{job_id}/events')`, and should fall back to polling `GET /jobs/{job_id}` if the stream breaks.
+
+---
+
 ### 4.2 Reprocess Video
 
 Trigger deep multimodal processing (extracting fine-grained figures, detailed diagrams, high-resolution embeddings) on a video originally indexed under `basic` mode.
