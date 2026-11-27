@@ -89,8 +89,13 @@ def delete_video(video_id: str, db: Session = Depends(get_db)):
     summary="Reprocess Video",
     description="Trigger deep multimodal processing on a video originally indexed under basic mode.",
 )
-def reprocess_video(video_id: str, req: ReprocessRequest, db: Session = Depends(get_db)):
-    return JobService.reprocess_video(db=db, video_id=video_id, req=req)
+def reprocess_video(
+    video_id: str,
+    req: ReprocessRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    return JobService.reprocess_video(db=db, video_id=video_id, req=req, background_tasks=background_tasks)
 
 @router.post(
     "/{video_id}/reindex",

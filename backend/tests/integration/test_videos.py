@@ -83,3 +83,19 @@ def test_reprocess_video(client):
     assert data["video_id"] == video_id
     assert data["job_id"].startswith("job_")
     assert data["status"] == "queued"
+
+def test_reprocess_video_runs_pipeline(client):
+    upload_res = client.post(
+        "/api/v1/videos/upload",
+        files={"file": ("reprocess_runs.mp4", b"dummy", "video/mp4")},
+        data={"title": "Reprocess Runs"},
+    )
+    video_id = upload_res.json()["video_id"]
+
+    job_id = client.post(f"/api/v1/videos/{video_id}/reprocess", json={"mode": "deep"}).json()["job_id"]
+
+    # TestClient runs background tasks before returning, so the job has finished.
+    job = client.get(f"/api/v1/jobs/{job_id}").json()
+    assert job["status"] == "completed"
+    assert job["progress_percent"] == 100
+    assert client.get(f"/api/v1/videos/{video_id}").json()["status"] == "ready"
