@@ -13,6 +13,26 @@ export interface TimestampEntry {
   evidence?: ChatEvidence;
 }
 
+export type IndexedModality = 'visual' | 'asr' | 'ocr';
+
+export interface StageProgress {
+  stage: string; // segmenting | visual_indexing | transcribing | ocr | finalizing
+  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+  percent: number;
+  done: number;
+  total?: number;
+  unit?: string;
+  message?: string;
+  error?: string;
+}
+
+export interface IndexingProgress {
+  jobStatus: string;
+  percent: number;
+  detail?: string;
+  stages: StageProgress[];
+}
+
 export interface VideoItem {
   id: string;
   title: string;
@@ -23,6 +43,13 @@ export interface VideoItem {
   status?: VideoProcessingStatus;
   jobId?: string;
   entries?: TimestampEntry[];
+  /** Progressive indexing: a processing video can already be searched (with partial results). */
+  searchable?: boolean;
+  indexedModalities?: IndexedModality[];
+  ocrSlidesIndexed?: number;
+  slideCount?: number;
+  /** Live per-stage progress while a job runs. */
+  progress?: IndexingProgress;
 }
 
 export interface ChatEvidence {
@@ -42,6 +69,9 @@ export interface SearchHitItem {
   matchedModalities: ('ocr' | 'asr' | 'visual')[];
   keyframeThumbnailUrl?: string;
   evidence?: ChatEvidence;
+  /** The video was still being indexed: the hit came from a partial index. */
+  partialIndex?: boolean;
+  indexedModalities?: IndexedModality[];
 }
 
 export interface ChatMessage {
@@ -52,3 +82,8 @@ export interface ChatMessage {
 }
 
 export type ActiveScreen = 'input' | 'preview';
+
+/** Ready videos, and processing videos whose partial index can already be searched. */
+export function isSearchable(video: VideoItem): boolean {
+  return video.status === 'ready' || (video.status === 'processing' && !!video.searchable);
+}

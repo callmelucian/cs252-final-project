@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import type { VideoItem } from '../types';
+import type { StageProgress, VideoItem } from '../types';
+import { isSearchable } from '../types';
 import videoIconSvg from '../assets/video-icon.svg';
 import checkIconSvg from '../assets/check.svg';
 import trashIconSvg from '../assets/trash.svg';
@@ -18,6 +19,55 @@ export interface VideoListProps {
   onUploadVideo: (file: File) => void;
 }
 
+const STAGE_LABELS: Record<string, string> = {
+  segmenting: 'Slides',
+  visual_indexing: 'Visual',
+  transcribing: 'Speech',
+  ocr: 'Slide text',
+  finalizing: 'Final',
+};
+
+const STAGE_ICONS: Record<StageProgress['status'], string> = {
+  pending: '·',
+  running: '◌',
+  done: '✓',
+  failed: '✕',
+  skipped: '–',
+};
+
+const MODALITY_NAMES: Record<string, string> = { visual: 'slide images', asr: 'speech', ocr: 'slide text' };
+
+function stageAmount(st: StageProgress): string {
+  if (st.status !== 'running') return '';
+  if (st.unit === 'slides' && st.total) return ` ${Math.floor(st.done)}/${Math.floor(st.total)}`;
+  return st.total ? ` ${st.percent}%` : '';
+}
+
+/** Live per-stage progress of a video being indexed. */
+const IndexingProgressView: React.FC<{ video: VideoItem }> = ({ video }) => {
+  const progress = video.progress;
+  if (!progress) return null;
+  return (
+    <div className="indexing-progress" aria-label={`Indexing ${progress.percent}%`}>
+      <div className="indexing-progress-bar">
+        <div className="indexing-progress-fill" style={{ width: `${progress.percent}%` }} />
+      </div>
+      <ul className="stage-chips">
+        {progress.stages.map((st) => (
+          <li
+            key={st.stage}
+            className={`stage-chip ${st.status}`}
+            title={st.error ? `${st.message ?? ''} — failed: ${st.error}` : st.message}
+          >
+            <span aria-hidden="true">{STAGE_ICONS[st.status]}</span> {STAGE_LABELS[st.stage] ?? st.stage}
+            {stageAmount(st)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 export const VideoList: React.FC<VideoListProps> = ({
   videos,
   isCollapsed = false,
@@ -30,7 +80,7 @@ export const VideoList: React.FC<VideoListProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+  const readyVideos = videos.filter(isSearchable);
   const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -138,6 +188,11 @@ export const VideoList: React.FC<VideoListProps> = ({
             videos.map((video) => {
               const isProcessing = video.status === 'processing';
               const isFailed = video.status === 'failed';
+              const searchable = isSearchable(video);
+              const missingModalities =
+                video.status === 'ready' && video.indexedModalities
+                  ? ['visual', 'asr', 'ocr'].filter((m) => !video.indexedModalities?.includes(m as 'visual'))
+                  : [];
               return (
                 <div
                   key={video.id}
@@ -155,7 +210,33 @@ export const VideoList: React.FC<VideoListProps> = ({
                   <div className="video-info">
                     <div className="video-title">{video.title}</div>
                     <div className="video-duration">
-                      <span>{isProcessing ? 'Processing indexing...' : video.duration}</span>
+                      <span>
+                        {isProcessing
+                          ? video.progress
+                            ? `Indexing ${video.progress.percent}%`
+                            : 'Processing indexing...'
+                          : video.duration}
+                      </span>
+                      {isProcessing && searchable && (
+                        <span
+                          className="status-badge partial"
+                          title={`Searchable now with: ${(video.indexedModalities ?? []).map((m) => MODALITY_NAMES[m]).join(', ')}. Results are partial until indexing finishes.`}
+                        >
+                          Searchable · partial
+                        </span>
+                      )}
+                      {missingModalities.length > 0 && (
+                        <div
+                          className="indexing-failed-badge"
+                          aria-label="Indexed with errors"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <AlertTriangle className="warning-icon" size={13} />
+                          <span className="warning-tooltip">
+                            Indexed without {missingModalities.map((m) => MODALITY_NAMES[m]).join(', ')}
+                          </span>
+                        </div>
+                      )}
                       {isFailed && (
                         <div
                           className="indexing-failed-badge"
@@ -167,6 +248,7 @@ export const VideoList: React.FC<VideoListProps> = ({
                         </div>
                       )}
                     </div>
+                    {isProcessing && <IndexingProgressView video={video} />}
                   </div>
 
                   {/* Action Controls (Node 63:7) */}
@@ -178,17 +260,19 @@ export const VideoList: React.FC<VideoListProps> = ({
                     {/* Select / Check Button */}
                     <button
                       type="button"
-                      className={`control-btn select-btn ${video.selected ? 'active' : ''} ${isProcessing || isFailed ? 'disabled' : ''}`}
+                      className={`control-btn select-btn ${video.selected ? 'active' : ''} ${!searchable ? 'disabled' : ''}`}
                       data-node-id="63:8"
                       data-name="Select Input"
                       title={
                         isFailed
                           ? 'Indexing failed'
+                          : !searchable
+                          ? 'Not searchable yet'
                           : video.selected
                           ? 'Deselect video'
                           : 'Select video'
                       }
-                      disabled={isProcessing || isFailed}
+                      disabled={!searchable}
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleCheck(video);

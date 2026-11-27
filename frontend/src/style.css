@@ -358,6 +358,14 @@ html, body {
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
+.status-badge.partial {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  text-transform: none;
+  white-space: nowrap;
+}
+
 .status-badge.failed {
   background: rgba(239, 68, 68, 0.15);
   color: #f87171;
@@ -1879,4 +1887,94 @@ html, body {
   .desktop-video-preview {
     zoom: 0.50;
   }
+}
+
+/* Progressive indexing: live per-stage progress in the video list */
+.indexing-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.indexing-progress-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.indexing-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width 0.4s ease;
+}
+
+.stage-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-chip {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.45);
+  white-space: nowrap;
+}
+
+.stage-chip.running {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.stage-chip.done {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.25);
+}
+
+.stage-chip.failed {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+/* Progressive indexing: partial results in search */
+.result-pills {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.partial-pill {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.search-warnings {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  color: #fcd34d;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.5;
 }

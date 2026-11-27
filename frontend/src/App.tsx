@@ -1,10 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { VideoItem, ActiveScreen, TimestampEntry, SearchHitItem } from './types';
+import type { VideoItem, ActiveScreen, TimestampEntry, SearchHitItem, IndexingProgress } from './types';
+import { isSearchable } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { VideoList } from './components/VideoList';
 import { VideoSearchLayout } from './components/VideoSearchLayout';
 import { VideoPreview } from './components/VideoPreview';
-import { videoApi, type BackendSegmentSummary } from './services/api';
+import {
+  videoApi,
+  watchJob,
+  TERMINAL_JOB_STATUSES,
+  type BackendIndexState,
+  type BackendJobStatusResponse,
+  type BackendSegmentSummary,
+} from './services/api';
 
 // Demo/mock data is only used when explicitly enabled (VITE_USE_MOCK=1); otherwise the
 // UI always reflects the real backend, including its failures.
@@ -45,6 +53,32 @@ function mapBackendSegmentsToEntries(segments: BackendSegmentSummary[]): Timesta
   }));
 }
 
+function indexStateFromBackend(state: BackendIndexState): Partial<VideoItem> {
+  return {
+    searchable: state.searchable,
+    indexedModalities: state.indexed_modalities,
+    ocrSlidesIndexed: state.ocr_slides_indexed,
+  };
+}
+
+function progressFromJob(job: BackendJobStatusResponse): IndexingProgress {
+  return {
+    jobStatus: job.status,
+    percent: job.progress_percent,
+    detail: job.detail_message,
+    stages: (job.stages || []).map((st) => ({
+      stage: st.stage,
+      status: st.status,
+      percent: st.progress_percent,
+      done: st.done,
+      total: st.total ?? undefined,
+      unit: st.unit ?? undefined,
+      message: st.message ?? undefined,
+      error: st.error ?? undefined,
+    })),
+  };
+}
+
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('input');
   const [videos, setVideos] = useState<VideoItem[]>(USE_MOCK ? INITIAL_VIDEOS : []);
@@ -60,14 +94,86 @@ export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [searchWarnings, setSearchWarnings] = useState<string[]>([]);
   // Only the latest search may update the results (older, slower responses are ignored).
   const latestSearchId = useRef(0);
+  // One live progress subscription per video being indexed (video id -> stop function).
+  const jobWatchers = useRef(new Map<string, () => void>());
+
+  useEffect(() => {
+    const watchers = jobWatchers.current;
+    return () => {
+      watchers.forEach((stop) => stop());
+      watchers.clear();
+    };
+  }, []);
+
+  /** Apply a change to a video both in the list and in the open preview. */
+  const patchVideo = (videoId: string, patch: Partial<VideoItem>) => {
+    setVideos((prev) => prev.map((v) => (v.id === videoId ? { ...v, ...patch } : v)));
+    setSelectedVideo((prev) => (prev && prev.id === videoId ? { ...prev, ...patch } : prev));
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((current) => (current === msg ? null : current));
     }, 3000);
+  };
+
+  /** Follow a job's per-stage progress live; the video becomes searchable as soon as its first index is published. */
+  const startWatchingJob = (videoId: string, jobId: string, title: string) => {
+    jobWatchers.current.get(videoId)?.();
+    let announcedSearchable = false;
+
+    const stop = watchJob(
+      jobId,
+      async (job) => {
+        const patch: Partial<VideoItem> = {
+          ...indexStateFromBackend(job),
+          slideCount: job.slide_count,
+          progress: progressFromJob(job),
+          jobId,
+        };
+        const finished = TERMINAL_JOB_STATUSES.includes(job.status);
+
+        if (!finished) {
+          if (job.searchable && !announcedSearchable) {
+            announcedSearchable = true;
+            showToast(`🔎 "${title}" can be searched now — results are partial until indexing finishes.`);
+          }
+          patchVideo(videoId, { ...patch, status: 'processing' });
+          return;
+        }
+
+        jobWatchers.current.delete(videoId);
+        if (job.status === 'failed') {
+          patchVideo(videoId, { ...patch, status: 'failed' });
+          showToast(`Indexing failed for: ${title}`);
+          return;
+        }
+
+        const extra: Partial<VideoItem> = {};
+        try {
+          const details = await videoApi.getVideoDetails(videoId);
+          extra.entries = mapBackendSegmentsToEntries(details.segments || []);
+          if (details.duration) {
+            extra.durationSecs = Math.floor(details.duration);
+            extra.duration = formatSecondsToTimeString(extra.durationSecs);
+          }
+        } catch (e) {
+          console.warn('Could not fetch segments upon job completion:', e);
+        }
+        patchVideo(videoId, { ...patch, ...extra, status: 'ready', progress: undefined });
+        showToast(
+          job.status === 'completed'
+            ? `Lecture indexing ready: ${title}`
+            : `⚠️ "${title}" was indexed with errors (${job.error || 'a stage failed'}); results may be incomplete.`
+        );
+      },
+      () => jobWatchers.current.delete(videoId)
+    );
+    jobWatchers.current.set(videoId, stop);
   };
 
   // Initial Load: Fetch video list from backend if available
@@ -85,6 +191,9 @@ export const App: React.FC = () => {
             status: item.status,
             selected: true,
             entries: [],
+            slideCount: item.slide_count,
+            jobId: item.active_job_id ?? undefined,
+            ...indexStateFromBackend(item),
           }));
 
           const firstReady = loadedVideos.find((v) => v.status !== 'processing');
@@ -95,6 +204,10 @@ export const App: React.FC = () => {
           }
 
           setVideos(loadedVideos);
+          // Re-attach to jobs still running (e.g. after a page reload).
+          res.items
+            .filter((item) => item.active_job_id)
+            .forEach((item) => startWatchingJob(item.video_id, item.active_job_id as string, item.title));
         }
       } catch (err) {
         console.warn('Backend not currently reachable. Operating in local mode:', err);
@@ -108,8 +221,8 @@ export const App: React.FC = () => {
 
   // Video List Callbacks
   const handleSelectVideo = async (video: VideoItem) => {
-    if (video.status === 'processing') {
-      showToast(`⏳ "${video.title}" is still being indexed. Preview will be available once indexing finishes.`);
+    if (video.status === 'processing' && !video.searchable) {
+      showToast(`⏳ "${video.title}" is still being indexed. Preview will be available once its first index is ready.`);
       return;
     }
     if (video.status === 'failed') {
@@ -152,8 +265,12 @@ export const App: React.FC = () => {
   };
 
   const handleToggleCheck = (video: VideoItem) => {
-    if (video.status === 'processing') {
-      showToast(`Cannot select "${video.title}" for search while indexing.`);
+    if (!isSearchable(video)) {
+      showToast(
+        video.status === 'failed'
+          ? `Cannot select "${video.title}": indexing failed.`
+          : `Cannot select "${video.title}" yet: nothing is indexed so far.`
+      );
       return;
     }
     setVideos((prev) =>
@@ -171,6 +288,8 @@ export const App: React.FC = () => {
     );
     if (!confirmed) return;
 
+    jobWatchers.current.get(video.id)?.();
+    jobWatchers.current.delete(video.id);
     try {
       await videoApi.deleteVideo(video.id);
     } catch (err) {
@@ -187,17 +306,13 @@ export const App: React.FC = () => {
   };
 
   const handleToggleSelectAll = () => {
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter(isSearchable);
     const allReadySelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
     const nextState = !allReadySelected;
     setVideos((prev) =>
-      prev.map((v) =>
-        v.status === 'processing' || v.status === 'failed'
-          ? { ...v, selected: false }
-          : { ...v, selected: nextState }
-      )
+      prev.map((v) => (!isSearchable(v) ? { ...v, selected: false } : { ...v, selected: nextState }))
     );
-    showToast(nextState ? 'Selected all ready lectures for search' : 'Deselected all lectures');
+    showToast(nextState ? 'Selected all searchable lectures for search' : 'Deselected all lectures');
   };
 
   const handleUploadVideo = async (file: File) => {
@@ -256,68 +371,7 @@ export const App: React.FC = () => {
       showToast(`Uploaded to server. Indexing initiated...`);
 
       if (jobId) {
-        const intervalId = window.setInterval(async () => {
-          try {
-            const statusRes = await videoApi.getJobStatus(jobId);
-            if (statusRes.status === 'completed') {
-              window.clearInterval(intervalId);
-
-              let fetchedEntries: TimestampEntry[] = [];
-              let durationSecs = initialSecs;
-              let durationStr = initialDurationStr;
-
-              try {
-                const details = await videoApi.getVideoDetails(assignedId);
-                fetchedEntries = mapBackendSegmentsToEntries(details.segments || []);
-                if (details.duration) {
-                  durationSecs = Math.floor(details.duration);
-                  durationStr = formatSecondsToTimeString(durationSecs);
-                }
-              } catch (e) {
-                console.warn('Could not fetch segments immediately upon job completion:', e);
-              }
-
-              setVideos((prev) =>
-                prev.map((v) =>
-                  v.id === assignedId
-                    ? {
-                        ...v,
-                        status: 'ready',
-                        selected: true,
-                        entries: fetchedEntries,
-                        duration: durationStr,
-                        durationSecs,
-                      }
-                    : v
-                )
-              );
-              if (selectedVideo?.id === assignedId || selectedVideo?.id === localId) {
-                setSelectedVideo((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        id: assignedId,
-                        status: 'ready',
-                        selected: true,
-                        entries: fetchedEntries,
-                        duration: durationStr,
-                        durationSecs,
-                      }
-                    : null
-                );
-              }
-              showToast(`Lecture indexing ready: ${cleanName}`);
-            } else if (statusRes.status === 'failed') {
-              window.clearInterval(intervalId);
-              setVideos((prev) =>
-                prev.map((v) => (v.id === assignedId ? { ...v, status: 'failed' } : v))
-              );
-              showToast(`Indexing failed for: ${cleanName}`);
-            }
-          } catch (e) {
-            // Keep polling
-          }
-        }, 2000);
+        startWatchingJob(assignedId, jobId, cleanName);
       }
     } catch (err) {
       console.warn('Backend upload failed or offline. Retaining local video mode:', err);
@@ -332,15 +386,16 @@ export const App: React.FC = () => {
     setSearchQuery(queryText);
     setSearchError(null);
 
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter(isSearchable);
     if (readyVideos.length === 0) {
       showToast('⚠️ No indexed lectures available yet. Please upload a video first.');
       setSearchResults([]);
+      setSearchWarnings([]);
       return;
     }
 
     const targetVideo =
-      (selectedVideo && selectedVideo.status !== 'processing' ? selectedVideo : null) ||
+      (selectedVideo && isSearchable(selectedVideo) ? selectedVideo : null) ||
       readyVideos.find((v) => v.selected) ||
       readyVideos[0];
 
@@ -366,12 +421,16 @@ export const App: React.FC = () => {
           slideSnippet: h.slide_snippet,
           speechSnippet: h.speech_snippet,
         },
+        partialIndex: h.partial_index,
+        indexedModalities: h.indexed_modalities,
       }));
 
       setSearchResults(mappedHits);
+      setSearchWarnings(searchRes.warnings || []);
+      const partialNote = mappedHits.some((h) => h.partialIndex) ? ' (partial index — still indexing)' : '';
       showToast(
         mappedHits.length > 0
-          ? `Search completed: ${mappedHits.length} matching moments found.`
+          ? `Search completed: ${mappedHits.length} matching moments found${partialNote}.`
           : 'No matching moments found.'
       );
     } catch (err) {
@@ -390,6 +449,7 @@ export const App: React.FC = () => {
       const message = describeApiError(err);
       console.error('Search request failed:', err);
       setSearchResults([]);
+      setSearchWarnings([]);
       setSearchError(message);
       showToast(`❌ Search failed: ${message}`);
     } finally {
@@ -497,6 +557,7 @@ export const App: React.FC = () => {
               results={searchResults}
               query={searchQuery}
               errorMessage={searchError}
+              warnings={searchWarnings}
               isSearching={isSearching}
               onSearch={handleSearch}
               onSelectResult={handleSelectSearchResult}

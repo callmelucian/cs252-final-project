@@ -55,13 +55,14 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
       return () => {
         URL.revokeObjectURL(url);
       };
-    } else if (video?.id && video?.status === 'ready') {
+    } else if (video?.id && (video?.status === 'ready' || video?.searchable)) {
+      // Ready, or still indexing but already searchable (the uploaded file streams fine).
       // Connect to backend byte-range video streaming endpoint (Touchpoint D)
       setVideoSrc(`/api/v1/media/videos/${encodeURIComponent(video.id)}`);
     } else {
       setVideoSrc('');
     }
-  }, [video?.file, video?.id, video?.status]);
+  }, [video?.file, video?.id, video?.status, video?.searchable]);
 
   // Keep volume and mute state synchronized with the HTML5 video element
   useEffect(() => {

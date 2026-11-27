@@ -8,6 +8,8 @@ export interface VideoSearchLayoutProps {
   query: string;
   /** Set when the last search request failed; shown instead of the "no matches" state. */
   errorMessage?: string | null;
+  /** Backend warnings, e.g. a searched video is still being indexed. */
+  warnings?: string[];
   isSearching?: boolean;
   onSearch: (query: string) => void;
   onSelectResult: (hit: SearchHitItem) => void;
@@ -52,6 +54,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   results,
   query,
   errorMessage,
+  warnings = [],
   isSearching = false,
   onSearch,
   onSelectResult,
@@ -138,6 +141,14 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
               </span>
             </div>
           ) : null}
+
+          {!isSearching && warnings.length > 0 && (
+            <ul className="search-warnings" role="status">
+              {warnings.map((w) => (
+                <li key={w}>⚠️ {w}</li>
+              ))}
+            </ul>
+          )}
 
           {/* Cards List */}
           <div className="search-cards-list">
@@ -230,8 +241,18 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                       {/* Title & Confidence Row */}
                       <div className="result-title-row">
                         <h3 className="result-video-title">{hit.videoTitle}</h3>
-                        <div className="confidence-pill">
-                          {Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100)}% confidence
+                        <div className="result-pills">
+                          {hit.partialIndex && (
+                            <div
+                              className="partial-pill"
+                              title="This lecture is still being indexed; this match may change once indexing finishes."
+                            >
+                              Partial index
+                            </div>
+                          )}
+                          <div className="confidence-pill">
+                            {Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100)}% confidence
+                          </div>
                         </div>
                       </div>
 
