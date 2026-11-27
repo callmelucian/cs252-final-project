@@ -1,14 +1,43 @@
 import mimetypes
 from pathlib import Path
+from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from app.core.database import KEYFRAMES_DIR, get_db
-from app.models.db_models import VideoModel
+from app.models.db_models import SegmentModel, VideoModel
 
 router = APIRouter(prefix="/media", tags=["Media"])
 
 CHUNK_SIZE = 1024 * 1024  # 1MB chunks
+
+
+def _resolve_keyframe_path(db: Session, video_id: str, segment_id: str) -> Optional[Path]:
+    """
+    File of a segment's keyframe. The segmenter names files seg_001.jpg, ... and stores
+    that path on the segment row, so look the row up first; fall back to
+    keyframes/{video_id}/{segment_id}.jpg (imported metadata). Only files inside
+    KEYFRAMES_DIR are served.
+    """
+    keyframes_root = KEYFRAMES_DIR.resolve()
+    candidates: List[Path] = []
+    seg = (
+        db.query(SegmentModel.keyframe_path)
+        .filter(SegmentModel.id == segment_id, SegmentModel.video_id == video_id)
+        .first()
+    )
+    if seg and seg.keyframe_path:
+        candidates.append(Path(seg.keyframe_path))
+    candidates.append(KEYFRAMES_DIR / video_id / f"{segment_id}.jpg")
+
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if resolved.is_relative_to(keyframes_root) and resolved.is_file():
+            return resolved
+    return None
 
 @router.get(
     "/keyframes/{video_id}/{segment_id}.jpg",
@@ -19,9 +48,9 @@ CHUNK_SIZE = 1024 * 1024  # 1MB chunks
         404: {"description": "Keyframe not found"},
     },
 )
-def get_keyframe_thumbnail(video_id: str, segment_id: str):
-    file_path = KEYFRAMES_DIR / video_id / f"{segment_id}.jpg"
-    if not file_path.is_file():
+def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends(get_db)):
+    file_path = _resolve_keyframe_path(db, video_id, segment_id)
+    if file_path is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={

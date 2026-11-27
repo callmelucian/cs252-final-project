@@ -52,3 +52,40 @@ def test_keyframe_thumbnail_serving(client):
 def test_keyframe_not_found(client):
     res = client.get("/api/v1/media/keyframes/vid_test_kf/non_existent.jpg")
     assert res.status_code == 404
+
+def test_keyframe_of_ingested_segment_is_served(client):
+    """The segmenter saves seg_001.jpg, ... but the URL uses the segment id."""
+    upload_res = client.post(
+        "/api/v1/videos/upload",
+        files={"file": ("kf_ingested.mp4", b"dummy", "video/mp4")},
+        data={"title": "Keyframe Ingested"},
+    )
+    video_id = upload_res.json()["video_id"]
+    segments = client.get(f"/api/v1/videos/{video_id}").json()["segments"]
+    assert segments
+
+    for seg in segments:
+        res = client.get(seg["keyframe_thumbnail_url"])
+        assert res.status_code == 200, seg["keyframe_thumbnail_url"]
+        assert res.headers["content-type"] == "image/jpeg"
+
+def test_keyframe_outside_keyframes_dir_is_not_served(client, tmp_path):
+    from app.core.database import SessionLocal
+    from app.models.db_models import SegmentModel, VideoModel
+
+    outside = tmp_path / "secret.jpg"
+    Image.new("RGB", (10, 10)).save(str(outside), "JPEG")
+
+    db = SessionLocal()
+    try:
+        db.add(VideoModel(id="vid_kf_escape", title="Escape", filename="x.mp4", file_path="x.mp4"))
+        db.add(SegmentModel(
+            id="seg_kf_escape", video_id="vid_kf_escape", segment_index=1,
+            start_time=0.0, end_time=1.0, keyframe_path=str(outside),
+        ))
+        db.commit()
+    finally:
+        db.close()
+
+    res = client.get("/api/v1/media/keyframes/vid_kf_escape/seg_kf_escape.jpg")
+    assert res.status_code == 404
