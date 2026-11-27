@@ -313,13 +313,22 @@ class PipelineOrchestrator:
 
             # Stage 1: Visual Slide Segmentation
             t_parallel = time.perf_counter()
+            stage_timings: Dict[str, float] = {}
             job.status = "segmenting"
             job.progress_percent = 20
             job.detail_message = "Detecting visual scene boundaries and extracting slide keyframes..."
             db.commit()
 
+            def _timed_stage(stage_key: str, coro_fn: Callable[..., Any], **kwargs: Any) -> Any:
+                t_s = time.perf_counter()
+                try:
+                    return _run_in_worker_thread(coro_fn, **kwargs)
+                finally:
+                    stage_timings[stage_key] = time.perf_counter() - t_s
+
             segments_task = asyncio.to_thread(
-                _run_in_worker_thread,
+                _timed_stage,
+                "segmenter",
                 self.segmenter.process,
                 video_path=video_path,
                 keyframe_dir=keyframe_dir,
@@ -333,7 +342,8 @@ class PipelineOrchestrator:
             db.commit()
 
             asr_task = asyncio.to_thread(
-                _run_in_worker_thread,
+                _timed_stage,
+                "asr",
                 self.asr.process,
                 audio_input=video_path,
             )
@@ -514,6 +524,18 @@ class PipelineOrchestrator:
             total_duration = time.perf_counter() - t0
             logger.info(
                 f"[Ingestion Complete] Video '{video_id}' successfully ingested and indexed into {len(created_segments)} slides in {total_duration:.2f}s."
+            )
+            seg_t = stage_timings.get("segmenter", 0.0)
+            asr_t = stage_timings.get("asr", 0.0)
+            mins, secs = divmod(total_duration, 60)
+            print(
+                f"\n[Video Processing Timer] '{video.title}' ({video_id}) — "
+                f"Total: {int(mins):02d}:{secs:05.2f} ({total_duration:.2f}s) | "
+                f"Segment+ASR: {parallel_duration:.2f}s (seg {seg_t:.2f}s, asr {asr_t:.2f}s) | "
+                f"OCR+Figures: {ocr_figs_duration:.2f}s | "
+                f"Embed+Index: {index_duration:.2f}s | "
+                f"Slides: {len(created_segments)}\n",
+                flush=True,
             )
 
             # Automatically export canonical metadata.json
