@@ -84,3 +84,16 @@ export interface ChatMessage {
 }
 
 export type ActiveScreen = 'input' | 'preview';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  initials: string;
+}
+
+export interface PipelinePreferences {
+  enableOcrVlm: boolean;
+  transcriptionModel: 'whisper-large-v3' | 'whisper-medium' | 'whisper-small';
+  enableSemanticSegmentation: boolean;
+}
