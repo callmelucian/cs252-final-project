@@ -2524,3 +2524,30 @@
   line-height: 1.45;
   color: var(--ui-text-dim);
 }
+
+/* Settings: real/mock engine badge and pipeline note */
+.settings-engine-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ui-border-hover);
+}
+
+.settings-engine-badge.is-real {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.3);
+}
+
+.settings-engine-badge.is-mock {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.settings-pipeline-note {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ui-text-dim);
+}

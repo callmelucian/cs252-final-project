@@ -136,6 +136,28 @@ export interface BackendHardwareInfo {
   effort_levels: BackendEffortLevelInfo[];
 }
 
+export interface BackendPipelineStageInfo {
+  stage: 'segmenter' | 'asr' | 'ocr' | 'figures' | 'embedder' | 'verifier' | string;
+  label: string;
+  engine: string;
+  real: boolean;
+  detail?: string | null;
+}
+
+export interface BackendSystemInfo {
+  cpu_count: number;
+  default_effort: EffortLevel;
+  max_upload_bytes: number;
+  allowed_extensions: string[];
+  pipeline: BackendPipelineStageInfo[];
+  storage: {
+    videos: number;
+    used_bytes: number;
+    disk_free_bytes?: number | null;
+    disk_total_bytes?: number | null;
+  };
+}
+
 export interface BackendJobStatusResponse extends BackendIndexState {
   job_id: string;
   video_id: string;
@@ -264,6 +286,12 @@ export const videoApi = {
     return res.data;
   },
 
+  // Engines behind each pipeline stage, upload limits and storage used on the server
+  async getSystemInfo(): Promise<BackendSystemInfo> {
+    const res = await apiClient.get<BackendSystemInfo>('/system/info');
+    return res.data;
+  },
+
   // Hardware effort levels the user can choose, with this server's thread counts
   async getHardware(): Promise<BackendHardwareInfo> {
     const res = await apiClient.get<BackendHardwareInfo>('/system/hardware');
@@ -308,7 +336,8 @@ export const videoApi = {
     query: string,
     target: BackendSearchTarget,
     maxResults: number = 5,
-    minConfidence: number = 0.4
+    minConfidence: number = 0.4,
+    enableVerification: boolean = true
   ): Promise<BackendSearchResponse> {
     const res = await apiClient.post<BackendSearchResponse>(
       '/search',
@@ -317,7 +346,7 @@ export const videoApi = {
         target,
         max_results: maxResults,
         min_confidence: minConfidence,
-        enable_vlm_verification: true,
+        enable_vlm_verification: enableVerification,
       },
       {
         // AI verification may climb the Gemini model ladder (busy/out-of-quota models): allow up to 90s.

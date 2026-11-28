@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { PipelinePreferences, UserProfile, VideoItem } from '../types';
+import type { BackendHardwareInfo, BackendSystemInfo, EffortLevel } from '../services/api';
 import settingsSvg from '../assets/figma/settings.svg';
 import logoutIconSvg from '../assets/figma/logout-icon.svg';
 import settingsChevronSvg from '../assets/figma/settings-chevron.svg';
@@ -11,52 +12,71 @@ export interface SettingsModalProps {
   user: UserProfile | null;
   videos: VideoItem[];
   preferences: PipelinePreferences;
-  onSavePreferences: (prefs: PipelinePreferences) => void;
+  /** Hardware effort levels offered by the server (null while loading / unavailable). */
+  hardware?: BackendHardwareInfo | null;
+  /** Effort level used for new uploads. */
+  effort?: EffortLevel | null;
+  /** Server pipeline engines, limits and storage (null while loading / unavailable). */
+  systemInfo?: BackendSystemInfo | null;
+  onSavePreferences: (prefs: PipelinePreferences, effort: EffortLevel | null) => void;
   onLogout: () => void;
   onGoToLogin: () => void;
   onClose: () => void;
 }
 
-const MAX_VIDEOS_QUOTA = 20;
-const MAX_STORAGE_GB = 10;
-
-function estimateUsedGb(videos: VideoItem[]): number {
-  const totalBytes = videos.reduce((sum, v) => {
-    if (v.sizeBytes && v.sizeBytes > 0) return sum + v.sizeBytes;
-    const mins = (v.durationSecs || 0) / 60;
-    return sum + mins * 18 * 1024 * 1024;
-  }, 0);
-  return totalBytes / (1024 * 1024 * 1024);
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '0 MB';
+  const gb = bytes / (1024 * 1024 * 1024);
+  if (gb >= 1) return `${gb.toFixed(gb >= 10 ? 0 : 1)} GB`;
+  const mb = bytes / (1024 * 1024);
+  return `${Math.max(1, Math.round(mb))} MB`;
 }
+
+const MAX_RESULTS_OPTIONS: PipelinePreferences['maxResults'][] = [5, 10, 20];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   user,
   videos,
   preferences,
+  hardware,
+  effort,
+  systemInfo,
   onSavePreferences,
   onLogout,
   onGoToLogin,
   onClose,
 }) => {
   const [draft, setDraft] = useState<PipelinePreferences>(preferences);
+  const [draftEffort, setDraftEffort] = useState<EffortLevel | null>(effort ?? null);
   const [isPipelineOpen, setIsPipelineOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setDraft(preferences);
+      setDraftEffort(effort ?? null);
     }
-  }, [isOpen, preferences]);
+  }, [isOpen, preferences, effort]);
 
   if (!isOpen) return null;
 
-  const usedGb = estimateUsedGb(videos);
-  const quotaPct = Math.min(100, Math.max(0, Math.round((usedGb / MAX_STORAGE_GB) * 100)));
+  const storage = systemInfo?.storage;
+  const diskTotal = storage?.disk_total_bytes ?? 0;
+  const diskFree = storage?.disk_free_bytes ?? 0;
+  const diskUsedPct = diskTotal > 0 ? Math.round(((diskTotal - diskFree) / diskTotal) * 100) : 0;
+  const lectureCount = storage?.videos ?? videos.filter((v) => !v.isLocalOnly).length;
+
+  const currentEffort = draftEffort ?? hardware?.default_effort ?? null;
+  const selectedEffort = hardware?.effort_levels.find((l) => l.level === currentEffort);
+  const mockStages = systemInfo?.pipeline.filter((st) => !st.real) ?? [];
 
   const handleSave = () => {
-    onSavePreferences(draft);
+    onSavePreferences(draft, draftEffort);
     onClose();
   };
+
+  const toggleVerification = () =>
+    setDraft((prev) => ({ ...prev, enableVerification: !prev.enableVerification }));
 
   return (
     <div
@@ -134,33 +154,155 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </div>
 
-          {/* Corpus Storage Quota */}
+          {/* Server Storage */}
           <div className="settings-section" data-node-id="205:1064">
-            <span className="settings-section-label">CORPUS STORAGE QUOTA</span>
+            <span className="settings-section-label">SERVER STORAGE</span>
             <div className="settings-quota-card" data-node-id="205:1067">
               <div className="settings-quota-top">
                 <span className="settings-quota-title">
-                  High-Precision Video &amp; Vector Embeddings
+                  {lectureCount} {lectureCount === 1 ? 'lecture' : 'lectures'}
+                  {storage ? ` · ${formatBytes(storage.used_bytes)} of video, keyframes & indices` : ''}
                 </span>
                 <span className="settings-quota-value">
-                  {videos.length} / {MAX_VIDEOS_QUOTA} videos ({usedGb.toFixed(1)} / {MAX_STORAGE_GB} GB)
+                  {storage
+                    ? diskTotal > 0
+                      ? `${formatBytes(diskFree)} free of ${formatBytes(diskTotal)}`
+                      : 'Disk size unknown'
+                    : 'Server unreachable'}
                 </span>
               </div>
-              <div className="settings-quota-track">
-                <div className="settings-quota-fill" style={{ width: `${quotaPct}%` }} />
+              <div
+                className="settings-quota-track"
+                role="progressbar"
+                aria-label="Server disk used"
+                aria-valuenow={diskUsedPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="settings-quota-fill" style={{ width: `${diskUsedPct}%` }} />
               </div>
             </div>
           </div>
 
-          {/* Pipeline & Indexing Defaults */}
+          {/* Search */}
+          <div className="settings-section">
+            <span className="settings-section-label">SEARCH</span>
+            <div className="settings-options-list">
+              <div className="settings-option-card settings-option-clickable" onClick={toggleVerification}>
+                <div className="settings-option-text">
+                  <span className="settings-option-title">AI Verification of Results</span>
+                  <span className="settings-option-desc">
+                    Re-check ranked moments with the verifier before showing them. Slower, but drops
+                    unrelated slides.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={draft.enableVerification}
+                  aria-label="AI verification of results"
+                  className={`settings-checkbox-btn ${draft.enableVerification ? 'is-checked' : ''}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleVerification();
+                  }}
+                >
+                  {draft.enableVerification && (
+                    <img src={settingsCheckSvg} width={16} height={16} alt="" />
+                  )}
+                </button>
+              </div>
+
+              <div className="settings-option-card">
+                <div className="settings-option-text">
+                  <span className="settings-option-title">Results per Search</span>
+                  <span className="settings-option-desc">Maximum matching moments returned</span>
+                </div>
+                <div className="settings-select-wrap">
+                  <select
+                    className="settings-model-select"
+                    aria-label="Results per search"
+                    value={draft.maxResults}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        maxResults: Number(e.target.value) as PipelinePreferences['maxResults'],
+                      }))
+                    }
+                  >
+                    {MAX_RESULTS_OPTIONS.map((n) => (
+                      <option key={n} value={n}>
+                        {n} moments
+                      </option>
+                    ))}
+                  </select>
+                  <img
+                    src={selectChevronSvg}
+                    width={16}
+                    height={16}
+                    className="settings-select-chevron"
+                    alt=""
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Indexing */}
+          <div className="settings-section">
+            <span className="settings-section-label">INDEXING</span>
+            <div className="settings-options-list">
+              <div className="settings-option-card">
+                <div className="settings-option-text">
+                  <span className="settings-option-title">Default Hardware Effort</span>
+                  <span className="settings-option-desc">
+                    {selectedEffort
+                      ? selectedEffort.description
+                      : hardware
+                      ? 'CPU share an indexing job may use'
+                      : 'Unavailable: the server is unreachable'}
+                  </span>
+                </div>
+                {hardware && hardware.effort_levels.length > 0 && (
+                  <div className="settings-select-wrap">
+                    <select
+                      className="settings-model-select"
+                      aria-label="Default hardware effort"
+                      value={currentEffort ?? undefined}
+                      onChange={(e) => setDraftEffort(e.target.value as EffortLevel)}
+                    >
+                      {hardware.effort_levels.map((lv) => (
+                        <option key={lv.level} value={lv.level}>
+                          {lv.label} ({lv.cpu_threads.total}/{hardware.cpu_count} threads)
+                        </option>
+                      ))}
+                    </select>
+                    <img
+                      src={selectChevronSvg}
+                      width={16}
+                      height={16}
+                      className="settings-select-chevron"
+                      alt=""
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Server Pipeline (read-only) */}
           <div className="settings-section" data-node-id="205:1075">
             <button
               type="button"
               className="settings-accordion-trigger"
               data-node-id="205:1076"
               onClick={() => setIsPipelineOpen((prev) => !prev)}
+              aria-expanded={isPipelineOpen}
             >
-              <span className="settings-section-label">PIPELINE &amp; INDEXING DEFAULTS</span>
+              <span className="settings-section-label">
+                SERVER PIPELINE
+                {mockStages.length > 0 ? ` · ${mockStages.length} MOCK STAGE${mockStages.length === 1 ? '' : 'S'}` : ''}
+              </span>
               <img
                 src={settingsChevronSvg}
                 width={16}
@@ -172,110 +314,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {isPipelineOpen && (
               <div className="settings-options-list" data-node-id="205:1081">
-                {/* Chalkboard & Slide OCR */}
-                <div
-                  className="settings-option-card settings-option-clickable"
-                  data-node-id="205:1082"
-                  onClick={() =>
-                    setDraft((prev) => ({ ...prev, enableOcrVlm: !prev.enableOcrVlm }))
-                  }
-                >
-                  <div className="settings-option-text">
-                    <span className="settings-option-title">
-                      Chalkboard &amp; Slide OCR (Vision-Language)
-                    </span>
-                    <span className="settings-option-desc">
-                      Extract handwritten proof steps and slide formulas automatically
-                    </span>
+                {!systemInfo ? (
+                  <div className="settings-option-card">
+                    <span className="settings-option-desc">Server unreachable.</span>
                   </div>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={draft.enableOcrVlm}
-                    className={`settings-checkbox-btn ${draft.enableOcrVlm ? 'is-checked' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDraft((prev) => ({ ...prev, enableOcrVlm: !prev.enableOcrVlm }));
-                    }}
-                  >
-                    {draft.enableOcrVlm && (
-                      <img src={settingsCheckSvg} width={16} height={16} alt="" />
-                    )}
-                  </button>
-                </div>
-
-                {/* Audio Transcription Model */}
-                <div className="settings-option-card" data-node-id="205:1091">
-                  <div className="settings-option-text">
-                    <span className="settings-option-title">Audio Transcription Model</span>
-                    <span className="settings-option-desc">
-                      Primary speech-to-text pipeline for lecture recordings
-                    </span>
-                  </div>
-                  <div className="settings-select-wrap" data-node-id="205:1097">
-                    <select
-                      className="settings-model-select"
-                      aria-label="Audio Transcription Model"
-                      value={draft.transcriptionModel}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          transcriptionModel: e.target
-                            .value as PipelinePreferences['transcriptionModel'],
-                        }))
-                      }
-                    >
-                      <option value="whisper-large-v3">Whisper Large v3 (Timestamped)</option>
-                      <option value="whisper-medium">Whisper Medium (Balanced)</option>
-                      <option value="whisper-small">Whisper Small (Fast CPU)</option>
-                    </select>
-                    <img
-                      src={selectChevronSvg}
-                      width={16}
-                      height={16}
-                      className="settings-select-chevron"
-                      alt=""
-                    />
-                  </div>
-                </div>
-
-                {/* Automatic Semantic Segmentation */}
-                <div
-                  className="settings-option-card settings-option-clickable"
-                  data-node-id="205:1102"
-                  onClick={() =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      enableSemanticSegmentation: !prev.enableSemanticSegmentation,
-                    }))
-                  }
-                >
-                  <div className="settings-option-text">
-                    <span className="settings-option-title">Automatic Semantic Segmentation</span>
-                    <span className="settings-option-desc">
-                      Split continuous recordings into concept milestones
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={draft.enableSemanticSegmentation}
-                    className={`settings-checkbox-btn ${
-                      draft.enableSemanticSegmentation ? 'is-checked' : ''
-                    }`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDraft((prev) => ({
-                        ...prev,
-                        enableSemanticSegmentation: !prev.enableSemanticSegmentation,
-                      }));
-                    }}
-                  >
-                    {draft.enableSemanticSegmentation && (
-                      <img src={settingsCheckSvg} width={16} height={16} alt="" />
-                    )}
-                  </button>
-                </div>
+                ) : (
+                  <>
+                    {systemInfo.pipeline.map((st) => (
+                      <div key={st.stage} className="settings-option-card">
+                        <div className="settings-option-text">
+                          <span className="settings-option-title">{st.label}</span>
+                          <span className="settings-option-desc">
+                            {st.engine}
+                            {st.detail ? ` · ${st.detail}` : ''}
+                          </span>
+                        </div>
+                        <span className={`settings-engine-badge ${st.real ? 'is-real' : 'is-mock'}`}>
+                          {st.real ? 'Real' : 'Mock'}
+                        </span>
+                      </div>
+                    ))}
+                    <p className="settings-pipeline-note">
+                      Engines, models and devices are server settings (USE_REAL_*, ASR_MODEL, OCR_DEVICE, …
+                      in backend/.env). Uploads up to {formatBytes(systemInfo.max_upload_bytes)} (
+                      {systemInfo.allowed_extensions.join(', ')}).
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </div>

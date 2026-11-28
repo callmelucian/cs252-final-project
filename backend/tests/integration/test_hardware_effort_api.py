@@ -109,3 +109,17 @@ def test_ingestion_passes_the_jobs_thread_budget_to_each_engine(effort, expected
     rec = _Recorder()
     asyncio.run(PipelineOrchestrator(**_recording_engines(rec)).run_ingestion_pipeline(video_id=vid, job_id=job))
     assert rec.seen == expected
+
+
+def test_system_info_reports_pipeline_limits_and_storage(client):
+    client.post("/api/v1/videos/upload", files={"file": ("info.mp4", b"0123456789", "video/mp4")})
+    info = client.get("/api/v1/system/info").json()
+    assert info["max_upload_bytes"] > 0
+    assert ".mp4" in info["allowed_extensions"]
+    assert info["default_effort"] in {"low", "balanced", "high", "max"}
+    stages = {s["stage"]: s for s in info["pipeline"]}
+    assert set(stages) == {"segmenter", "asr", "ocr", "figures", "embedder", "verifier"}
+    # The test suite runs the mock engines.
+    assert stages["asr"]["real"] is False and stages["asr"]["engine"].startswith("Mock")
+    assert info["storage"]["videos"] >= 1
+    assert info["storage"]["used_bytes"] >= 10

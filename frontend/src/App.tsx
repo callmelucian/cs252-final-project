@@ -30,6 +30,7 @@ import {
   type BackendIndexState,
   type BackendJobStatusResponse,
   type BackendSegmentSummary,
+  type BackendSystemInfo,
   type EffortLevel,
 } from './services/api';
 
@@ -191,6 +192,15 @@ export const App: React.FC = () => {
   // Hardware effort levels offered by the server, and the one used for new uploads.
   const [hardware, setHardware] = useState<BackendHardwareInfo | null>(null);
   const [effort, setEffort] = useState<EffortLevel | null>(loadStoredEffort);
+  // Server pipeline engines, upload limits and storage (Settings, upload modal, sidebar).
+  const [systemInfo, setSystemInfo] = useState<BackendSystemInfo | null>(null);
+
+  const refreshSystemInfo = () => {
+    videoApi
+      .getSystemInfo()
+      .then(setSystemInfo)
+      .catch((err) => console.warn('Server info unavailable:', err));
+  };
 
   // Upload Modal & Queue States
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
@@ -272,6 +282,7 @@ export const App: React.FC = () => {
         }
 
         jobWatchers.current.delete(videoId);
+        refreshSystemInfo();
         if (job.status === 'failed') {
           patchVideo(videoId, { ...patch, status: 'failed', selected: false });
           patchQueueItem(queueItemId, {
@@ -336,6 +347,7 @@ export const App: React.FC = () => {
         );
       })
       .catch((err) => console.warn('Hardware effort levels unavailable:', err));
+    refreshSystemInfo();
   }, []);
 
   const handleEffortChange = (level: EffortLevel) => {
@@ -895,7 +907,13 @@ export const App: React.FC = () => {
     setIsSearching(true);
 
     try {
-      const searchRes = await videoApi.search(queryText, target, 10, 0.4);
+      const searchRes = await videoApi.search(
+        queryText,
+        target,
+        pipelinePreferences.maxResults,
+        0.4,
+        pipelinePreferences.enableVerification
+      );
       if (searchId !== latestSearchId.current) return;
 
       const mappedHits: SearchHitItem[] = searchRes.hits.map((h) => ({
@@ -1040,10 +1058,11 @@ export const App: React.FC = () => {
     showToast('Signed out of workspace');
   };
 
-  const handleSavePreferences = (prefs: PipelinePreferences) => {
+  const handleSavePreferences = (prefs: PipelinePreferences, nextEffort: EffortLevel | null) => {
     const saved = mockAuthService.savePreferences(prefs);
     setPipelinePreferences(saved);
-    showToast('Saved pipeline & indexing preferences');
+    if (nextEffort && nextEffort !== effort) handleEffortChange(nextEffort);
+    showToast('Saved search & indexing preferences');
   };
 
   if (routePath === '/login') {
@@ -1078,7 +1097,10 @@ export const App: React.FC = () => {
                 setIsCorpusDrawerOpen(true);
               }
             }}
-            onOpenSettings={() => setIsSettingsModalOpen(true)}
+            onOpenSettings={() => {
+              refreshSystemInfo();
+              setIsSettingsModalOpen(true);
+            }}
             onGoToLogin={() => navigate('/login')}
           />
 
@@ -1103,6 +1125,7 @@ export const App: React.FC = () => {
                 }
               }}
               onToggleSelectAll={handleToggleSelectAll}
+              storage={systemInfo?.storage ?? null}
             />
 
             <VideoSearchLayout
@@ -1132,6 +1155,7 @@ export const App: React.FC = () => {
             hardware={hardware}
             effort={effort}
             onEffortChange={handleEffortChange}
+            maxUploadBytes={systemInfo?.max_upload_bytes}
           />
 
           <ManageCorpusDrawer
@@ -1152,6 +1176,9 @@ export const App: React.FC = () => {
             user={currentUser}
             videos={videos}
             preferences={pipelinePreferences}
+            hardware={hardware}
+            effort={effort}
+            systemInfo={systemInfo}
             onSavePreferences={handleSavePreferences}
             onLogout={handleLogout}
             onGoToLogin={() => {

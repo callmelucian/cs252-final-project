@@ -124,10 +124,12 @@ export interface UserProfile {
   initials: string;
 }
 
+/** Per-browser search preferences (Settings modal). The upload effort level is stored separately. */
 export interface PipelinePreferences {
-  enableOcrVlm: boolean;
-  transcriptionModel: 'whisper-large-v3' | 'whisper-medium' | 'whisper-small';
-  enableSemanticSegmentation: boolean;
+  /** Send ranked candidates to the AI verifier (Gemini, or the local text check without a key). */
+  enableVerification: boolean;
+  /** Maximum number of matching moments per search (backend limit: 20). */
+  maxResults: 5 | 10 | 20;
 }
 
 /** Ready videos, and processing videos whose partial index can already be searched. */

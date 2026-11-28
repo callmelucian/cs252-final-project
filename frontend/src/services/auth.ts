@@ -12,10 +12,11 @@ export const DEFAULT_MOCK_USER: UserProfile = {
 };
 
 export const DEFAULT_PIPELINE_PREFERENCES: PipelinePreferences = {
-  enableOcrVlm: true,
-  transcriptionModel: 'whisper-large-v3',
-  enableSemanticSegmentation: true,
+  enableVerification: true,
+  maxResults: 10,
 };
+
+const MAX_RESULTS_CHOICES: PipelinePreferences['maxResults'][] = [5, 10, 20];
 
 function deriveProfileFromIdentifier(identifier: string): UserProfile {
   const trimmed = identifier.trim();
@@ -98,7 +99,17 @@ export const mockAuthService = {
     try {
       const raw = window.localStorage.getItem(PREFS_KEY);
       if (!raw) return DEFAULT_PIPELINE_PREFERENCES;
-      return { ...DEFAULT_PIPELINE_PREFERENCES, ...(JSON.parse(raw) as Partial<PipelinePreferences>) };
+      // Keep only known, valid fields (older versions stored options that did nothing).
+      const stored = JSON.parse(raw) as Partial<PipelinePreferences>;
+      return {
+        enableVerification:
+          typeof stored.enableVerification === 'boolean'
+            ? stored.enableVerification
+            : DEFAULT_PIPELINE_PREFERENCES.enableVerification,
+        maxResults: MAX_RESULTS_CHOICES.includes(stored.maxResults as PipelinePreferences['maxResults'])
+          ? (stored.maxResults as PipelinePreferences['maxResults'])
+          : DEFAULT_PIPELINE_PREFERENCES.maxResults,
+      };
     } catch {
       return DEFAULT_PIPELINE_PREFERENCES;
     }

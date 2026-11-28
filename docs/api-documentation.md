@@ -27,6 +27,7 @@
    - [Progressive Indexing](#41a-progressive-indexing-per-stage-progress--partial-search)
    - [Stream Job Progress (SSE)](#41b-stream-job-progress-server-sent-events)
    - [Hardware Effort Levels](#41c-hardware-effort-levels)
+   - [Server Pipeline & Storage](#41d-server-pipeline--storage)
    - [Reprocess Video](#42-reprocess-video)
    - [Reindex Video](#43-reindex-video)
 5. [Search & Navigation Engine](#5-search--navigation-engine)
@@ -453,6 +454,35 @@ Users choose how much of the machine an ingestion job may use. Each level is a p
   - PyTorch (SigLIP2) and OpenCV limits are process-wide and set when a job starts; when jobs overlap, the latest job's level wins.
   - ffmpeg keyframe extraction gets `-threads`.
   - GPU work is not limited by the levels (`OCR_DEVICE` / `ASR_DEVICE` choose the device).
+
+### 4.1d Server Pipeline & Storage
+
+- **Method**: `GET`
+- **Path**: `/system/info`
+
+What the server runs and holds; the UI's *Settings* modal, upload limit text and sidebar storage bar
+read it. `pipeline` is read from the live pipeline instances, so `real: false` means that stage runs
+the lightweight mock engine (`USE_REAL_*=0`).
+
+```json
+{
+  "cpu_count": 12,
+  "default_effort": "balanced",
+  "max_upload_bytes": 1073741824,
+  "allowed_extensions": [".mp4", ".mkv", ".mov", ".webm"],
+  "pipeline": [
+    {"stage": "segmenter", "label": "Slide segmentation", "engine": "PySceneDetect", "real": true, "detail": "threshold 8.0"},
+    {"stage": "asr", "label": "Speech recognition", "engine": "faster-whisper", "real": true, "detail": "model small, device cuda"},
+    {"stage": "ocr", "label": "Slide text & formulas", "engine": "Mock (demo data)", "real": false, "detail": "Set USE_REAL_* = 1 on the server for real processing."}
+  ],
+  "storage": {"videos": 14, "used_bytes": 5368709120, "disk_free_bytes": 107374182400, "disk_total_bytes": 536870912000}
+}
+```
+
+`pipeline[].stage` is one of `segmenter`, `asr`, `ocr`, `figures`, `embedder`, `verifier`.
+`storage.used_bytes` counts uploads, keyframes and indices.
+
+---
 
 ### 4.2 Reprocess Video
 

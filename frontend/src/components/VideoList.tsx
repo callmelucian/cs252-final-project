@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { CorpusFolder, StageProgress, VideoItem } from '../types';
 import { isSearchable } from '../types';
+import type { BackendSystemInfo } from '../services/api';
 import uploadBtnSvg from '../assets/figma/upload-btn.svg';
 import collapseSidebarSvg from '../assets/figma/collapse-sidebar.svg';
 import filterSearchSvg from '../assets/figma/filter-search.svg';
@@ -25,9 +26,9 @@ export interface VideoListProps {
   onToggleFolderCheck: (folderId: string | null) => void;
   onDeleteVideo: (video: VideoItem) => void;
   onToggleSelectAll: () => void;
+  /** Real storage numbers from the server (null when unknown). */
+  storage?: BackendSystemInfo['storage'] | null;
 }
-
-const MAX_CAPACITY_VIDEOS = 20;
 
 const STAGE_LABELS: Record<string, string> = {
   segmenting: 'Slides',
@@ -89,14 +90,7 @@ const IndexingProgressView: React.FC<{ video: VideoItem }> = ({ video }) => {
   );
 };
 
-function formatTotalSize(videos: VideoItem[]): string {
-  const totalBytes = videos.reduce((sum, v) => {
-    if (v.sizeBytes && v.sizeBytes > 0) return sum + v.sizeBytes;
-    // Estimate ~18 MB/min if backend doesn't return file size
-    const mins = (v.durationSecs || 0) / 60;
-    return sum + mins * 18 * 1024 * 1024;
-  }, 0);
-
+function formatBytes(totalBytes: number): string {
   if (totalBytes <= 0) return '0 MB';
   const gb = totalBytes / (1024 * 1024 * 1024);
   if (gb >= 1) return `${gb.toFixed(1)} GB`;
@@ -116,6 +110,7 @@ export const VideoList: React.FC<VideoListProps> = ({
   onToggleFolderCheck,
   onDeleteVideo,
   onToggleSelectAll,
+  storage,
 }) => {
   const [filterText, setFilterText] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
@@ -164,8 +159,11 @@ export const VideoList: React.FC<VideoListProps> = ({
     }));
   };
 
-  const capacityPct = Math.min(100, Math.round((videos.length / MAX_CAPACITY_VIDEOS) * 100));
-  const capacitySizeStr = formatTotalSize(videos);
+  // Share of the server disk in use (bar), and what the lectures themselves take (label).
+  const diskTotal = storage?.disk_total_bytes ?? 0;
+  const diskFree = storage?.disk_free_bytes ?? 0;
+  const capacityPct = diskTotal > 0 ? Math.min(100, Math.round(((diskTotal - diskFree) / diskTotal) * 100)) : 0;
+  const lectureCount = videos.filter((v) => !v.isLocalOnly).length;
 
   return (
     <>
@@ -442,12 +440,17 @@ export const VideoList: React.FC<VideoListProps> = ({
         {/* Bottom Sidebar Storage */}
         <div className="sidebar-capacity-footer" data-node-id="176:808">
           <div className="capacity-header">
-            <span className="capacity-label">Corpus Capacity</span>
-            <span className="capacity-value">
-              {videos.length} / {MAX_CAPACITY_VIDEOS} ({capacitySizeStr})
+            <span className="capacity-label">Server Storage</span>
+            <span
+              className="capacity-value"
+              title={diskTotal > 0 ? `${formatBytes(diskFree)} free of ${formatBytes(diskTotal)} on the server disk` : undefined}
+            >
+              {lectureCount} {lectureCount === 1 ? 'lecture' : 'lectures'}
+              {storage ? ` (${formatBytes(storage.used_bytes)})` : ''}
+              {diskTotal > 0 ? ` · ${formatBytes(diskFree)} free` : ''}
             </span>
           </div>
-          <div className="capacity-track">
+          <div className="capacity-track" title={diskTotal > 0 ? `Server disk ${capacityPct}% used` : undefined}>
             <div className="capacity-fill" style={{ width: `${capacityPct}%` }} />
           </div>
         </div>
