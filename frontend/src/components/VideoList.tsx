@@ -467,14 +467,13 @@ export const VideoList: React.FC<VideoListProps> = ({
         {/* Bottom Sidebar Storage */}
         <div className="sidebar-capacity-footer" data-node-id="176:808">
           <div className="capacity-header">
-            <span className="capacity-label">Server Storage</span>
+            <span className="capacity-label">Storage</span>
             <span
               className="capacity-value"
               title={diskTotal > 0 ? `${formatBytes(diskFree)} free of ${formatBytes(diskTotal)} on the server disk` : undefined}
             >
               {lectureCount} {lectureCount === 1 ? 'lecture' : 'lectures'}
-              {storage ? ` (${formatBytes(storage.used_bytes)})` : ''}
-              {diskTotal > 0 ? ` · ${formatBytes(diskFree)} free` : ''}
+              {storage ? ` · ${formatBytes(storage.used_bytes)}` : ''}
             </span>
           </div>
           <div className="capacity-track" title={diskTotal > 0 ? `Server disk ${capacityPct}% used` : undefined}>

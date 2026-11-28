@@ -38,6 +38,19 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 
 See `docs/docker-guide.md` for volumes, GPU use and environment overrides.
 
+## Optional: chart processor
+
+The team's `chart_processor/` adds chart/figure detection (and, with a vision-language model,
+chart reading) to the figure stage, so chart content becomes searchable:
+
+```bash
+pip install -r backend/requirements-chart.txt            # local; Docker: INSTALL_CHART_PROCESSOR=1
+USE_CHART_PROCESSOR=1                                    # in backend/.env (or the root .env for Docker)
+CHART_EXTRACTOR_MODEL=none                               # or qwen2-vl / smol-vlm / deplot (weights in the HF cache)
+```
+
+Settings → Server Pipeline in the UI shows which engine every stage runs (real or mock).
+
 ## Tests
 
 ```bash
