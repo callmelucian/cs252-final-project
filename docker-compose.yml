@@ -44,13 +44,6 @@ services:
       - ./backend/keyframes:/app/keyframes
       - ./backend/indices:/app/indices
       - ./backend/cache:/app/cache
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
     restart: unless-stopped
     networks:
       - app-network

@@ -30,7 +30,10 @@ cd frontend && npm ci && npm run dev                     # http://localhost:5173
 ## Run with Docker Compose
 
 ```bash
-docker compose up --build   # frontend on http://localhost:3000, backend on :8000
+docker compose up --build   # frontend on http://localhost:3000, backend on :8000 (CPU)
+
+# with an NVIDIA GPU + NVIDIA Container Toolkit:
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 ```
 
 See `docs/docker-guide.md` for volumes, GPU use and environment overrides.

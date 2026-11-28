@@ -10,7 +10,7 @@ Before running the containers, ensure you have:
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
 - Docker Compose v2 (bundled by default with modern Docker Desktop).
 - Minimum recommended hardware: 4 GB available RAM (for Python ML/Vision package building); 16 GB+ and several GB of disk for the real ML models (PaddleX cache alone is ~3–4 GB).
-- For GPU acceleration: an NVIDIA GPU with the NVIDIA Container Toolkit (Docker Desktop + WSL2 on Windows). See [GPU](#5-gpu-reservation).
+- Optional, for GPU acceleration: an NVIDIA GPU with the NVIDIA Container Toolkit (Docker Desktop + WSL2 on Windows). The default stack runs on CPU; see [GPU](#5-gpu-reservation).
 
 Verify your installation:
 ```bash
@@ -127,9 +127,16 @@ The `docker-compose.yml` mounts host folders under `backend/` to persist files a
 These directories are ignored by git in `.gitignore` to prevent committing heavy binaries.
 
 <a id="5-gpu-reservation"></a>
-### 5.2 GPU Reservation
+### 5.2 GPU (optional)
 
-The backend service reserves all NVIDIA GPUs:
+`docker-compose.yml` runs on any machine: it reserves no GPU. To give the backend the host's NVIDIA
+GPUs, add the override file `docker-compose.gpu.yml`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+```
+
+It adds this reservation to the backend service:
 
 ```yaml
 deploy:
@@ -142,8 +149,9 @@ deploy:
 ```
 
 `ASR_DEVICE` and `OCR_DEVICE` default to `cuda` and fall back to CPU automatically when no usable
-GPU is visible. On a machine **without** the NVIDIA runtime, Compose refuses to start a service that
-reserves GPUs: remove (or comment out) the `deploy:` block in `docker-compose.yml`.
+GPU is visible, so the same settings work with and without the override. Settings → Server Pipeline
+in the UI shows the device each stage ended up on. On CPU, pick the hardware effort level per upload
+to decide how many CPU threads indexing may use.
 
 ### 5.3 Environment
 
@@ -169,4 +177,4 @@ larger files), `CORS_ORIGINS` and `ENABLE_ADMIN_ENDPOINTS`. The full list is in
 3. **Environment Files**:
    - To pass custom configuration or API keys, create a `.env` file in the root directory; Docker Compose will read it automatically for the `${VAR:-default}` substitutions in `docker-compose.yml`.
 4. **`could not select device driver "nvidia"`**:
-   - The host has no NVIDIA Container Toolkit. Remove the `deploy:` GPU block (see 5.2); the pipeline then runs on CPU.
+   - You started the stack with `docker-compose.gpu.yml` on a host without the NVIDIA Container Toolkit. Start it with `docker compose up` (no override); the pipeline then runs on CPU (see 5.2).
