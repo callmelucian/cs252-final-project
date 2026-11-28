@@ -98,6 +98,11 @@ We implement the following configuration and secret management architecture:
 | `USE_REAL_OCR` | Pipeline Toggle | **Safe / Public** | `0` | PP-StructureV3 OCR + formulas + figure detector |
 | `USE_REAL_EMBEDDER` | Pipeline Toggle | **Safe / Public** | `0` | SigLIP 2 multimodal embedder (768-d); also preloads the model at startup |
 | `USE_REAL_VERIFIER` | Pipeline Toggle | **Safe / Public** | `0` | FastVLMVerifier / PerceptualVerifier |
+| `USE_CHART_PROCESSOR` | Pipeline Toggle | **Safe / Public** | `0` | Add the team chart_processor (DocLayNet layout detection) to the figure stage |
+| `CHART_EXTRACTOR_MODEL` | Hyperparameter | **Safe / Public** | `none` | `none` / `qwen2-vl` / `smol-vlm` / `deplot`: read detected charts into searchable text |
+| `CHART_DEVICE` | Hyperparameter | **Safe / Public** | `cpu` | Device for chart_processor models |
+| `CHART_MIN_CONFIDENCE` | Hyperparameter | **Safe / Public** | `0.20` | Minimum layout confidence for a figure region |
+| `CHART_PROCESSOR_SRC` / `CHART_LAYOUT_WEIGHTS` | Paths | **Safe / Public** | repo `chart_processor/src`, `chart_processor/models/yolov8n_doclaynet.pt` | Where the package and its layout weights are |
 | `SEGMENTER_THRESHOLD` | Hyperparameter | **Safe / Public** | `8.0` | PySceneDetect scene change threshold |
 | `ASR_MODEL` | Hyperparameter | **Safe / Public** | `small` | faster-whisper model (multilingual; `*.en` variants are English-only) |
 | `ASR_DEVICE` | Compute Target | **Safe / Public** | `cuda` | ASR device (`cuda` / `cpu`); falls back to CPU when CUDA is unusable |

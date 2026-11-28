@@ -43,6 +43,7 @@ from app.pipeline.ingestion.segmenter import BaseVisualSegmenter, DefaultVisualS
 from app.pipeline.ingestion.asr import BaseASREngine, DefaultASREngine
 from app.pipeline.ingestion.ocr import BaseOCREngine, DefaultOCREngine, formula_search_text
 from app.pipeline.ingestion.figures import BaseFigureDetector, DefaultFigureDetector
+from app.pipeline.ingestion.chart_figures import figure_search_text
 from app.pipeline.ingestion.embedder import BaseDenseEmbedder, DefaultDenseEmbedder, fuse_unit_vectors
 
 # Retrieval stages
@@ -78,11 +79,18 @@ def get_default_ocr_stage() -> BaseOCREngine:
 
 
 def get_default_figures_stage() -> BaseFigureDetector:
-    """Instantiate Figure detector stage based on USE_REAL_OCR env flag."""
+    """Instantiate Figure detector stage based on USE_REAL_OCR, wrapped with the team's
+    chart_processor (layout detection + optional chart reading) when USE_CHART_PROCESSOR=1."""
+    base: BaseFigureDetector
     if os.getenv("USE_REAL_OCR", "0").lower() in ("1", "true", "yes"):
         from app.pipeline.ingestion.figures import PPStructureV3FigureDetector
-        return PPStructureV3FigureDetector()
-    return DefaultFigureDetector()
+        base = PPStructureV3FigureDetector()
+    else:
+        base = DefaultFigureDetector()
+    if os.getenv("USE_CHART_PROCESSOR", "0").lower() in ("1", "true", "yes"):
+        from app.pipeline.ingestion.chart_figures import ChartProcessorFigureDetector
+        return ChartProcessorFigureDetector(base=base)
+    return base
 
 
 def get_default_embedder_stage() -> BaseDenseEmbedder:
@@ -206,14 +214,17 @@ def build_segment_index_text(
     figure_types: List[str],
     slide_index: int,
     formulas: Optional[List[str]] = None,
+    figure_texts: Optional[List[str]] = None,
 ) -> str:
     """Text stored in the BM25 index / embedded for one segment (shared by ingestion and reindex).
 
     Formulas recognised on the slide (LaTeX) are added as plain words (e.g. "beta 1 frac")
-    so keyword search can match them; the slide's OCR text excludes them.
+    so keyword search can match them; the slide's OCR text excludes them. Figure text read
+    by chart_processor (titles, axes, series, summaries) is added after the slide text.
     """
     formula_text = formula_search_text(formulas or [])
-    combined_text = " ".join(t for t in (ocr_text or "", formula_text, asr_text or "") if t).strip()
+    figure_text = " ".join(t for t in (figure_texts or []) if t)
+    combined_text = " ".join(t for t in (ocr_text or "", formula_text, figure_text, asr_text or "") if t).strip()
     if combined_text:
         return combined_text
     if figure_types:
@@ -705,6 +716,7 @@ class PipelineOrchestrator:
                 text = build_segment_index_text(
                     ocr_text, seg_asr_text, fig_types, seg.index,
                     formulas=segment_formulas(ocr_item.blocks) if ocr_item is not None else [],
+                    figure_texts=figure_search_text(figs or []),
                 )
             else:
                 text = ""
@@ -809,12 +821,15 @@ class PipelineOrchestrator:
         embs: List[List[float]] = []
         for seg in segments:
             fig_types: List[str] = []
+            fig_dicts: List[Dict[str, Any]] = []
             try:
-                fig_types = [f.get("type", "") for f in json.loads(seg.figures_json or "[]") if isinstance(f, dict)]
+                fig_dicts = [f for f in json.loads(seg.figures_json or "[]") if isinstance(f, dict)]
+                fig_types = [f.get("type", "") for f in fig_dicts]
             except Exception:
                 pass
             text = build_segment_index_text(
-                seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index, formulas=segment_formulas(seg.ocr_json)
+                seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index,
+                formulas=segment_formulas(seg.ocr_json), figure_texts=figure_search_text(fig_dicts),
             )
             kf_resolved = resolve_stored_path(seg.keyframe_path, KEYFRAMES_DIR)
             kf_path = str(kf_resolved) if kf_resolved is not None and kf_resolved.exists() else None
@@ -983,20 +998,23 @@ class PipelineOrchestrator:
                 if seg_video_id in partial_video_ids:
                     partial_segment_ids.add(s_id)
                 fig_types: List[str] = []
+                fig_texts: List[str] = []
                 if f_json:
                     try:
-                        fig_types = [
-                            f.get("type", "").lower() for f in json.loads(f_json) if isinstance(f, dict)
-                        ]
+                        fig_dicts = [f for f in json.loads(f_json) if isinstance(f, dict)]
+                        fig_types = [f.get("type", "").lower() for f in fig_dicts]
+                        fig_texts = figure_search_text(fig_dicts)
                     except Exception:
                         pass
                 formula_txt = formula_search_text(segment_formulas(o_json))
                 segment_figures_map[s_id] = fig_types
                 segment_ocr_map[s_id] = ocr_txt or ""
                 segment_asr_map[s_id] = asr_txt or ""
-                segment_formula_map[s_id] = formula_txt
+                # Slide-side text besides OCR (formulas, chart text read by chart_processor):
+                # a lexical hit on it is attributed to the slide (OCR), not to speech.
+                segment_formula_map[s_id] = " ".join(t for t in (formula_txt, *fig_texts) if t)
                 segment_texts_map[s_id] = " ".join(
-                    [ocr_txt or "", formula_txt, asr_txt or "", *fig_types]
+                    [ocr_txt or "", formula_txt, *fig_texts, asr_txt or "", *fig_types]
                 )
 
         ranker_kwargs: Dict[str, Any] = {}

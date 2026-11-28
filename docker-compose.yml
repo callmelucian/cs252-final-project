@@ -3,6 +3,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        INSTALL_CHART_PROCESSOR: ${INSTALL_CHART_PROCESSOR:-0}
     container_name: lecture_nav_backend
     ports:
       - "8000:8000"
@@ -33,6 +35,15 @@ services:
       - EMBEDDING_DIM=${EMBEDDING_DIM:-768}
       - HARDWARE_EFFORT=${HARDWARE_EFFORT:-balanced}
       - HARDWARE_CPU_COUNT=${HARDWARE_CPU_COUNT:-}
+      # Hugging Face models (SigLIP2, chart extractors) are cached in the persisted cache volume.
+      - HF_HOME=/app/cache/huggingface
+      # Team chart_processor (mounted below); needs INSTALL_CHART_PROCESSOR=1 at build time.
+      - USE_CHART_PROCESSOR=${USE_CHART_PROCESSOR:-0}
+      - CHART_EXTRACTOR_MODEL=${CHART_EXTRACTOR_MODEL:-none}
+      - CHART_DEVICE=${CHART_DEVICE:-cpu}
+      - CHART_MIN_CONFIDENCE=${CHART_MIN_CONFIDENCE:-0.20}
+      - CHART_PROCESSOR_SRC=/opt/chart_processor/src
+      - CHART_LAYOUT_WEIGHTS=/opt/chart_processor/models/yolov8n_doclaynet.pt
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       # Tried in order (same as DEFAULT_GEMINI_LADDER in app/pipeline/retrieval/verifier.py).
       - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash,gemini-3.5-flash}
@@ -44,6 +55,7 @@ services:
       - ./backend/keyframes:/app/keyframes
       - ./backend/indices:/app/indices
       - ./backend/cache:/app/cache
+      - ./chart_processor:/opt/chart_processor:ro
     restart: unless-stopped
     networks:
       - app-network

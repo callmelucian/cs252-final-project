@@ -184,14 +184,21 @@ def test_ppstructurev3_mocked_prediction_and_singleton_caching(tmp_path):
 
 def test_orchestrator_env_flag_toggle():
     """Verify orchestrator dynamically switches stages according to USE_REAL_OCR."""
-    with patch.dict(os.environ, {"USE_REAL_OCR": "0"}):
+    with patch.dict(os.environ, {"USE_REAL_OCR": "0", "USE_CHART_PROCESSOR": "0"}):
         stage_ocr = get_default_ocr_stage()
         stage_fig = get_default_figures_stage()
         assert isinstance(stage_ocr, DefaultOCREngine)
         assert isinstance(stage_fig, DefaultFigureDetector)
 
-    with patch.dict(os.environ, {"USE_REAL_OCR": "1"}):
+    with patch.dict(os.environ, {"USE_REAL_OCR": "1", "USE_CHART_PROCESSOR": "0"}):
         stage_ocr_real = get_default_ocr_stage()
         stage_fig_real = get_default_figures_stage()
         assert isinstance(stage_ocr_real, PPStructureV3OCREngine)
         assert isinstance(stage_fig_real, PPStructureV3FigureDetector)
+
+    with patch.dict(os.environ, {"USE_REAL_OCR": "1", "USE_CHART_PROCESSOR": "1"}):
+        from app.pipeline.ingestion.chart_figures import ChartProcessorFigureDetector
+
+        wrapped = get_default_figures_stage()
+        assert isinstance(wrapped, ChartProcessorFigureDetector)
+        assert isinstance(wrapped.base, PPStructureV3FigureDetector)

@@ -1,0 +1,4 @@
+# Optional: chart_processor integration (USE_CHART_PROCESSOR=1).
+# torch/torchvision/transformers come from requirements-ml.txt.
+ultralytics>=8.0.0
+pyyaml>=6.0

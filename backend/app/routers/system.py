@@ -123,9 +123,12 @@ def pipeline_info() -> List[PipelineStageInfo]:
     figures = orch.figures
     fig_name = type(figures).__name__
     if fig_name == "ChartProcessorFigureDetector":
+        base_real = type(figures.base).__name__ != "DefaultFigureDetector"
         stages.append(PipelineStageInfo(
-            stage="figures", label="Figures & charts", engine="chart_processor + PP-StructureV3", real=True,
-            detail=getattr(figures, "describe", lambda: None)(),
+            stage="figures", label="Figures & charts",
+            engine="chart_processor" + (" + PP-StructureV3 layout" if base_real else " (+ mock base figures)"),
+            real=True,
+            detail=figures.describe(),
         ))
     else:
         stages.append(_stage("figures", "Figures & charts", figures, ("DefaultFigureDetector",), "PP-StructureV3 layout"))

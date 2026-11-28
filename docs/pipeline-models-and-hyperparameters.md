@@ -114,6 +114,15 @@ Other PaddleOCR thresholds are left at the pipeline defaults.
 * **Hardware & Latency**: no extra inference (cached result of Module 3).
 * **Env Flag**: `USE_REAL_OCR=1`
 
+#### Module 4 extension: team `chart_processor` (opt-in, `USE_CHART_PROCESSOR=1`)
+* **Implementation Class**: `ChartProcessorFigureDetector` (`backend/app/pipeline/ingestion/chart_figures.py`), wrapping the detector above.
+* **Layout model**: chart_processor's `YOLOLayoutDetector` with the DocLayNet YOLOv8n weights in `chart_processor/models/yolov8n_doclaynet.pt` (`Picture`/`Table` regions, `CHART_MIN_CONFIDENCE`, default `0.20`: DocLayNet is trained on documents and scores slide figures low). Its colour-blob heuristic is turned off once the real weights load (it marks coloured text and logos as charts).
+* **Chart reading (optional)**: `CHART_EXTRACTOR_MODEL` = `qwen2-vl` (Qwen2-VL-2B), `smol-vlm` or `deplot` reads each region (title, axes, series, colours, summary). The text is stored on the figure (`subtype`, `title`, `description`) and added to the segment's index text, so chart content is keyword- and embedding-searchable and counts as slide (OCR) evidence. Weights load with `local_files_only`: download them into the Hugging Face cache first. **Without weights, chart_processor answers with canned demo charts; the backend detects that and indexes no text.**
+* **Merging**: a chart_processor region overlapping a base figure (IoU ≥ 0.5) refines it (subtype, title, description); others are added.
+* **Failure mode**: if chart_processor, `ultralytics` or the weights are missing, or detection raises, the base detector's figures are used unchanged (Settings → Server Pipeline shows the reason).
+* **Hardware & Latency**: YOLOv8n on CPU, ~3 s for the first slide (model load), ~0.05 s per slide afterwards. A VLM adds seconds per detected chart on GPU, much more on CPU.
+* **Install**: `pip install -r backend/requirements-chart.txt` (Docker: `INSTALL_CHART_PROCESSOR=1`; compose mounts `chart_processor/` read-only).
+
 ---
 
 ### Module 5: Dense Embedding Generator
