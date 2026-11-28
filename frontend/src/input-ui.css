@@ -2473,3 +2473,54 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+/* ---------------------------------------------------------------------------
+   Progressive indexing in the redesigned sidebar, search canvas and upload modal
+   --------------------------------------------------------------------------- */
+.lecture-item-meta .indexing-progress {
+  margin-top: 4px;
+  max-width: 100%;
+}
+
+.lecture-item-meta .stage-chip,
+.lecture-item-meta .indexing-effort {
+  font-family: var(--font-ui-sans);
+  font-size: 10px;
+}
+
+.lecture-item-duration .status-badge.partial {
+  margin-left: 6px;
+  font-family: var(--font-ui-sans);
+  font-size: 10px;
+}
+
+.lecture-item-status-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  color: #fbbf24;
+  cursor: help;
+}
+
+.discovery-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.discovery-card-badges .partial-pill {
+  font-family: var(--font-ui-sans);
+}
+
+.results-list-area .search-warnings {
+  font-family: var(--font-ui-sans);
+}
+
+.upload-field-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ui-text-dim);
+}

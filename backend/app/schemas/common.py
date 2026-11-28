@@ -10,12 +10,18 @@ class VideoStatus(str, Enum):
 class JobStage(str, Enum):
     QUEUED = "queued"
     SEGMENTING = "segmenting"
+    VISUAL_INDEXING = "visual_indexing"
     TRANSCRIBING = "transcribing"
     OCR = "ocr"
-    FIGURE_DETECTION = "figure_detection"
-    INDEXING = "indexing"
+    FIGURE_DETECTION = "figure_detection"  # legacy (figures now run with OCR)
+    INDEXING = "indexing"  # legacy
+    FINALIZING = "finalizing"
     COMPLETED = "completed"
+    COMPLETED_WITH_ERRORS = "completed_with_errors"  # searchable, but a stage failed
     FAILED = "failed"
+
+
+TERMINAL_JOB_STATUSES = {"completed", "completed_with_errors", "failed"}
 
 class FigureType(str, Enum):
     CHART = "chart"

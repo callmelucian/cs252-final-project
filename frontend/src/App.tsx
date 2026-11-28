@@ -8,7 +8,9 @@ import type {
   UploadQueueItem,
   UserProfile,
   PipelinePreferences,
+  IndexingProgress,
 } from './types';
+import { isSearchable } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { MainHeader } from './components/MainHeader';
 import { VideoList } from './components/VideoList';
@@ -22,8 +24,13 @@ import { SettingsModal } from './components/SettingsModal';
 import { mockAuthService } from './services/auth';
 import {
   videoApi,
+  watchJob,
+  TERMINAL_JOB_STATUSES,
+  type BackendHardwareInfo,
+  type BackendIndexState,
   type BackendJobStatusResponse,
   type BackendSegmentSummary,
+  type EffortLevel,
 } from './services/api';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
@@ -70,6 +77,8 @@ function formatJobStage(status: BackendJobStatusResponse['status'], pct: number)
       return 'Queued for processing';
     case 'segmenting':
       return `${p}% Segmenting slides`;
+    case 'visual_indexing':
+      return `${p}% Indexing slide images`;
     case 'transcribing':
       return `${p}% Audio transcription`;
     case 'ocr':
@@ -77,13 +86,59 @@ function formatJobStage(status: BackendJobStatusResponse['status'], pct: number)
     case 'figure_detection':
       return `${p}% Detecting figures`;
     case 'indexing':
+    case 'finalizing':
       return `${p}% Building search index`;
     case 'completed':
       return '100% Indexed & ready';
+    case 'completed_with_errors':
+      return '100% Indexed with errors';
     case 'failed':
       return 'Indexing failed';
     default:
       return `${p}% Processing`;
+  }
+}
+
+function indexStateFromBackend(state: BackendIndexState): Partial<VideoItem> {
+  return {
+    searchable: state.searchable,
+    indexedModalities: state.indexed_modalities,
+    ocrSlidesIndexed: state.ocr_slides_indexed,
+  };
+}
+
+function progressFromJob(job: BackendJobStatusResponse): IndexingProgress {
+  return {
+    jobStatus: job.status,
+    percent: job.progress_percent,
+    detail: job.detail_message,
+    stages: (job.stages || []).map((st) => ({
+      stage: st.stage,
+      status: st.status,
+      percent: st.progress_percent,
+      done: st.done,
+      total: st.total ?? undefined,
+      unit: st.unit ?? undefined,
+      message: st.message ?? undefined,
+      error: st.error ?? undefined,
+    })),
+    effort: job.effort ?? undefined,
+    cpuThreads: job.cpu_threads?.total,
+  };
+}
+
+/** A video that can be checked for search: searchable on the server (not a local preview). */
+function canSearch(video: VideoItem): boolean {
+  return !video.isLocalOnly && isSearchable(video);
+}
+
+const EFFORT_STORAGE_KEY = 'lectureNav.hardwareEffort';
+
+function loadStoredEffort(): EffortLevel | null {
+  try {
+    return (window.localStorage.getItem(EFFORT_STORAGE_KEY) as EffortLevel | null) || null;
+  } catch {
+    return null;
   }
 }
 
@@ -130,28 +185,30 @@ export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [searchWarnings, setSearchWarnings] = useState<string[]>([]);
   const latestSearchId = useRef(0);
+
+  // Hardware effort levels offered by the server, and the one used for new uploads.
+  const [hardware, setHardware] = useState<BackendHardwareInfo | null>(null);
+  const [effort, setEffort] = useState<EffortLevel | null>(loadStoredEffort);
 
   // Upload Modal & Queue States
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [uploadTargetFolderId, setUploadTargetFolderId] = useState<string>('');
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
-  const pollIntervalsRef = useRef<Map<string, number>>(new Map());
+  // One live progress subscription per video being indexed (video id -> stop function).
+  const jobWatchers = useRef(new Map<string, () => void>());
 
-  const JOB_POLL_INTERVAL_MS = 10000;
-
-  const stopJobPolling = (jobId: string) => {
-    const id = pollIntervalsRef.current.get(jobId);
-    if (id !== undefined) {
-      window.clearInterval(id);
-      pollIntervalsRef.current.delete(jobId);
-    }
+  const stopWatchingVideo = (videoId: string) => {
+    jobWatchers.current.get(videoId)?.();
+    jobWatchers.current.delete(videoId);
   };
 
   useEffect(() => {
+    const watchers = jobWatchers.current;
     return () => {
-      pollIntervalsRef.current.forEach((id) => window.clearInterval(id));
-      pollIntervalsRef.current.clear();
+      watchers.forEach((stop) => stop());
+      watchers.clear();
     };
   }, []);
 
@@ -163,6 +220,131 @@ export const App: React.FC = () => {
     setTimeout(() => {
       setToastMessage((current) => (current === msg ? null : current));
     }, 3200);
+  };
+
+  /** Apply a change to a video both in the list and in the open preview. */
+  const patchVideo = (videoId: string, patch: Partial<VideoItem>) => {
+    setVideos((prev) => prev.map((v) => (v.id === videoId ? { ...v, ...patch } : v)));
+    setSelectedVideo((prev) => (prev && prev.id === videoId ? { ...prev, ...patch } : prev));
+  };
+
+  const patchQueueItem = (queueItemId: string | undefined, patch: Partial<UploadQueueItem>) => {
+    if (!queueItemId) return;
+    setUploadQueue((prev) => prev.map((q) => (q.id === queueItemId ? { ...q, ...patch } : q)));
+  };
+
+  /**
+   * Follow a job's per-stage progress live (Server-Sent Events, polling fallback). The video
+   * becomes searchable as soon as its first index is published; the upload queue row (if any)
+   * mirrors the job.
+   */
+  const startWatchingJob = (videoId: string, jobId: string, title: string, queueItemId?: string) => {
+    stopWatchingVideo(videoId);
+    let announcedSearchable = false;
+
+    const stop = watchJob(
+      jobId,
+      async (job) => {
+        const pct = Math.max(0, Math.min(100, job.progress_percent ?? 0));
+        const patch: Partial<VideoItem> = {
+          ...indexStateFromBackend(job),
+          slideCount: job.slide_count,
+          progress: progressFromJob(job),
+          progressPercent: pct,
+          statusDetail: job.detail_message,
+          jobId,
+        };
+        const finished = TERMINAL_JOB_STATUSES.includes(job.status);
+
+        if (!finished) {
+          if (job.searchable && !announcedSearchable) {
+            announcedSearchable = true;
+            showToast(`"${title}" can be searched now — results are partial until indexing finishes.`);
+          }
+          patchVideo(videoId, { ...patch, status: 'processing' });
+          patchQueueItem(queueItemId, {
+            status: 'processing',
+            progressPercent: pct,
+            stageLabel: formatJobStage(job.status, pct),
+            detailMessage: job.detail_message || 'Processing…',
+          });
+          return;
+        }
+
+        jobWatchers.current.delete(videoId);
+        if (job.status === 'failed') {
+          patchVideo(videoId, { ...patch, status: 'failed', selected: false });
+          patchQueueItem(queueItemId, {
+            status: 'failed',
+            stageLabel: 'Indexing failed',
+            error: job.error || 'Pipeline error',
+          });
+          showToast(`Indexing failed for: ${title}`);
+          return;
+        }
+
+        const extra: Partial<VideoItem> = {};
+        try {
+          const details = await videoApi.getVideoDetails(videoId);
+          extra.entries = mapBackendSegmentsToEntries(details.segments || []);
+          extra.slideCount = details.slide_count;
+          if (details.duration) {
+            extra.durationSecs = Math.floor(details.duration);
+            extra.duration = formatSecondsToTimeString(extra.durationSecs);
+          }
+        } catch (e) {
+          console.warn('Could not fetch segments upon job completion:', e);
+        }
+        patchVideo(videoId, {
+          ...patch,
+          ...extra,
+          status: 'ready',
+          selected: true,
+          progress: undefined,
+          progressPercent: 100,
+        });
+        patchQueueItem(queueItemId, {
+          status: 'completed',
+          progressPercent: 100,
+          stageLabel: formatJobStage(job.status, 100),
+          detailMessage: job.status === 'completed' ? 'Completed' : job.error || 'A stage failed',
+        });
+        showToast(
+          job.status === 'completed'
+            ? `Lecture indexing ready: ${title}`
+            : `"${title}" was indexed with errors (${job.error || 'a stage failed'}); results may be incomplete.`
+        );
+      },
+      () => {
+        // The job no longer exists on the server (video deleted or DB reset).
+        jobWatchers.current.delete(videoId);
+        setUploadQueue((prev) => prev.filter((q) => q.id !== queueItemId && q.jobId !== jobId));
+        setVideos((prev) => prev.filter((v) => !(v.id === videoId && v.status === 'processing')));
+      }
+    );
+    jobWatchers.current.set(videoId, stop);
+  };
+
+  useEffect(() => {
+    videoApi
+      .getHardware()
+      .then((info) => {
+        setHardware(info);
+        // Keep a remembered choice only if the server still offers it.
+        setEffort((current) =>
+          current && info.effort_levels.some((l) => l.level === current) ? current : info.default_effort
+        );
+      })
+      .catch((err) => console.warn('Hardware effort levels unavailable:', err));
+  }, []);
+
+  const handleEffortChange = (level: EffortLevel) => {
+    setEffort(level);
+    try {
+      window.localStorage.setItem(EFFORT_STORAGE_KEY, level);
+    } catch {
+      /* private mode: the choice just isn't remembered */
+    }
   };
 
   // Initial Load: Fetch corpora and videos from backend
@@ -200,6 +382,8 @@ export const App: React.FC = () => {
           slideCount: item.slide_count,
           selected: item.status === 'ready',
           entries: [],
+          jobId: item.active_job_id ?? undefined,
+          ...indexStateFromBackend(item),
         }));
 
         const firstReady = loadedVideos.find((v) => v.status !== 'processing');
@@ -209,6 +393,10 @@ export const App: React.FC = () => {
           setSelectedVideo(loadedVideos[0]);
         }
         setVideos(loadedVideos);
+        // Re-attach to jobs still running (e.g. after a page reload).
+        videosRes.value.items
+          .filter((item) => item.active_job_id)
+          .forEach((item) => startWatchingJob(item.video_id, item.active_job_id as string, item.title));
       } else if (videosRes.status === 'rejected') {
         console.warn('Backend not currently reachable. Operating in local mode:', videosRes.reason);
       }
@@ -222,9 +410,7 @@ export const App: React.FC = () => {
 
   // Compute Scope Chips from selected ready videos
   const scopeChips = useMemo<ScopeChip[]>(() => {
-    const selectedReady = videos.filter(
-      (v) => v.selected && !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
-    );
+    const selectedReady = videos.filter((v) => v.selected && canSearch(v));
     if (selectedReady.length === 0) return [];
 
     const folderMap = new Map(folders.map((f) => [f.id, f.name]));
@@ -252,8 +438,8 @@ export const App: React.FC = () => {
 
   // Video List Callbacks
   const handleSelectVideo = async (video: VideoItem) => {
-    if (video.status === 'processing') {
-      showToast(`"${video.title}" is still being indexed. Preview will be available once indexing finishes.`);
+    if (video.status === 'processing' && !video.searchable) {
+      showToast(`"${video.title}" is still being indexed. Preview will be available once its first index is ready.`);
       return;
     }
     if (video.status === 'failed') {
@@ -292,8 +478,12 @@ export const App: React.FC = () => {
       showToast(`"${video.title}" is preview-only (backend offline) and cannot be searched.`);
       return;
     }
-    if (video.status === 'processing' || video.status === 'failed') {
-      showToast(`Cannot select "${video.title}" for search right now.`);
+    if (!isSearchable(video)) {
+      showToast(
+        video.status === 'failed'
+          ? `Cannot select "${video.title}": indexing failed.`
+          : `Cannot select "${video.title}" yet: nothing is indexed so far.`
+      );
       return;
     }
     const willBeSelected = !video.selected;
@@ -309,9 +499,7 @@ export const App: React.FC = () => {
         ? !v.corpusId || !folderIdSet.has(v.corpusId)
         : v.corpusId === folderId;
 
-    const readyInFolder = videos.filter(
-      (v) => matchesFolder(v) && !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
-    );
+    const readyInFolder = videos.filter((v) => matchesFolder(v) && canSearch(v));
     if (readyInFolder.length === 0) return;
 
     const allChecked = readyInFolder.every((v) => v.selected);
@@ -319,9 +507,7 @@ export const App: React.FC = () => {
 
     setVideos((prev) =>
       prev.map((v) =>
-        matchesFolder(v) && !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
-          ? { ...v, selected: nextState }
-          : v
+        matchesFolder(v) && canSearch(v) ? { ...v, selected: nextState } : v
       )
     );
   };
@@ -341,9 +527,7 @@ export const App: React.FC = () => {
         return;
       }
     }
-    if (video.jobId) {
-      stopJobPolling(video.jobId);
-    }
+    stopWatchingVideo(video.id);
     setUploadQueue((prev) =>
       prev.filter((q) => q.videoId !== video.id && (!video.jobId || q.jobId !== video.jobId))
     );
@@ -355,19 +539,13 @@ export const App: React.FC = () => {
   };
 
   const handleToggleSelectAll = () => {
-    const readyVideos = videos.filter(
-      (v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
-    );
+    const readyVideos = videos.filter(canSearch);
     const allReadySelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
     const nextState = !allReadySelected;
     setVideos((prev) =>
-      prev.map((v) =>
-        v.isLocalOnly || v.status === 'processing' || v.status === 'failed'
-          ? { ...v, selected: false }
-          : { ...v, selected: nextState }
-      )
+      prev.map((v) => (!canSearch(v) ? { ...v, selected: false } : { ...v, selected: nextState }))
     );
-    showToast(nextState ? 'Selected all ready lectures for search' : 'Deselected all lectures');
+    showToast(nextState ? 'Selected all searchable lectures for search' : 'Deselected all lectures');
   };
 
   // Upload Queue Handlers
@@ -452,7 +630,7 @@ export const App: React.FC = () => {
     );
 
     try {
-      const uploadRes = await videoApi.uploadVideo(item.file, item.title, targetCorpusId);
+      const uploadRes = await videoApi.uploadVideo(item.file, item.title, targetCorpusId, effort ?? undefined);
       const assignedId = uploadRes.video_id || localId;
       const jobId = uploadRes.job_id;
 
@@ -481,118 +659,7 @@ export const App: React.FC = () => {
       );
 
       if (jobId) {
-        stopJobPolling(jobId);
-        const intervalId = window.setInterval(async () => {
-          try {
-            const statusRes = await videoApi.getJobStatus(jobId);
-            const pct = Math.max(12, Math.min(100, statusRes.progress_percent ?? 0));
-            const stageLabel = formatJobStage(statusRes.status, pct);
-            const detailMsg = statusRes.detail_message || 'Processing…';
-
-            if (statusRes.status === 'completed') {
-              stopJobPolling(jobId);
-
-              let fetchedEntries: TimestampEntry[] = [];
-              let durationSecs = initialSecs;
-              let durationStr = initialDurationStr;
-              let slideCount: number | undefined;
-
-              try {
-                const details = await videoApi.getVideoDetails(assignedId);
-                fetchedEntries = mapBackendSegmentsToEntries(details.segments || []);
-                slideCount = details.slide_count;
-                if (details.duration) {
-                  durationSecs = Math.floor(details.duration);
-                  durationStr = formatSecondsToTimeString(durationSecs);
-                }
-              } catch (e) {
-                console.warn('Could not fetch segments immediately upon job completion:', e);
-              }
-
-              setVideos((prev) =>
-                prev.map((v) =>
-                  v.id === assignedId
-                    ? {
-                        ...v,
-                        status: 'ready',
-                        selected: true,
-                        progressPercent: 100,
-                        entries: fetchedEntries,
-                        duration: durationStr,
-                        durationSecs,
-                        slideCount,
-                      }
-                    : v
-                )
-              );
-
-              setUploadQueue((prev) =>
-                prev.map((q) =>
-                  q.id === item.id
-                    ? {
-                        ...q,
-                        status: 'completed',
-                        progressPercent: 100,
-                        stageLabel: '100% Indexed & ready',
-                        detailMessage: 'Completed',
-                      }
-                    : q
-                )
-              );
-
-              showToast(`Lecture indexing ready: ${item.title}`);
-            } else if (statusRes.status === 'failed') {
-              stopJobPolling(jobId);
-              setVideos((prev) =>
-                prev.map((v) => (v.id === assignedId ? { ...v, status: 'failed' } : v))
-              );
-              setUploadQueue((prev) =>
-                prev.map((q) =>
-                  q.id === item.id
-                    ? {
-                        ...q,
-                        status: 'failed',
-                        stageLabel: 'Indexing failed',
-                        error: statusRes.error || 'Pipeline error',
-                      }
-                    : q
-                )
-              );
-              showToast(`Indexing failed for: ${item.title}`);
-            } else {
-              setVideos((prev) =>
-                prev.map((v) =>
-                  v.id === assignedId ? { ...v, progressPercent: pct, statusDetail: detailMsg } : v
-                )
-              );
-              setUploadQueue((prev) =>
-                prev.map((q) =>
-                  q.id === item.id
-                    ? {
-                        ...q,
-                        progressPercent: pct,
-                        stageLabel,
-                        detailMessage: detailMsg,
-                      }
-                    : q
-                )
-              );
-            }
-          } catch (pollErr) {
-            const status = (pollErr as { response?: { status?: number } })?.response?.status;
-            if (status === 404) {
-              // Job no longer exists on the server (e.g. video deleted or DB reset):
-              // stop polling and remove it from the active job queue.
-              stopJobPolling(jobId);
-              setUploadQueue((prev) => prev.filter((q) => q.id !== item.id && q.jobId !== jobId));
-              setVideos((prev) =>
-                prev.filter((v) => !(v.id === assignedId && v.status === 'processing'))
-              );
-            }
-            // Otherwise keep polling on transient network blip
-          }
-        }, JOB_POLL_INTERVAL_MS);
-        pollIntervalsRef.current.set(jobId, intervalId);
+        startWatchingJob(assignedId, jobId, item.title, item.id);
       }
     } catch (err) {
       const httpStatus = (err as { response?: { status?: number } })?.response?.status;
@@ -760,12 +827,11 @@ export const App: React.FC = () => {
     setSearchQuery(queryText);
     setSearchError(null);
 
-    const readyVideos = videos.filter(
-      (v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
-    );
+    const readyVideos = videos.filter(canSearch);
     if (readyVideos.length === 0) {
       showToast('No indexed lectures available yet. Preview-only videos cannot be searched.');
       setSearchResults([]);
+      setSearchWarnings([]);
       return;
     }
 
@@ -773,6 +839,7 @@ export const App: React.FC = () => {
     if (checkedReadyVideos.length === 0) {
       showToast('Select at least one lecture in the sidebar to define your search scope.');
       setSearchResults([]);
+      setSearchWarnings([]);
       return;
     }
 
@@ -803,12 +870,16 @@ export const App: React.FC = () => {
           slideSnippet: h.slide_snippet,
           speechSnippet: h.speech_snippet,
         },
+        partialIndex: h.partial_index,
+        indexedModalities: h.indexed_modalities,
       }));
 
       setSearchResults(mappedHits);
+      setSearchWarnings(searchRes.warnings || []);
+      const partialNote = mappedHits.some((h) => h.partialIndex) ? ' (partial index — still indexing)' : '';
       showToast(
         mappedHits.length > 0
-          ? `Found ${mappedHits.length} matching ${mappedHits.length === 1 ? 'moment' : 'moments'}.`
+          ? `Found ${mappedHits.length} matching ${mappedHits.length === 1 ? 'moment' : 'moments'}${partialNote}.`
           : 'No matching moments found.'
       );
     } catch (err) {
@@ -826,6 +897,7 @@ export const App: React.FC = () => {
       const message = describeApiError(err);
       console.error('Search request failed:', err);
       setSearchResults([]);
+      setSearchWarnings([]);
       setSearchError(message);
       showToast(`Search failed: ${message}`);
     } finally {
@@ -997,6 +1069,7 @@ export const App: React.FC = () => {
               scopeChips={scopeChips}
               query={searchQuery}
               errorMessage={searchError}
+              warnings={searchWarnings}
               isSearching={isSearching}
               onSearch={handleSearch}
               onSelectResult={handleSelectSearchResult}
@@ -1013,6 +1086,9 @@ export const App: React.FC = () => {
             onRemoveQueueItem={handleRemoveQueueItem}
             onStartIndexing={handleStartIndexing}
             onClose={() => setIsUploadModalOpen(false)}
+            hardware={hardware}
+            effort={effort}
+            onEffortChange={handleEffortChange}
           />
 
           <ManageCorpusDrawer

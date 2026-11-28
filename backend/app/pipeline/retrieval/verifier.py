@@ -53,6 +53,15 @@ class BaseVLMVerifier(BasePipelineStage, ABC):
     def name(self) -> str:
         return "vlm_verifier"
 
+    @property
+    def sees_images(self) -> bool:
+        """True when verdicts come from looking at the keyframe image, not only the OCR/ASR text.
+
+        Text-only verifiers cannot judge a slide that has no OCR/ASR text yet (still indexing),
+        so such candidates are not sent to them.
+        """
+        return False
+
     @abstractmethod
     async def process(
         self,
@@ -222,6 +231,11 @@ class FastVLMVerifier(BaseVLMVerifier):
       GEMINI_LADDER_BUDGET_S  stop climbing the ladder after this many seconds (default 45)
       GEMINI_BUSY_COOLDOWN_S  how long a model that answered 503/504 is skipped (default 60)
     """
+
+    @property
+    def sees_images(self) -> bool:
+        # Without a key every batch goes to the text-only local fallback.
+        return bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
 
     MODEL_GONE_COOLDOWN_S = 3600.0
     BUSY_COOLDOWN_S = 60.0  # 503/504: overloaded right now; GEMINI_BUSY_COOLDOWN_S overrides

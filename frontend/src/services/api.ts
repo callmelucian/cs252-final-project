@@ -21,7 +21,17 @@ export interface BackendCorpusListResponse {
   items: BackendCorpusItem[];
 }
 
-export interface BackendVideoListItem {
+export type BackendModality = 'visual' | 'asr' | 'ocr';
+
+/** Progressive indexing state, on video list items, video details and job status. */
+export interface BackendIndexState {
+  searchable: boolean;
+  indexed_modalities: BackendModality[];
+  ocr_slides_indexed: number;
+  active_job_id?: string | null;
+}
+
+export interface BackendVideoListItem extends BackendIndexState {
   video_id: string;
   title: string;
   duration: number;
@@ -46,7 +56,7 @@ export interface BackendSegmentSummary {
   has_figures: boolean;
 }
 
-export interface BackendVideoDetailResponse {
+export interface BackendVideoDetailResponse extends BackendIndexState {
   video_id: string;
   title: string;
   duration: number;
@@ -67,15 +77,72 @@ export interface BackendUploadResponse {
   message: string;
 }
 
-export interface BackendJobStatusResponse {
+export interface BackendJobStage {
+  stage: string;
+  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+  done: number;
+  total?: number | null;
+  unit?: string | null;
+  progress_percent: number;
+  message?: string | null;
+  error?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export type BackendJobStatus =
+  | 'queued'
+  | 'segmenting'
+  | 'visual_indexing'
+  | 'transcribing'
+  | 'ocr'
+  | 'figure_detection'
+  | 'indexing'
+  | 'finalizing'
+  | 'completed'
+  | 'completed_with_errors'
+  | 'failed';
+
+export const TERMINAL_JOB_STATUSES: BackendJobStatus[] = ['completed', 'completed_with_errors', 'failed'];
+
+export type EffortLevel = 'low' | 'balanced' | 'high' | 'max';
+
+/** CPU threads an ingestion job may use per engine. */
+export interface BackendThreadBudget {
+  total: number;
+  asr: number;
+  ocr: number;
+  embed: number;
+  video: number;
+}
+
+export interface BackendEffortLevelInfo {
+  level: EffortLevel;
+  label: string;
+  description: string;
+  cpu_share: number;
+  cpu_threads: BackendThreadBudget;
+}
+
+export interface BackendHardwareInfo {
+  cpu_count: number;
+  default_effort: EffortLevel;
+  effort_levels: BackendEffortLevelInfo[];
+}
+
+export interface BackendJobStatusResponse extends BackendIndexState {
   job_id: string;
   video_id: string;
-  status: 'queued' | 'segmenting' | 'transcribing' | 'ocr' | 'figure_detection' | 'indexing' | 'completed' | 'failed';
+  status: BackendJobStatus;
   progress_percent: number;
   detail_message?: string;
   error?: string;
   started_at: string;
   finished_at?: string;
+  stages: BackendJobStage[];
+  slide_count: number;
+  effort?: EffortLevel | null;
+  cpu_threads?: BackendThreadBudget;
 }
 
 export interface BackendSearchHit {
@@ -91,6 +158,8 @@ export interface BackendSearchHit {
   keyframe_thumbnail_url: string;
   slide_snippet?: string;
   speech_snippet?: string;
+  partial_index?: boolean;
+  indexed_modalities?: BackendModality[];
 }
 
 export interface BackendQuerySchema {
@@ -110,6 +179,7 @@ export interface BackendSearchResponse {
   parsed_schema: BackendQuerySchema;
   results_count: number;
   hits: BackendSearchHit[];
+  warnings?: string[];
 }
 
 export type BackendSearchTarget =
@@ -147,12 +217,24 @@ export const videoApi = {
     return res.data;
   },
 
-  // Upload video file (optionally assigned to a corpus folder)
-  async uploadVideo(file: File, title?: string, corpusId?: string): Promise<BackendUploadResponse> {
+  // Hardware effort levels the user can choose, with this server's thread counts
+  async getHardware(): Promise<BackendHardwareInfo> {
+    const res = await apiClient.get<BackendHardwareInfo>('/system/hardware');
+    return res.data;
+  },
+
+  // Upload video file (optionally assigned to a corpus folder, at a hardware effort level)
+  async uploadVideo(
+    file: File,
+    title?: string,
+    corpusId?: string,
+    effort?: EffortLevel
+  ): Promise<BackendUploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
     if (title) formData.append('title', title);
     if (corpusId) formData.append('corpus_id', corpusId);
+    if (effort) formData.append('effort', effort);
 
     const res = await apiClient.post<BackendUploadResponse>('/videos/upload', formData, {
       headers: {
@@ -208,3 +290,74 @@ export const videoApi = {
     return `/api/v1/media/keyframes/${encodeURIComponent(videoId)}/${encodeURIComponent(segmentId)}.jpg`;
   },
 };
+
+/**
+ * Follow a job's live progress. Uses the Server-Sent Events stream
+ * (GET /jobs/{id}/events) and falls back to polling GET /jobs/{id} every 2 s when
+ * EventSource is unavailable or the stream breaks. Calls onUpdate for every change;
+ * stops by itself once the job completes or fails, or when the job is deleted (onGone).
+ * Returns a function that stops watching.
+ */
+export function watchJob(
+  jobId: string,
+  onUpdate: (status: BackendJobStatusResponse) => void,
+  onGone?: () => void
+): () => void {
+  let stopped = false;
+  let source: EventSource | null = null;
+  let pollTimer: number | undefined;
+
+  const stop = () => {
+    stopped = true;
+    source?.close();
+    source = null;
+    if (pollTimer !== undefined) window.clearTimeout(pollTimer);
+  };
+
+  const handle = (status: BackendJobStatusResponse) => {
+    if (stopped) return;
+    onUpdate(status);
+    if (TERMINAL_JOB_STATUSES.includes(status.status)) stop();
+  };
+
+  const poll = async () => {
+    if (stopped) return;
+    try {
+      handle(await videoApi.getJobStatus(jobId));
+    } catch (err) {
+      const httpStatus = (err as { response?: { status?: number } })?.response?.status;
+      if (httpStatus === 404) {
+        stop();
+        onGone?.();
+        return;
+      }
+    }
+    if (!stopped) pollTimer = window.setTimeout(poll, 2000);
+  };
+
+  if (typeof EventSource === 'undefined') {
+    poll();
+    return stop;
+  }
+
+  source = new EventSource(`/api/v1/jobs/${encodeURIComponent(jobId)}/events`);
+  source.addEventListener('progress', (e) => {
+    try {
+      handle(JSON.parse((e as MessageEvent).data) as BackendJobStatusResponse);
+    } catch (err) {
+      console.warn('Malformed job progress event:', err);
+    }
+  });
+  source.addEventListener('gone', () => {
+    stop();
+    onGone?.();
+  });
+  source.onerror = () => {
+    // Stream broke (proxy, network, server restart): fall back to polling.
+    if (stopped) return;
+    source?.close();
+    source = null;
+    poll();
+  };
+  return stop;
+}

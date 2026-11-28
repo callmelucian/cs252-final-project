@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (amended 2026-11-25: single ingestion pipeline with `/reindex` instead of `/reprocess` and basic/deep modes; multi-video search target; metadata endpoints; upload limits and implemented error codes. `docs/api-documentation.md` is the full reference.)
+Accepted (amended 2026-11-25: single ingestion pipeline, no basic/deep modes; amended 2026-11-28: `/reprocess` re-runs the whole pipeline at a chosen hardware effort level, `/reindex` only re-embeds; multi-video search target; metadata endpoints; upload limits and implemented error codes. `docs/api-documentation.md` is the full reference.)
 
 ## Context
 
@@ -177,10 +177,15 @@ interface JobStatusResponse {
     }
     ```
 
+* `POST /api/v1/videos/{video_id}/reprocess`
+  - **Purpose**: Re-run the whole ingestion pipeline on the stored file (retry a failed or partial video, or re-index at another hardware effort level).
+  - **Request**: `{ "effort": "low" | "balanced" | "high" | "max" }` (optional).
+  - **Response (`202 Accepted`)**: `{ video_id, job_id, status, message, effort }`; `409 JOB_IN_PROGRESS` while a job runs.
+
 * `POST /api/v1/videos/{video_id}/reindex`
   - **Purpose**: Re-embed the stored segments with the current embedder and rebuild the video's FAISS/BM25 indices (no re-segmentation/ASR/OCR).
   - **Response (`200 OK`)**: `{ video_id, segments_indexed, previous_embedding_dim, embedding_dim }`.
-  - Replaces the removed `POST /videos/{video_id}/reprocess` and its basic/deep modes.
+  - Fast and synchronous; use `/reprocess` to re-run segmentation, ASR and OCR.
 
 ---
 

@@ -3,12 +3,15 @@ from fastapi import APIRouter, UploadFile, File, Form, Query, Depends, Backgroun
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.hardware import EffortLevel
 from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
     VideoDetailResponse,
     ReindexResponse,
 )
+from app.schemas.job import ReprocessRequest, ReprocessResponse
+from app.services.job_service import JobService
 from app.services.video_service import VideoService
 
 router = APIRouter(prefix="/videos", tags=["Videos"])
@@ -25,6 +28,7 @@ async def upload_video(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
     corpus_id: Optional[str] = Form(None),
+    effort: Optional[EffortLevel] = Form(None, description="Hardware effort level; default HARDWARE_EFFORT"),
     db: Session = Depends(get_db),
 ):
     return await VideoService.upload_video(
@@ -33,6 +37,7 @@ async def upload_video(
         title=title,
         corpus_id=corpus_id,
         background_tasks=background_tasks,
+        effort=effort,
     )
 
 @router.get(
@@ -78,6 +83,25 @@ def delete_video(video_id: str, db: Session = Depends(get_db)):
     return None
 
 @router.post(
+    "/{video_id}/reprocess",
+    response_model=ReprocessResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Reprocess Video",
+    description=(
+        "Re-run the full ingestion pipeline (segmentation, ASR, OCR, figures, embeddings) on the "
+        "stored video file, optionally at a different hardware effort level. Returns a job to poll "
+        "or stream. Use /reindex instead to only re-embed existing segments."
+    ),
+)
+def reprocess_video(
+    video_id: str,
+    req: ReprocessRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    return JobService.reprocess_video(db=db, video_id=video_id, req=req, background_tasks=background_tasks)
+
+@router.post(
     "/{video_id}/reindex",
     response_model=ReindexResponse,
     status_code=status.HTTP_200_OK,
@@ -85,7 +109,7 @@ def delete_video(video_id: str, db: Session = Depends(get_db)):
     description=(
         "Re-embed a video's stored segment text with the current embedder and rebuild its FAISS "
         "and BM25 indices, without re-running segmentation/ASR/OCR (e.g. migrate 384-d indices to 768-d). "
-        "This is the only rebuild endpoint (the former /reprocess endpoint and basic/deep modes were removed)."
+        "Use /reprocess to re-run the whole pipeline instead."
     ),
 )
 async def reindex_video(video_id: str, db: Session = Depends(get_db)):

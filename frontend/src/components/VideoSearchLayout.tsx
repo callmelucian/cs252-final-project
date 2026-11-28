@@ -17,6 +17,8 @@ export interface VideoSearchLayoutProps {
   scopeChips: ScopeChip[];
   query: string;
   errorMessage?: string | null;
+  /** Backend warnings, e.g. a searched video is still being indexed. */
+  warnings?: string[];
   isSearching?: boolean;
   onSearch: (query: string) => void;
   onSelectResult: (hit: SearchHitItem) => void;
@@ -81,6 +83,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   scopeChips,
   query,
   errorMessage,
+  warnings = [],
   isSearching = false,
   onSearch,
   onSelectResult,
@@ -210,6 +213,13 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
 
       {/* Results Card List Area */}
       <div className="results-list-area" data-node-id="176:845">
+        {!isSearching && warnings.length > 0 && (
+          <ul className="search-warnings" role="status">
+            {warnings.map((w) => (
+              <li key={w}>⚠️ {w}</li>
+            ))}
+          </ul>
+        )}
         {isSearching ? (
           <SearchWaiting query={query} />
         ) : sortedResults.length === 0 ? (
@@ -311,9 +321,19 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                         </p>
                       </div>
 
-                      <div className="discovery-confidence-badge">
-                        <span className="confidence-dot" />
-                        <span>{confPct}%</span>
+                      <div className="discovery-card-badges">
+                        {hit.partialIndex && (
+                          <span
+                            className="partial-pill"
+                            title="This lecture is still being indexed; this match may change once indexing finishes."
+                          >
+                            Partial index
+                          </span>
+                        )}
+                        <div className="discovery-confidence-badge">
+                          <span className="confidence-dot" />
+                          <span>{confPct}%</span>
+                        </div>
                       </div>
                     </div>
 

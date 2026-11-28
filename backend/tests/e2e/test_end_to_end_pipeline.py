@@ -193,9 +193,11 @@ async def test_empty_slide_fallback_embedding(monkeypatch):
 
         await orch.run_ingestion_pipeline(video_id=video_id, job_id=job_id)
 
-        # Check embedder was called with fallback text containing figure name
-        mock_embedder.process.assert_called_once()
-        passed_text = mock_embedder.process.call_args[1].get("text")
+        # Check the slide text was embedded once, as fallback text containing the figure name
+        # (progressive indexing embeds the keyframe image separately, with no text).
+        text_calls = [c for c in mock_embedder.process.call_args_list if c.kwargs.get("text")]
+        assert len(text_calls) == 1
+        passed_text = text_calls[0].kwargs.get("text")
         assert "Slide 1: diagram" in passed_text
 
     finally:

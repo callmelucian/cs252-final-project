@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
+from app.core.hardware import EffortLevel
 from app.schemas.common import JobStage, VideoStatus
 
 class VideoUploadResponse(BaseModel):
@@ -9,6 +10,7 @@ class VideoUploadResponse(BaseModel):
     job_id: str
     status: str
     message: str
+    effort: Optional[EffortLevel] = None
 
 class VideoJobSummary(BaseModel):
     """The video's most recent ingestion job (lets clients resume progress polling)."""
@@ -18,7 +20,14 @@ class VideoJobSummary(BaseModel):
     detail_message: Optional[str] = None
     error: Optional[str] = None
 
-class VideoListItem(BaseModel):
+class IndexStateFields(BaseModel):
+    """Progressive indexing state: a processing video can already be searchable."""
+    searchable: bool = False
+    indexed_modalities: List[str] = []  # "visual" | "asr" | "ocr"
+    ocr_slides_indexed: int = 0
+    active_job_id: Optional[str] = None
+
+class VideoListItem(IndexStateFields):
     video_id: str
     title: str
     duration: float
@@ -41,7 +50,7 @@ class SegmentSummary(BaseModel):
     ocr_text_preview: str
     has_figures: bool
 
-class VideoDetailResponse(BaseModel):
+class VideoDetailResponse(IndexStateFields):
     video_id: str
     title: str
     duration: float

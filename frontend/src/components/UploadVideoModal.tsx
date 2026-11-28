@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type { CorpusFolder, UploadQueueItem } from '../types';
+import type { BackendHardwareInfo, EffortLevel } from '../services/api';
 import modalUploadHeaderSvg from '../assets/figma/modal-upload-header.svg';
 import dropzoneCloudSvg from '../assets/figma/dropzone-cloud.svg';
 import selectChevronSvg from '../assets/figma/select-chevron.svg';
@@ -14,6 +15,12 @@ export interface UploadVideoModalProps {
   onRemoveQueueItem: (itemId: string) => void;
   onStartIndexing: () => void;
   onClose: () => void;
+  /** Hardware effort levels offered by the server (null while loading / unavailable). */
+  hardware?: BackendHardwareInfo | null;
+  effort?: EffortLevel | null;
+  onEffortChange?: (level: EffortLevel) => void;
+  /** Server upload limit in bytes, when known. */
+  maxUploadBytes?: number | null;
 }
 
 function formatFileSize(bytes: number): string {
@@ -36,11 +43,18 @@ export const UploadVideoModal: React.FC<UploadVideoModalProps> = ({
   onRemoveQueueItem,
   onStartIndexing,
   onClose,
+  hardware,
+  effort,
+  onEffortChange,
+  maxUploadBytes,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
   if (!isOpen) return null;
+
+  const currentEffort = effort ?? hardware?.default_effort;
+  const selectedEffort = hardware?.effort_levels.find((l) => l.level === currentEffort);
 
   const pendingCount = queue.filter((q) => q.status === 'pending').length;
   const activeCount = queue.filter(
@@ -117,7 +131,7 @@ export const UploadVideoModal: React.FC<UploadVideoModalProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept="video/*,.mp4,.mov,.mkv"
+            accept="video/*,.mp4,.mov,.mkv,.webm"
             multiple
             style={{ display: 'none' }}
             onChange={handleFileChange}
@@ -141,7 +155,8 @@ export const UploadVideoModal: React.FC<UploadVideoModalProps> = ({
               <span className="dropzone-browse-link">browse files</span>
             </p>
             <p className="dropzone-secondary-text" data-node-id="178:1332">
-              Supports .mp4, .mov, .mkv (Max 4 GB per file)
+              Supports .mp4, .mov, .mkv, .webm
+              {maxUploadBytes ? ` (max ${formatFileSize(maxUploadBytes)} per file)` : ''}
             </p>
           </div>
 
@@ -173,6 +188,44 @@ export const UploadVideoModal: React.FC<UploadVideoModalProps> = ({
               />
             </div>
           </div>
+
+          {/* Hardware effort for the queued uploads */}
+          {hardware && hardware.effort_levels.length > 0 && onEffortChange && (
+            <div className="upload-folder-field">
+              <label htmlFor="upload-effort-select" className="upload-field-label">
+                Hardware Effort
+              </label>
+              <div className="upload-select-wrap">
+                <select
+                  id="upload-effort-select"
+                  className="upload-corpus-select"
+                  value={currentEffort}
+                  onChange={(e) => onEffortChange(e.target.value as EffortLevel)}
+                >
+                  {hardware.effort_levels.map((lv) => (
+                    <option key={lv.level} value={lv.level}>
+                      {lv.label} — {lv.cpu_threads.total} of {hardware.cpu_count} CPU threads
+                    </option>
+                  ))}
+                </select>
+                <img
+                  src={selectChevronSvg}
+                  width={18}
+                  height={18}
+                  className="upload-select-chevron"
+                  alt=""
+                />
+              </div>
+              {selectedEffort && (
+                <p
+                  className="upload-field-hint"
+                  title={`OCR ${selectedEffort.cpu_threads.ocr} · speech ${selectedEffort.cpu_threads.asr} · embedding ${selectedEffort.cpu_threads.embed} · video ${selectedEffort.cpu_threads.video} threads`}
+                >
+                  {selectedEffort.description}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Bulk Upload Queue */}
           <div className="upload-queue-section" data-node-id="178:1341">

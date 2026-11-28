@@ -66,9 +66,14 @@ class SearchHit(BaseModel):
     keyframe_thumbnail_url: str
     slide_snippet: Optional[str] = None
     speech_snippet: Optional[str] = None
+    # The video is still being indexed: this hit came from a partial index.
+    partial_index: bool = False
+    indexed_modalities: List[str] = []
 
 class SearchResponse(BaseModel):
     query: str
     parsed_schema: QuerySchema
     results_count: int
     hits: List[SearchHit]
+    # e.g. "'Lecture 3' is still being indexed (...); results may be incomplete."
+    warnings: List[str] = []

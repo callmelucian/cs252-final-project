@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import type { CorpusFolder, VideoItem } from '../types';
+import type { CorpusFolder, StageProgress, VideoItem } from '../types';
+import { isSearchable } from '../types';
 import uploadBtnSvg from '../assets/figma/upload-btn.svg';
 import collapseSidebarSvg from '../assets/figma/collapse-sidebar.svg';
 import filterSearchSvg from '../assets/figma/filter-search.svg';
@@ -27,6 +28,66 @@ export interface VideoListProps {
 }
 
 const MAX_CAPACITY_VIDEOS = 20;
+
+const STAGE_LABELS: Record<string, string> = {
+  segmenting: 'Slides',
+  visual_indexing: 'Visual',
+  transcribing: 'Speech',
+  ocr: 'Slide text',
+  finalizing: 'Final',
+};
+
+const STAGE_ICONS: Record<StageProgress['status'], string> = {
+  pending: '·',
+  running: '◌',
+  done: '✓',
+  failed: '✕',
+  skipped: '–',
+};
+
+const MODALITY_NAMES: Record<string, string> = { visual: 'slide images', asr: 'speech', ocr: 'slide text' };
+
+function stageAmount(st: StageProgress): string {
+  if (st.status !== 'running') return '';
+  if (st.unit === 'slides' && st.total) return ` ${Math.floor(st.done)}/${Math.floor(st.total)}`;
+  return st.total ? ` ${st.percent}%` : '';
+}
+
+/** A video that can be checked for search: searchable on the server (not a local preview). */
+function canSearch(video: VideoItem): boolean {
+  return !video.isLocalOnly && isSearchable(video);
+}
+
+/** Live per-stage progress of a video being indexed. */
+const IndexingProgressView: React.FC<{ video: VideoItem }> = ({ video }) => {
+  const progress = video.progress;
+  if (!progress) return null;
+  return (
+    <div className="indexing-progress" aria-label={`Indexing ${progress.percent}%`}>
+      <div className="indexing-progress-bar">
+        <div className="indexing-progress-fill" style={{ width: `${progress.percent}%` }} />
+      </div>
+      {progress.effort && (
+        <span className="indexing-effort">
+          {progress.effort.charAt(0).toUpperCase() + progress.effort.slice(1)} effort
+          {progress.cpuThreads ? ` · up to ${progress.cpuThreads} CPU threads` : ''}
+        </span>
+      )}
+      <ul className="stage-chips">
+        {progress.stages.map((st) => (
+          <li
+            key={st.stage}
+            className={`stage-chip ${st.status}`}
+            title={st.error ? `${st.message ?? ''} — failed: ${st.error}` : st.message}
+          >
+            <span aria-hidden="true">{STAGE_ICONS[st.status]}</span> {STAGE_LABELS[st.stage] ?? st.stage}
+            {stageAmount(st)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
 
 function formatTotalSize(videos: VideoItem[]): string {
   const totalBytes = videos.reduce((sum, v) => {
@@ -59,10 +120,7 @@ export const VideoList: React.FC<VideoListProps> = ({
   const [filterText, setFilterText] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
 
-  const readyVideos = useMemo(
-    () => videos.filter((v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'),
-    [videos]
-  );
+  const readyVideos = useMemo(() => videos.filter(canSearch), [videos]);
   const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
 
   const normalizedFilter = filterText.trim().toLowerCase();
@@ -203,9 +261,7 @@ export const VideoList: React.FC<VideoListProps> = ({
           ) : (
             folderGroups.map((group) => {
               const isOpen = normalizedFilter ? true : !collapsedFolders[group.key];
-              const readyInGroup = group.items.filter(
-                (v) => !v.isLocalOnly && v.status !== 'processing' && v.status !== 'failed'
-              );
+              const readyInGroup = group.items.filter(canSearch);
               const folderChecked =
                 readyInGroup.length > 0 && readyInGroup.every((v) => v.selected);
 
@@ -256,6 +312,14 @@ export const VideoList: React.FC<VideoListProps> = ({
                           const isFailed = video.status === 'failed';
                           const isLocalOnly = !!video.isLocalOnly;
                           const isActive = activeVideoId === video.id;
+                          const searchable = canSearch(video);
+                          const missingModalities =
+                            video.status === 'ready' && !isLocalOnly && video.indexedModalities
+                              ? ['visual', 'asr', 'ocr'].filter(
+                                  (m) => !video.indexedModalities?.includes(m as 'visual')
+                                )
+                              : [];
+                          const percent = video.progress?.percent ?? video.progressPercent;
 
                           return (
                             <div
@@ -280,11 +344,21 @@ export const VideoList: React.FC<VideoListProps> = ({
                                   </span>
                                   <span className="lecture-item-duration">
                                     {isProcessing ? (
-                                      <span className="lecture-item-status-processing">
-                                        {typeof video.progressPercent === 'number'
-                                          ? `Indexing ${video.progressPercent}%`
-                                          : 'Indexing…'}
-                                      </span>
+                                      <>
+                                        <span className="lecture-item-status-processing">
+                                          {typeof percent === 'number' ? `Indexing ${percent}%` : 'Indexing…'}
+                                        </span>
+                                        {searchable && (
+                                          <span
+                                            className="status-badge partial"
+                                            title={`Searchable now with: ${(video.indexedModalities ?? [])
+                                              .map((m) => MODALITY_NAMES[m])
+                                              .join(', ')}. Results are partial until indexing finishes.`}
+                                          >
+                                            Searchable · partial
+                                          </span>
+                                        )}
+                                      </>
                                     ) : isFailed ? (
                                       <span className="lecture-item-status-failed">
                                         <AlertTriangle size={11} />
@@ -293,9 +367,23 @@ export const VideoList: React.FC<VideoListProps> = ({
                                     ) : isLocalOnly ? (
                                       `${video.duration} · Preview only`
                                     ) : (
-                                      video.duration
+                                      <>
+                                        {video.duration}
+                                        {missingModalities.length > 0 && (
+                                          <span
+                                            className="lecture-item-status-warning"
+                                            title={`Indexed without ${missingModalities
+                                              .map((m) => MODALITY_NAMES[m])
+                                              .join(', ')} (a processing stage failed). Reprocess to retry.`}
+                                          >
+                                            <AlertTriangle size={11} />
+                                            Partial
+                                          </span>
+                                        )}
+                                      </>
                                     )}
                                   </span>
+                                  {isProcessing && <IndexingProgressView video={video} />}
                                 </div>
                               </div>
 
@@ -310,11 +398,13 @@ export const VideoList: React.FC<VideoListProps> = ({
                                       ? 'Preview only — backend offline (search disabled)'
                                       : isFailed
                                       ? 'Indexing failed'
+                                      : !searchable
+                                      ? 'Not searchable yet'
                                       : video.selected
                                       ? 'Exclude from search scope'
                                       : 'Include in search scope'
                                   }
-                                  disabled={isProcessing || isFailed || isLocalOnly}
+                                  disabled={!searchable}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     onToggleCheck(video);

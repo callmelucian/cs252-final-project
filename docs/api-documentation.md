@@ -22,7 +22,11 @@
    - [Video Metadata Endpoints](#37-video-metadata-endpoints)
 4. [Asynchronous Job Orchestration](#4-asynchronous-job-orchestration)
    - [Get Job Status](#41-get-job-status)
-   - [Reindex Video](#42-reindex-video)
+   - [Progressive Indexing](#41a-progressive-indexing-per-stage-progress--partial-search)
+   - [Stream Job Progress (SSE)](#41b-stream-job-progress-server-sent-events)
+   - [Hardware Effort Levels](#41c-hardware-effort-levels)
+   - [Reprocess Video](#42-reprocess-video)
+   - [Reindex Video](#43-reindex-video)
 5. [Search & Navigation Engine](#5-search--navigation-engine)
    - [Execute Search Query](#51-execute-search-query)
 6. [Media Streaming & Static Assets](#6-media-streaming--static-assets)
@@ -104,6 +108,7 @@ Upload an individual lecture video file to trigger background indexing.
 | `corpus_id` | String | No | Optional corpus/folder ID to assign this video to. |
 
 There is a single ingestion pipeline (no basic/deep modes); a `mode` field, if sent, is ignored.
+How much CPU the job may use is set with the optional `effort` field (§4.1c).
 The file is streamed to disk; stream metadata (duration, fps, resolution) is read with OpenCV.
 
 #### Response (`202 Accepted`)
@@ -353,12 +358,128 @@ reported separately.)
 
 ---
 
-### 4.2 Reindex Video
+### 4.1a Progressive Indexing: Per-Stage Progress & Partial Search
+
+A video is indexed stage by stage and becomes searchable after each stage. Search results may be incomplete until indexing finishes.
+
+| Stage (`stages[].stage`) | Searchable afterwards with | Progress unit |
+|---|---|---|
+| `segmenting` | nothing yet (segments, timeline and thumbnails exist) | `%` |
+| `visual_indexing` | slide images (`indexed_modalities: ["visual"]`) | `slides` |
+| `transcribing` (runs in parallel from the start) | + speech (`"asr"`) | `s` (seconds of audio) |
+| `ocr` (published every `OCR_PUBLISH_EVERY_SLIDES` slides / `OCR_PUBLISH_EVERY_S` s) | + slide text, formulas, figures (`"ocr"`) | `slides` |
+| `finalizing` | everything; the video becomes `ready` | — |
+
+`GET /jobs/{job_id}` adds these fields (all additive):
+
+```json
+{
+  "status": "ocr",
+  "progress_percent": 58,
+  "stages": [
+    {"stage": "segmenting", "status": "done", "done": 100, "total": 100, "unit": "%", "progress_percent": 100, "message": "Found 52 slide(s)", "error": null},
+    {"stage": "visual_indexing", "status": "done", "done": 52, "total": 52, "unit": "slides", "progress_percent": 100},
+    {"stage": "transcribing", "status": "running", "done": 2400, "total": 3600, "unit": "s", "progress_percent": 66},
+    {"stage": "ocr", "status": "running", "done": 20, "total": 52, "unit": "slides", "progress_percent": 38},
+    {"stage": "finalizing", "status": "pending", "done": 0, "total": null, "unit": null, "progress_percent": 0}
+  ],
+  "searchable": true,
+  "indexed_modalities": ["visual", "ocr"],
+  "ocr_slides_indexed": 20,
+  "slide_count": 52
+}
+```
+
+- New `status` values: `visual_indexing`, `finalizing`, and `completed_with_errors`. The last one means a stage after segmentation failed (see `error` and `stages[].error`); the video is `ready` and searchable with what was indexed. A failure during segmentation still ends as `failed`.
+- `GET /videos` and `GET /videos/{video_id}` add `searchable`, `indexed_modalities`, `ocr_slides_indexed` and `active_job_id` (the running job, so a client can resume following it after a reload).
+- `POST /search` searches processing videos whose `searchable` is true. Each hit adds `partial_index` and `indexed_modalities`; the response adds `warnings: string[]` (e.g. *"'Lecture 3' is still being indexed (searchable so far: slide images, speech); results may be incomplete."*).
+
+### 4.1b Stream Job Progress (Server-Sent Events)
+
+- **Method**: `GET`
+- **Path**: `/jobs/{job_id}/events`
+- **Response**: `text/event-stream`. An `event: progress` (same body as `GET /jobs/{job_id}`) is sent whenever the job or a stage changes, plus a `: keep-alive` comment every 15 s while nothing changes. The stream ends after the job reaches `completed`, `completed_with_errors` or `failed`; `event: gone` is sent if the job is deleted. Returns `404` for an unknown job.
+
+```text
+event: progress
+data: {"job_id": "job_e7d23a10", "status": "ocr", "progress_percent": 58, "stages": [...], ...}
+```
+
+Browser clients can use `new EventSource('/api/v1/jobs/{job_id}/events')`, and should fall back to polling `GET /jobs/{job_id}` if the stream breaks.
+
+---
+
+### 4.1c Hardware Effort Levels
+
+Users choose how much of the machine an ingestion job may use. Each level is a predefined share of the server's CPU threads, split between the engines. Speech recognition runs alongside the other stages, so it gets 40 % of the budget. Segmentation, embedding and OCR run one after another and share the rest.
+
+| Level | CPU threads used | e.g. 12 threads: total / OCR / speech / embedding / video |
+|---|---|---|
+| `low` | 25 % | 3 / 2 / 1 / 2 / 2 |
+| `balanced` (default, `HARDWARE_EFFORT`) | 50 % | 6 / 4 / 2 / 4 / 4 |
+| `high` | 75 % | 9 / 5 / 4 / 5 / 5 |
+| `max` | 100 % | 12 / 7 / 5 / 7 / 7 |
+
+- **Choose it**: `effort` form field on `POST /videos/upload`, or `"effort"` in the `POST /videos/{id}/reprocess` body. Leave it out to use the server default. Unknown values return `422`.
+- **List the levels**: `GET /system/hardware` returns `cpu_count`, `default_effort` and, for each level, its `label`, `description`, `cpu_share` and `cpu_threads` on this machine.
+- **Job status**: `GET /jobs/{id}` (and the event stream) include `effort` and `cpu_threads`.
+- **Where the limits apply**:
+  - PaddleOCR and faster-whisper `cpu_threads` are fixed when the model is created, so the first job at a different level reloads that model once. PP-StructureV3 takes about 50 s to load on CPU.
+  - PyTorch (SigLIP2) and OpenCV limits are process-wide and set when a job starts; when jobs overlap, the latest job's level wins.
+  - ffmpeg keyframe extraction gets `-threads`.
+  - GPU work is not limited by the levels (`OCR_DEVICE` / `ASR_DEVICE` choose the device).
+
+### 4.2 Reprocess Video
+
+Re-run the **whole** ingestion pipeline (segmentation, ASR, OCR, figures, embeddings) on the stored
+video file, optionally at another hardware effort level (§4.1c). Use it to retry a video that failed
+or was indexed with errors (`completed_with_errors`), or to re-index at a higher effort. The video
+goes back to `processing` and stays searchable with its previous index until the new slides are
+segmented; then the old segments are replaced and it becomes searchable again stage by stage
+(progressive indexing, §4.1a).
+
+- **Method**: `POST`
+- **Path**: `/videos/{video_id}/reprocess`
+- **Content-Type**: `application/json`
+
+#### Request Body
+```json
+{
+  "effort": "high"
+}
+```
+
+| Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `effort` | String | No | `low`, `balanced`, `high` or `max`. Omitted: the server default (`HARDWARE_EFFORT`). |
+
+#### Response (`202 Accepted`)
+```json
+{
+  "video_id": "vid_9f8a2c1b",
+  "job_id": "job_b4c911a2",
+  "status": "queued",
+  "message": "Reprocessing job enqueued.",
+  "effort": "high"
+}
+```
+
+Follow the job with `GET /jobs/{job_id}` or the event stream (§4.1b).
+
+| Error | When |
+| :--- | :--- |
+| `404 VIDEO_NOT_FOUND` | Unknown video. |
+| `409 JOB_IN_PROGRESS` | The video already has a queued or running job. |
+| `422` | Unknown `effort` value. |
+
+---
+
+### 4.3 Reindex Video
 
 Re-embed a video's stored segment text (and keyframes) with the current embedder and rebuild its
 FAISS and BM25 indices, **without** re-running segmentation, ASR or OCR (e.g. to migrate old 384-d
-indices to SigLIP2 768-d). This is the only rebuild endpoint: `POST /videos/{video_id}/reprocess` and
-the basic/deep modes were removed. `backend/scripts/reindex.py` does the same for every video.
+indices to SigLIP2 768-d). It is fast and synchronous; use `POST /videos/{video_id}/reprocess` (§4.2)
+to re-run the whole pipeline instead. `backend/scripts/reindex.py` does the same for every video.
 
 - **Method**: `POST`
 - **Path**: `/videos/{video_id}/reindex`
