@@ -42,6 +42,12 @@ export interface BackendVideoListItem extends BackendIndexState {
   updated_at: string;
 }
 
+export interface BackendMoveVideosResponse {
+  corpus_id: string | null;
+  moved: number;
+  not_found: string[];
+}
+
 export interface BackendVideoListResponse {
   total: number;
   items: BackendVideoListItem[];
@@ -199,6 +205,47 @@ export const videoApi = {
     const res = await apiClient.post<BackendCorpusItem>('/corpora', {
       name,
       description,
+    });
+    return res.data;
+  },
+
+  // Rename a corpus folder and/or change its description
+  async updateCorpus(
+    corpusId: string,
+    patch: { name?: string; description?: string | null }
+  ): Promise<BackendCorpusItem> {
+    const res = await apiClient.patch<BackendCorpusItem>(`/corpora/${encodeURIComponent(corpusId)}`, patch);
+    return res.data;
+  },
+
+  // Delete a corpus folder (its videos become uncategorized)
+  async deleteCorpus(corpusId: string): Promise<void> {
+    await apiClient.delete(`/corpora/${encodeURIComponent(corpusId)}`);
+  },
+
+  // Move every video of a corpus into another one, then delete the source corpus
+  async mergeCorpus(sourceCorpusId: string, targetCorpusId: string): Promise<BackendCorpusItem> {
+    const res = await apiClient.post<BackendCorpusItem>(
+      `/corpora/${encodeURIComponent(sourceCorpusId)}/merge`,
+      { target_corpus_id: targetCorpusId }
+    );
+    return res.data;
+  },
+
+  // Rename a video and/or move it to a corpus (corpusId null = uncategorized)
+  async updateVideo(
+    videoId: string,
+    patch: { title?: string; corpus_id?: string | null }
+  ): Promise<BackendVideoListItem> {
+    const res = await apiClient.patch<BackendVideoListItem>(`/videos/${encodeURIComponent(videoId)}`, patch);
+    return res.data;
+  },
+
+  // Move several videos to one corpus (null = uncategorized)
+  async moveVideos(videoIds: string[], corpusId: string | null): Promise<BackendMoveVideosResponse> {
+    const res = await apiClient.post<BackendMoveVideosResponse>('/videos/move', {
+      video_ids: videoIds,
+      corpus_id: corpusId,
     });
     return res.data;
   },

@@ -19,6 +19,8 @@
    - [Delete Video](#34-delete-video)
    - [Create Corpus](#35-create-corpus)
    - [List Corpora](#36-list-corpora)
+   - [Update, Delete & Merge Corpora](#36a-update-delete--merge-corpora)
+   - [Rename or Move Videos](#36b-rename-or-move-videos)
    - [Video Metadata Endpoints](#37-video-metadata-endpoints)
 4. [Asynchronous Job Orchestration](#4-asynchronous-job-orchestration)
    - [Get Job Status](#41-get-job-status)
@@ -277,6 +279,29 @@ Create a named collection/folder to group multiple lecture videos.
   ]
 }
 ```
+
+---
+
+### 3.6a Update, Delete & Merge Corpora
+
+Folder management in the UI's *Manage Corpus* drawer is stored through these endpoints.
+
+| Method & Path | Body | Response | Notes |
+| :--- | :--- | :--- | :--- |
+| `PATCH /corpora/{corpus_id}` | `{"name"?: string, "description"?: string \| null}` | `200` corpus | Omitted fields stay unchanged. Names are trimmed; blank names are `422`. |
+| `DELETE /corpora/{corpus_id}` | — | `204` | The corpus's videos are **kept** and become uncategorized (`corpus_id: null`). |
+| `POST /corpora/{corpus_id}/merge` | `{"target_corpus_id": string}` | `200` target corpus | Moves every video into the target, then deletes the source. Merging into itself is `400 CORPUS_MERGE_SELF`. |
+
+All three return `404 CORPUS_NOT_FOUND` for an unknown corpus (or merge target).
+
+### 3.6b Rename or Move Videos
+
+| Method & Path | Body | Response | Notes |
+| :--- | :--- | :--- | :--- |
+| `PATCH /videos/{video_id}` | `{"title"?: string, "corpus_id"?: string \| null}` | `200` video list item (§3.2) | `corpus_id: null` moves the video out of its corpus; omitted fields stay unchanged. |
+| `POST /videos/move` | `{"video_ids": string[], "corpus_id": string \| null}` | `200 {"corpus_id", "moved", "not_found": string[]}` | Bulk move (1–500 ids). Unknown video ids are listed in `not_found`, not an error. |
+
+`404 VIDEO_NOT_FOUND` / `404 CORPUS_NOT_FOUND` for an unknown video or target corpus.
 
 ---
 

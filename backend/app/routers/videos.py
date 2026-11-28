@@ -9,6 +9,10 @@ from app.schemas.video import (
     VideoListResponse,
     VideoDetailResponse,
     ReindexResponse,
+    VideoListItem,
+    VideoMoveRequest,
+    VideoMoveResponse,
+    VideoUpdateRequest,
 )
 from app.schemas.job import ReprocessRequest, ReprocessResponse
 from app.services.job_service import JobService
@@ -62,6 +66,16 @@ def list_videos(
         offset=offset,
     )
 
+@router.post(
+    "/move",
+    response_model=VideoMoveResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Move Videos",
+    description="Move several videos to one corpus (`corpus_id: null` = uncategorized). Unknown ids are listed in `not_found`.",
+)
+def move_videos(req: VideoMoveRequest, db: Session = Depends(get_db)):
+    return VideoService.move_videos(db=db, req=req)
+
 @router.get(
     "/{video_id}",
     response_model=VideoDetailResponse,
@@ -71,6 +85,16 @@ def list_videos(
 )
 def get_video_details(video_id: str, db: Session = Depends(get_db)):
     return VideoService.get_video(db=db, video_id=video_id)
+
+@router.patch(
+    "/{video_id}",
+    response_model=VideoListItem,
+    status_code=status.HTTP_200_OK,
+    summary="Update Video",
+    description="Rename a video and/or move it to another corpus (`corpus_id: null` = uncategorized).",
+)
+def update_video(video_id: str, req: VideoUpdateRequest, db: Session = Depends(get_db)):
+    return VideoService.update_video(db=db, video_id=video_id, req=req)
 
 @router.delete(
     "/{video_id}",

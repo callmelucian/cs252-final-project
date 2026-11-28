@@ -748,18 +748,31 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleRenameFolder = (folderId: string, newName: string) => {
-    setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, name: newName } : f)));
-    showToast(`Renamed folder to "${newName}"`);
+  const handleRenameFolder = async (folderId: string, newName: string) => {
+    try {
+      const updated = await videoApi.updateCorpus(folderId, { name: newName });
+      setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, name: updated.name } : f)));
+      showToast(`Renamed folder to "${updated.name}"`);
+    } catch (err) {
+      console.error('Failed to rename corpus folder:', err);
+      showToast(`Could not rename folder: ${describeApiError(err)}`);
+    }
   };
 
-  const handleDeleteFolder = (folderId: string) => {
+  const handleDeleteFolder = async (folderId: string) => {
     const folder = folders.find((f) => f.id === folderId);
     const confirmed = window.confirm(
       `Remove folder "${folder?.name || folderId}"? Videos inside will move to Uncategorized.`
     );
     if (!confirmed) return;
 
+    try {
+      await videoApi.deleteCorpus(folderId);
+    } catch (err) {
+      console.error('Failed to delete corpus folder:', err);
+      showToast(`Could not remove folder: ${describeApiError(err)}`);
+      return;
+    }
     setFolders((prev) => prev.filter((f) => f.id !== folderId));
     setVideos((prev) =>
       prev.map((v) => (v.corpusId === folderId ? { ...v, corpusId: undefined } : v))
@@ -770,28 +783,58 @@ export const App: React.FC = () => {
     showToast(`Removed folder "${folder?.name || ''}"`);
   };
 
-  const handleMergeFolder = (sourceFolderId: string, targetFolderId: string) => {
+  const handleMergeFolder = async (sourceFolderId: string, targetFolderId: string) => {
     const source = folders.find((f) => f.id === sourceFolderId);
     const target = folders.find((f) => f.id === targetFolderId);
+    try {
+      await videoApi.mergeCorpus(sourceFolderId, targetFolderId);
+    } catch (err) {
+      console.error('Failed to merge corpus folders:', err);
+      showToast(`Could not merge folders: ${describeApiError(err)}`);
+      return;
+    }
     setVideos((prev) =>
       prev.map((v) => (v.corpusId === sourceFolderId ? { ...v, corpusId: targetFolderId } : v))
     );
     setFolders((prev) => prev.filter((f) => f.id !== sourceFolderId));
+    if (uploadTargetFolderId === sourceFolderId) {
+      setUploadTargetFolderId(targetFolderId);
+    }
     showToast(`Merged "${source?.name}" into "${target?.name}"`);
   };
 
-  const handleBulkMoveVideos = (sourceFolderId: string | null, targetFolderId: string | null) => {
+  const handleBulkMoveVideos = async (sourceFolderId: string | null, targetFolderId: string | null) => {
     const folderIdSet = new Set(folders.map((f) => f.id));
+    const inSource = (v: VideoItem) =>
+      sourceFolderId === null ? !v.corpusId || !folderIdSet.has(v.corpusId) : v.corpusId === sourceFolderId;
+    const toMove = videos.filter((v) => inSource(v) && !v.isLocalOnly && !v.id.startsWith('upload-'));
+    const localOnly = videos.filter((v) => inSource(v) && v.isLocalOnly);
+    if (toMove.length === 0 && localOnly.length === 0) {
+      showToast('No lectures to move in this folder');
+      return;
+    }
+
+    let movedIds = new Set<string>();
+    if (toMove.length > 0) {
+      try {
+        const res = await videoApi.moveVideos(
+          toMove.map((v) => v.id),
+          targetFolderId
+        );
+        const missing = new Set(res.not_found);
+        movedIds = new Set(toMove.map((v) => v.id).filter((id) => !missing.has(id)));
+      } catch (err) {
+        console.error('Failed to move lectures:', err);
+        showToast(`Could not move lectures: ${describeApiError(err)}`);
+        return;
+      }
+    }
+    // Preview-only videos (backend offline) only live in this browser: move them locally.
+    localOnly.forEach((v) => movedIds.add(v.id));
     setVideos((prev) =>
-      prev.map((v) => {
-        const inSource =
-          sourceFolderId === null
-            ? !v.corpusId || !folderIdSet.has(v.corpusId)
-            : v.corpusId === sourceFolderId;
-        return inSource ? { ...v, corpusId: targetFolderId || undefined } : v;
-      })
+      prev.map((v) => (movedIds.has(v.id) ? { ...v, corpusId: targetFolderId || undefined } : v))
     );
-    showToast('Moved lectures to target folder');
+    showToast(`Moved ${movedIds.size} ${movedIds.size === 1 ? 'lecture' : 'lectures'} to target folder`);
   };
 
   const handleExportFolder = (folderId: string | null, folderName: string) => {

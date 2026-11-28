@@ -6,10 +6,10 @@ export interface ManageCorpusDrawerProps {
   folders: CorpusFolder[];
   videos: VideoItem[];
   onCreateFolder: (name: string) => Promise<void>;
-  onRenameFolder: (folderId: string, newName: string) => void;
-  onDeleteFolder: (folderId: string) => void;
-  onMergeFolder: (sourceFolderId: string, targetFolderId: string) => void;
-  onBulkMoveVideos: (sourceFolderId: string | null, targetFolderId: string | null) => void;
+  onRenameFolder: (folderId: string, newName: string) => void | Promise<void>;
+  onDeleteFolder: (folderId: string) => void | Promise<void>;
+  onMergeFolder: (sourceFolderId: string, targetFolderId: string) => void | Promise<void>;
+  onBulkMoveVideos: (sourceFolderId: string | null, targetFolderId: string | null) => void | Promise<void>;
   onExportFolder: (folderId: string | null, folderName: string) => void;
   onClose: () => void;
 }

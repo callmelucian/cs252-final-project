@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from datetime import datetime
 from app.core.hardware import EffortLevel
@@ -67,3 +67,31 @@ class ReindexResponse(BaseModel):
     segments_indexed: int
     previous_embedding_dim: Optional[int] = None
     embedding_dim: int
+
+
+class VideoUpdateRequest(BaseModel):
+    """Rename a video and/or move it to another corpus. Omitted fields are left unchanged;
+    `corpus_id: null` moves the video out of its corpus (uncategorized)."""
+    title: Optional[str] = Field(None, max_length=255)
+    corpus_id: Optional[str] = None
+
+    @field_validator("title")
+    @classmethod
+    def _clean_title(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("title must not be empty")
+        return cleaned
+
+
+class VideoMoveRequest(BaseModel):
+    video_ids: List[str] = Field(..., min_length=1, max_length=500)
+    corpus_id: Optional[str] = None  # null: uncategorized
+
+
+class VideoMoveResponse(BaseModel):
+    corpus_id: Optional[str] = None
+    moved: int
+    not_found: List[str] = []

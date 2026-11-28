@@ -20,6 +20,9 @@ from app.schemas.video import (
     VideoDetailResponse,
     SegmentSummary,
     ReindexResponse,
+    VideoMoveRequest,
+    VideoMoveResponse,
+    VideoUpdateRequest,
 )
 from app.schemas.common import JobStage, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
@@ -190,30 +193,76 @@ class VideoService:
             for j in jobs:
                 latest_jobs[j.video_id] = j  # ascending order: the last one wins
 
-        items = []
-        for v in videos:
-            st = VideoStatus.READY
-            if v.status == "processing":
-                st = VideoStatus.PROCESSING
-            elif v.status == "failed":
-                st = VideoStatus.FAILED
+        items = [VideoService._list_item(db, v, latest_jobs.get(v.id)) for v in videos]
+        return VideoListResponse(total=total, items=items)
 
-            items.append(
-                VideoListItem(
-                    video_id=v.id,
-                    title=v.title,
-                    duration=v.duration or 0.0,
-                    status=st,
-                    slide_count=v.slide_count or 0,
-                    corpus_id=v.corpus_id,
-                    created_at=v.created_at,
-                    updated_at=v.updated_at,
-                    latest_job=VideoService._job_summary(latest_jobs.get(v.id)),
-                    **index_state(db, v),
-                )
+    @staticmethod
+    def _list_item(db: Session, v: VideoModel, latest_job: Optional[JobModel]) -> VideoListItem:
+        st = VideoStatus.READY
+        if v.status == "processing":
+            st = VideoStatus.PROCESSING
+        elif v.status == "failed":
+            st = VideoStatus.FAILED
+        return VideoListItem(
+            video_id=v.id,
+            title=v.title,
+            duration=v.duration or 0.0,
+            status=st,
+            slide_count=v.slide_count or 0,
+            corpus_id=v.corpus_id,
+            created_at=v.created_at,
+            updated_at=v.updated_at,
+            latest_job=VideoService._job_summary(latest_job),
+            **index_state(db, v),
+        )
+
+    @staticmethod
+    def _require_corpus(db: Session, corpus_id: Optional[str]) -> None:
+        if corpus_id and not db.query(CorpusModel.id).filter(CorpusModel.id == corpus_id).first():
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "CORPUS_NOT_FOUND", "message": f"Corpus '{corpus_id}' not found."},
             )
 
-        return VideoListResponse(total=total, items=items)
+    @staticmethod
+    def update_video(db: Session, video_id: str, req: VideoUpdateRequest) -> VideoListItem:
+        """Rename a video and/or move it to another corpus (corpus_id null = uncategorized)."""
+        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+        if not video:
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+            )
+        if req.title is not None:
+            video.title = req.title
+        if "corpus_id" in req.model_fields_set:
+            VideoService._require_corpus(db, req.corpus_id)
+            video.corpus_id = req.corpus_id
+        video.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(video)
+        latest = (
+            db.query(JobModel).filter(JobModel.video_id == video.id).order_by(JobModel.started_at.desc()).first()
+        )
+        return VideoService._list_item(db, video, latest)
+
+    @staticmethod
+    def move_videos(db: Session, req: VideoMoveRequest) -> VideoMoveResponse:
+        """Move several videos to one corpus (or uncategorized). Unknown video ids are reported, not moved."""
+        VideoService._require_corpus(db, req.corpus_id)
+        wanted = list(dict.fromkeys(req.video_ids))
+        found = {row.id for row in db.query(VideoModel.id).filter(VideoModel.id.in_(wanted)).all()}
+        if found:
+            db.query(VideoModel).filter(VideoModel.id.in_(found)).update(
+                {VideoModel.corpus_id: req.corpus_id, VideoModel.updated_at: datetime.now(timezone.utc)},
+                synchronize_session=False,
+            )
+            db.commit()
+        return VideoMoveResponse(
+            corpus_id=req.corpus_id,
+            moved=len(found),
+            not_found=[v for v in wanted if v not in found],
+        )
 
     @staticmethod
     def _job_summary(job: Optional[JobModel]) -> Optional[VideoJobSummary]:
