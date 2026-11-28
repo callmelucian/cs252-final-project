@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, RotateCw } from 'lucide-react';
 import type { CorpusFolder, StageProgress, VideoItem } from '../types';
 import { isSearchable } from '../types';
 import type { BackendSystemInfo } from '../services/api';
@@ -25,6 +25,8 @@ export interface VideoListProps {
   onToggleCheck: (video: VideoItem) => void;
   onToggleFolderCheck: (folderId: string | null) => void;
   onDeleteVideo: (video: VideoItem) => void;
+  /** Open the re-index dialog (reprocess / rebuild index) for a lecture. */
+  onReprocessVideo?: (video: VideoItem) => void;
   onToggleSelectAll: () => void;
   /** Real storage numbers from the server (null when unknown). */
   storage?: BackendSystemInfo['storage'] | null;
@@ -109,6 +111,7 @@ export const VideoList: React.FC<VideoListProps> = ({
   onToggleCheck,
   onToggleFolderCheck,
   onDeleteVideo,
+  onReprocessVideo,
   onToggleSelectAll,
   storage,
 }) => {
@@ -412,6 +415,30 @@ export const VideoList: React.FC<VideoListProps> = ({
                                     <img src={itemCheckSvg} width={12} height={12} alt="" />
                                   )}
                                 </button>
+
+                                {onReprocessVideo && (
+                                  <button
+                                    type="button"
+                                    className="lecture-action-btn reprocess-btn"
+                                    title={
+                                      isLocalOnly
+                                        ? 'Preview only — backend offline'
+                                        : isProcessing
+                                        ? 'Indexing in progress'
+                                        : isFailed || missingModalities.length > 0
+                                        ? 'Retry indexing (reprocess)'
+                                        : 'Reprocess or rebuild index'
+                                    }
+                                    aria-label={`Re-index ${video.title}`}
+                                    disabled={isProcessing || isLocalOnly}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onReprocessVideo(video);
+                                    }}
+                                  >
+                                    <RotateCw size={12} />
+                                  </button>
+                                )}
 
                                 <button
                                   type="button"

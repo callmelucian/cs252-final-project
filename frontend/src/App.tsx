@@ -21,6 +21,7 @@ import { ManageCorpusDrawer } from './components/ManageCorpusDrawer';
 import { LoginPage } from './components/LoginPage';
 import { AuthGateModal } from './components/AuthGateModal';
 import { SettingsModal } from './components/SettingsModal';
+import { ReprocessModal } from './components/ReprocessModal';
 import { mockAuthService } from './services/auth';
 import {
   videoApi,
@@ -221,6 +222,9 @@ export const App: React.FC = () => {
       watchers.clear();
     };
   }, []);
+
+  // Re-index dialog target (reprocess / rebuild index)
+  const [reprocessTarget, setReprocessTarget] = useState<VideoItem | null>(null);
 
   // Manage Corpus Drawer State
   const [isCorpusDrawerOpen, setIsCorpusDrawerOpen] = useState<boolean>(false);
@@ -455,7 +459,7 @@ export const App: React.FC = () => {
       return;
     }
     if (video.status === 'failed') {
-      showToast(`Indexing failed for "${video.title}". Please try re-uploading.`);
+      showToast(`Indexing failed for "${video.title}". Use the re-index button to reprocess it.`);
       return;
     }
 
@@ -548,6 +552,37 @@ export const App: React.FC = () => {
       setSelectedVideo(null);
     }
     showToast(`Removed: ${video.title}`);
+  };
+
+  const handleReprocessVideo = async (video: VideoItem, level: EffortLevel | undefined) => {
+    try {
+      const res = await videoApi.reprocessVideo(video.id, level);
+      patchVideo(video.id, {
+        status: 'processing',
+        jobId: res.job_id,
+        progressPercent: 0,
+        progress: undefined,
+      });
+      startWatchingJob(video.id, res.job_id, video.title);
+      showToast(`Reprocessing "${video.title}"${res.effort ? ` at ${res.effort} effort` : ''}…`);
+    } catch (err) {
+      console.error('Reprocess request failed:', err);
+      showToast(`Could not reprocess "${video.title}": ${describeApiError(err)}`);
+    }
+  };
+
+  const handleReindexVideo = async (video: VideoItem) => {
+    try {
+      const res = await videoApi.reindexVideo(video.id);
+      showToast(
+        `Rebuilt the search index of "${video.title}" (${res.segments_indexed} ${
+          res.segments_indexed === 1 ? 'slide' : 'slides'
+        }, ${res.embedding_dim}-d).`
+      );
+    } catch (err) {
+      console.error('Reindex request failed:', err);
+      showToast(`Could not rebuild the index of "${video.title}": ${describeApiError(err)}`);
+    }
   };
 
   const handleToggleSelectAll = () => {
@@ -1124,6 +1159,11 @@ export const App: React.FC = () => {
                   void handleDeleteVideo(video);
                 }
               }}
+              onReprocessVideo={(video) => {
+                if (requireAuth('re-index lecture videos')) {
+                  setReprocessTarget(video);
+                }
+              }}
               onToggleSelectAll={handleToggleSelectAll}
               storage={systemInfo?.storage ?? null}
             />
@@ -1156,6 +1196,15 @@ export const App: React.FC = () => {
             effort={effort}
             onEffortChange={handleEffortChange}
             maxUploadBytes={systemInfo?.max_upload_bytes}
+          />
+
+          <ReprocessModal
+            video={reprocessTarget}
+            hardware={hardware}
+            defaultEffort={effort}
+            onReprocess={handleReprocessVideo}
+            onReindex={handleReindexVideo}
+            onClose={() => setReprocessTarget(null)}
           />
 
           <ManageCorpusDrawer

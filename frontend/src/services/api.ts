@@ -83,6 +83,21 @@ export interface BackendUploadResponse {
   message: string;
 }
 
+export interface BackendReprocessResponse {
+  video_id: string;
+  job_id: string;
+  status: string;
+  message: string;
+  effort?: EffortLevel | null;
+}
+
+export interface BackendReindexResponse {
+  video_id: string;
+  segments_indexed: number;
+  previous_embedding_dim?: number | null;
+  embedding_dim: number;
+}
+
 export interface BackendJobStage {
   stage: string;
   status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
@@ -317,6 +332,25 @@ export const videoApi = {
       },
       timeout: 300000,
     });
+    return res.data;
+  },
+
+  // Re-run the whole ingestion pipeline on a stored video (409 while a job is running)
+  async reprocessVideo(videoId: string, effort?: EffortLevel): Promise<BackendReprocessResponse> {
+    const res = await apiClient.post<BackendReprocessResponse>(
+      `/videos/${encodeURIComponent(videoId)}/reprocess`,
+      effort ? { effort } : {}
+    );
+    return res.data;
+  },
+
+  // Re-embed a video's stored segments and rebuild its search index (no OCR/ASR re-run)
+  async reindexVideo(videoId: string): Promise<BackendReindexResponse> {
+    const res = await apiClient.post<BackendReindexResponse>(
+      `/videos/${encodeURIComponent(videoId)}/reindex`,
+      undefined,
+      { timeout: 300000 }
+    );
     return res.data;
   },
 
