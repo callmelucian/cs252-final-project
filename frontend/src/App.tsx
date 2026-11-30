@@ -10,7 +10,7 @@ import type {
   PipelinePreferences,
   IndexingProgress,
 } from './types';
-import { isSearchable } from './types';
+import { isSearchable, isServerVideo, LOCAL_UPLOAD_ID_PREFIX } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { MainHeader } from './components/MainHeader';
 import { VideoList } from './components/VideoList';
@@ -461,7 +461,11 @@ export const App: React.FC = () => {
       return;
     }
     if (video.status === 'failed') {
-      showToast(`Indexing failed for "${video.title}". Use the re-index button to reprocess it.`);
+      showToast(
+        isServerVideo(video)
+          ? `Indexing failed for "${video.title}". Use the re-index button to reprocess it.`
+          : `The upload of "${video.title}" failed. Remove it and upload the file again.`
+      );
       return;
     }
 
@@ -538,7 +542,8 @@ export const App: React.FC = () => {
     );
     if (!confirmed) return;
 
-    if (!video.isLocalOnly) {
+    // A failed upload never reached the server: there is nothing to delete there.
+    if (isServerVideo(video)) {
       try {
         await videoApi.deleteVideo(video.id);
       } catch (err) {
@@ -628,7 +633,7 @@ export const App: React.FC = () => {
   };
 
   const uploadSingleQueueItem = async (item: UploadQueueItem) => {
-    const localId = `upload-${item.id}`;
+    const localId = `${LOCAL_UPLOAD_ID_PREFIX}${item.id}`;
     const targetCorpusId = item.corpusId || uploadTargetFolderId || undefined;
 
     // Extract local duration metadata asynchronously
@@ -858,7 +863,7 @@ export const App: React.FC = () => {
     const folderIdSet = new Set(folders.map((f) => f.id));
     const inSource = (v: VideoItem) =>
       sourceFolderId === null ? !v.corpusId || !folderIdSet.has(v.corpusId) : v.corpusId === sourceFolderId;
-    const toMove = videos.filter((v) => inSource(v) && !v.isLocalOnly && !v.id.startsWith('upload-'));
+    const toMove = videos.filter((v) => inSource(v) && isServerVideo(v));
     const localOnly = videos.filter((v) => inSource(v) && v.isLocalOnly);
     if (toMove.length === 0 && localOnly.length === 0) {
       showToast('No lectures to move in this folder');

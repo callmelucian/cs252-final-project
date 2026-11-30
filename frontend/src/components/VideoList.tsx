@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 import type { CorpusFolder, StageProgress, VideoItem } from '../types';
-import { isSearchable } from '../types';
+import { isSearchable, isServerVideo } from '../types';
 import type { BackendSystemInfo } from '../services/api';
 import uploadBtnSvg from '../assets/figma/upload-btn.svg';
 import collapseSidebarSvg from '../assets/figma/collapse-sidebar.svg';
@@ -423,6 +423,8 @@ export const VideoList: React.FC<VideoListProps> = ({
                                     title={
                                       isLocalOnly
                                         ? 'Preview only — backend offline'
+                                        : !isServerVideo(video)
+                                        ? 'Upload failed — remove it and upload again'
                                         : isProcessing
                                         ? 'Indexing in progress'
                                         : isFailed || missingModalities.length > 0
@@ -430,7 +432,7 @@ export const VideoList: React.FC<VideoListProps> = ({
                                         : 'Reprocess or rebuild index'
                                     }
                                     aria-label={`Re-index ${video.title}`}
-                                    disabled={isProcessing || isLocalOnly}
+                                    disabled={isProcessing || !isServerVideo(video)}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       onReprocessVideo(video);

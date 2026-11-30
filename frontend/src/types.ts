@@ -133,6 +133,14 @@ export interface PipelinePreferences {
 }
 
 /** Ready videos, and processing videos whose partial index can already be searched. */
+/** Id prefix of a sidebar row whose upload the server has not accepted (yet). */
+export const LOCAL_UPLOAD_ID_PREFIX = 'upload-';
+
+/** True when the video exists on the server (not a preview-only file or a failed/pending upload). */
+export function isServerVideo(video: VideoItem): boolean {
+  return !video.isLocalOnly && !video.id.startsWith(LOCAL_UPLOAD_ID_PREFIX);
+}
+
 export function isSearchable(video: VideoItem): boolean {
   return video.status === 'ready' || (video.status === 'processing' && !!video.searchable);
 }
