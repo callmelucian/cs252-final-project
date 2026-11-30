@@ -171,8 +171,8 @@ class PerceptualVisualVerifier(BaseVLMVerifier):
         # Check keyframe existence
         has_keyframe = False
         if isinstance(keyframe_image, (str, Path)):
-            p = Path(keyframe_image)
-            has_keyframe = p.exists() or len(str(keyframe_image)) > 0
+            # A non-empty path is not enough: the bonus is for a keyframe that exists.
+            has_keyframe = bool(str(keyframe_image)) and Path(keyframe_image).is_file()
         elif isinstance(keyframe_image, bytes):
             has_keyframe = len(keyframe_image) > 0
 
