@@ -1,7 +1,9 @@
+from collections import OrderedDict
 import json
 import logging
 import os
 from pathlib import Path
+import threading
 from typing import List, Tuple, Optional
 import numpy as np
 import faiss
@@ -19,13 +21,14 @@ class SearchIndexManager:
     Embeddings and tokenized documents are saved per video/corpus under backend/indices/.
     """
 
-    def __init__(self, index_name: str, embedding_dim: int = 768):
+    def __init__(self, index_name: str, embedding_dim: int = 768, create: bool = True):
         self.index_name = index_name
         # Dimension the caller (current embedder) expects; embedding_dim is what is stored.
         self.expected_dim = embedding_dim
         self.embedding_dim = embedding_dim
         self.index_dir = INDICES_DIR / index_name
-        self.index_dir.mkdir(parents=True, exist_ok=True)
+        if create:  # readers pass create=False: a search must not recreate a deleted video's folder
+            self.index_dir.mkdir(parents=True, exist_ok=True)
         
         # metadata.json names the FAISS file of the current version (dense.v{n}.faiss).
         # Indices written before versioning use dense.faiss.
@@ -138,6 +141,7 @@ class SearchIndexManager:
         then the file it names. The previous version is kept for readers that already
         read the old metadata; older ones are removed.
         """
+        self.index_dir.mkdir(parents=True, exist_ok=True)
         self.version += 1
         faiss_file = f"dense.v{self.version}.faiss"
         tmp_faiss = self.index_dir / f".{faiss_file}.tmp"
@@ -194,3 +198,39 @@ class SearchIndexManager:
                 f"disabled for it until re-embedded. Run `python backend/scripts/reindex.py {self.index_name}` "
                 f"or POST /api/v1/videos/{self.index_name}/reindex."
             )
+
+
+# Loaded indices for search, keyed by video id. A search used to load every target
+# video's index from disk twice (lexical and dense engine), re-tokenizing every
+# segment and refitting BM25 each time.
+SEARCH_INDEX_CACHE_SIZE = 32
+_search_cache_lock = threading.Lock()
+_search_cache: "OrderedDict[str, Tuple[Tuple[int, int, int], SearchIndexManager]]" = OrderedDict()
+
+
+def get_search_index(index_name: str) -> Optional[SearchIndexManager]:
+    """The current published index of a video for searching (read-only), or None if it has none.
+
+    Cached until metadata.json changes. Every publish replaces that file with os.replace
+    (a new inode), so a cached entry is never served after a newer version is published.
+    """
+    metadata_path = INDICES_DIR / index_name / "metadata.json"
+    try:
+        st = metadata_path.stat()
+    except OSError:
+        with _search_cache_lock:
+            _search_cache.pop(index_name, None)
+        return None
+    key = (st.st_ino, st.st_mtime_ns, st.st_size)
+    with _search_cache_lock:
+        hit = _search_cache.get(index_name)
+        if hit is not None and hit[0] == key:
+            _search_cache.move_to_end(index_name)
+            return hit[1]
+    mgr = SearchIndexManager(index_name=index_name, create=False)
+    with _search_cache_lock:
+        _search_cache[index_name] = (key, mgr)
+        _search_cache.move_to_end(index_name)
+        while len(_search_cache) > SEARCH_INDEX_CACHE_SIZE:
+            _search_cache.popitem(last=False)
+    return mgr

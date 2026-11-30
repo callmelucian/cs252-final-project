@@ -7,7 +7,7 @@ from typing import List, Tuple
 import numpy as np
 
 from app.pipeline.base import BasePipelineStage
-from app.core.search_index import SearchIndexManager
+from app.core.search_index import get_search_index
 from app.schemas.pipeline import ScoredCandidate
 
 logger = logging.getLogger("app.pipeline.retrieval.retrievers")
@@ -35,7 +35,9 @@ class LexicalSearchEngine(BaseSearchEngine):
         top_k: int = 10,
     ) -> List[ScoredCandidate]:
         try:
-            index_mgr = SearchIndexManager(index_name=video_id)
+            index_mgr = get_search_index(video_id)
+            if index_mgr is None:
+                return []
             hits = index_mgr.search_lexical(query, top_k=top_k)
             return [ScoredCandidate(segment_id=seg_id, score=float(score)) for seg_id, score in hits]
         except Exception:
@@ -60,9 +62,15 @@ class DenseVectorSearchEngine(BaseSearchEngine):
     ) -> List[ScoredCandidate]:
         try:
             query_dim = int(np.asarray(query_vector).size)
-            # Loading logs a warning naming the video when the stored dimension differs.
-            index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=query_dim)
-            if index_mgr.has_dimension_mismatch:
+            index_mgr = get_search_index(video_id)
+            if index_mgr is None:
+                return []
+            if index_mgr.faiss_index.ntotal and index_mgr.stored_dim != query_dim:
+                logger.warning(
+                    f"[Index Dimension Mismatch] Video '{video_id}' has a {index_mgr.stored_dim}-d dense index but "
+                    f"queries are {query_dim}-d; vector search skips it until re-embedded "
+                    f"(POST /api/v1/videos/{video_id}/reindex)."
+                )
                 return []
             hits = index_mgr.search_dense(query_vector, top_k=top_k)
             return [ScoredCandidate(segment_id=seg_id, score=float(score)) for seg_id, score in hits]
