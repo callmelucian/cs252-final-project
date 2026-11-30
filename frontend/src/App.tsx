@@ -9,6 +9,8 @@ import { videoApi, type BackendSegmentSummary } from './services/api';
 // Demo/mock data is only used when explicitly enabled (VITE_USE_MOCK=1); otherwise the
 // UI always reflects the real backend, including its failures.
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
+// Id prefix of a video that has not (yet) been accepted by the server.
+const LOCAL_UPLOAD_PREFIX = 'upload-';
 
 function describeApiError(err: unknown): string {
   const anyErr = err as {
@@ -172,7 +174,10 @@ export const App: React.FC = () => {
     if (!confirmed) return;
 
     try {
-      await videoApi.deleteVideo(video.id);
+      // A failed upload only exists in this browser (local id): nothing to delete on the server.
+      if (!video.id.startsWith(LOCAL_UPLOAD_PREFIX)) {
+        await videoApi.deleteVideo(video.id);
+      }
     } catch (err) {
       // Keep the video in the list: the backend still has it.
       console.error('Delete request failed:', err);
@@ -202,7 +207,7 @@ export const App: React.FC = () => {
 
   const handleUploadVideo = async (file: File) => {
     const cleanName = file.name.replace(/\.[^/.]+$/, '');
-    const localId = `upload-${Date.now()}`;
+    const localId = `${LOCAL_UPLOAD_PREFIX}${Date.now()}`;
 
     const tempVideo = document.createElement('video');
     tempVideo.preload = 'metadata';
@@ -320,10 +325,12 @@ export const App: React.FC = () => {
         }, 2000);
       }
     } catch (err) {
-      console.warn('Backend upload failed or offline. Retaining local video mode:', err);
+      // The server does not have this video, so it cannot be searched: show it as failed.
+      console.error('Upload failed:', err);
       setVideos((prev) =>
-        prev.map((v) => (v.id === localId ? { ...v, status: 'ready', selected: true } : v))
+        prev.map((v) => (v.id === localId ? { ...v, status: 'failed', selected: false } : v))
       );
+      showToast(`❌ Upload failed for "${cleanName}": ${describeApiError(err)}`);
     }
   };
 

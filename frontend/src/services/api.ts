@@ -124,6 +124,9 @@ export const videoApi = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      // Lecture files are hundreds of MB: no time limit on the upload itself
+      // (the shared 30 s client timeout would abort it).
+      timeout: 0,
     });
     return res.data;
   },
