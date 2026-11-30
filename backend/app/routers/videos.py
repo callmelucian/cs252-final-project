@@ -3,16 +3,20 @@ from fastapi import APIRouter, UploadFile, File, Form, Query, Depends, Backgroun
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.hardware import EffortLevel
 from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
     VideoDetailResponse,
     ReindexResponse,
+    VideoListItem,
+    VideoMoveRequest,
+    VideoMoveResponse,
+    VideoUpdateRequest,
 )
 from app.schemas.job import ReprocessRequest, ReprocessResponse
-from app.schemas.common import PreprocessingMode
-from app.services.video_service import VideoService
 from app.services.job_service import JobService
+from app.services.video_service import VideoService
 
 router = APIRouter(prefix="/videos", tags=["Videos"])
 
@@ -27,17 +31,17 @@ async def upload_video(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
-    mode: PreprocessingMode = Form(PreprocessingMode.BASIC),
     corpus_id: Optional[str] = Form(None),
+    effort: Optional[EffortLevel] = Form(None, description="Hardware effort level; default HARDWARE_EFFORT"),
     db: Session = Depends(get_db),
 ):
     return await VideoService.upload_video(
         db=db,
         file=file,
         title=title,
-        mode=mode,
         corpus_id=corpus_id,
         background_tasks=background_tasks,
+        effort=effort,
     )
 
 @router.get(
@@ -62,6 +66,16 @@ def list_videos(
         offset=offset,
     )
 
+@router.post(
+    "/move",
+    response_model=VideoMoveResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Move Videos",
+    description="Move several videos to one corpus (`corpus_id: null` = uncategorized). Unknown ids are listed in `not_found`.",
+)
+def move_videos(req: VideoMoveRequest, db: Session = Depends(get_db)):
+    return VideoService.move_videos(db=db, req=req)
+
 @router.get(
     "/{video_id}",
     response_model=VideoDetailResponse,
@@ -71,6 +85,16 @@ def list_videos(
 )
 def get_video_details(video_id: str, db: Session = Depends(get_db)):
     return VideoService.get_video(db=db, video_id=video_id)
+
+@router.patch(
+    "/{video_id}",
+    response_model=VideoListItem,
+    status_code=status.HTTP_200_OK,
+    summary="Update Video",
+    description="Rename a video and/or move it to another corpus (`corpus_id: null` = uncategorized).",
+)
+def update_video(video_id: str, req: VideoUpdateRequest, db: Session = Depends(get_db)):
+    return VideoService.update_video(db=db, video_id=video_id, req=req)
 
 @router.delete(
     "/{video_id}",
@@ -87,10 +111,19 @@ def delete_video(video_id: str, db: Session = Depends(get_db)):
     response_model=ReprocessResponse,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Reprocess Video",
-    description="Trigger deep multimodal processing on a video originally indexed under basic mode.",
+    description=(
+        "Re-run the full ingestion pipeline (segmentation, ASR, OCR, figures, embeddings) on the "
+        "stored video file, optionally at a different hardware effort level. Returns a job to poll "
+        "or stream. Use /reindex instead to only re-embed existing segments."
+    ),
 )
-def reprocess_video(video_id: str, req: ReprocessRequest, db: Session = Depends(get_db)):
-    return JobService.reprocess_video(db=db, video_id=video_id, req=req)
+def reprocess_video(
+    video_id: str,
+    req: ReprocessRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    return JobService.reprocess_video(db=db, video_id=video_id, req=req, background_tasks=background_tasks)
 
 @router.post(
     "/{video_id}/reindex",
@@ -99,7 +132,8 @@ def reprocess_video(video_id: str, req: ReprocessRequest, db: Session = Depends(
     summary="Reindex Video",
     description=(
         "Re-embed a video's stored segment text with the current embedder and rebuild its FAISS "
-        "and BM25 indices, without re-running segmentation/ASR/OCR (e.g. migrate 384-d indices to 768-d)."
+        "and BM25 indices, without re-running segmentation/ASR/OCR (e.g. migrate 384-d indices to 768-d). "
+        "Use /reprocess to re-run the whole pipeline instead."
     ),
 )
 async def reindex_video(video_id: str, db: Session = Depends(get_db)):

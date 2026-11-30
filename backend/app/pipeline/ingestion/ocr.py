@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import threading
+from collections import OrderedDict
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -139,10 +140,10 @@ def formula_search_text(formulas: List[str]) -> str:
 def resolve_ocr_device(requested_device: Optional[str] = None) -> str:
     """
     Resolves computation device for PaddleOCR.
-    Defaults to OCR_DEVICE environment variable or 'cpu'.
+    Defaults to OCR_DEVICE environment variable or 'cuda'.
     Gracefully falls back to 'cpu' if 'gpu'/'cuda' is requested but unavailable.
     """
-    dev = (requested_device or os.getenv("OCR_DEVICE", "cpu")).strip().lower()
+    dev = (requested_device or os.getenv("OCR_DEVICE", "cuda")).strip().lower()
     if dev in ("gpu", "cuda"):
         try:
             import paddle
@@ -164,27 +165,42 @@ class _PPStructureV3Singleton:
     _engine: Any = None
     _loaded_formula_model: Optional[str] = None
     _loaded_device: Optional[str] = None
-    _cached_key: Optional[str] = None
-    _cached_result: Optional[Dict[str, Any]] = None
-    # One model + one-entry cache are shared by every ingestion job in the process.
-    # Paddle predictors are not re-entrant, and the cache key/result pair must be
-    # read and written together, so two jobs OCR-ing at once take turns here.
+    _loaded_cpu_threads: Optional[int] = None  # None: Paddle's default / unknown
+    # Small LRU of parsed results keyed by keyframe. The orchestrator runs OCR and figure
+    # detection back to back for each slide, so one entry per in-flight job is enough;
+    # a few spare entries keep concurrent ingestion jobs from evicting each other's
+    # result between those two calls (which would re-run inference).
+    CACHE_SIZE = 8
+    _cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    # One model + cache are shared by every ingestion job in the process. Paddle
+    # predictors are not re-entrant, so two jobs OCR-ing at once take turns here.
     _lock = threading.RLock()
 
     @classmethod
-    def get_engine(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
+    def get_engine(cls, formula_model: Optional[str] = None, device: Optional[str] = None,
+                   cpu_threads: Optional[int] = None) -> Any:
         with cls._lock:
-            return cls._get_engine_locked(formula_model=formula_model, device=device)
+            return cls._get_engine_locked(formula_model=formula_model, device=device, cpu_threads=cpu_threads)
 
     @classmethod
-    def _get_engine_locked(cls, formula_model: Optional[str] = None, device: Optional[str] = None) -> Any:
+    def _get_engine_locked(cls, formula_model: Optional[str] = None, device: Optional[str] = None,
+                           cpu_threads: Optional[int] = None) -> Any:
         target_model = (formula_model or os.getenv("OCR_FORMULA_MODEL", "S")).strip().upper()
         target_device = resolve_ocr_device(device)
+        # CPU thread count (hardware effort level) is fixed when Paddle creates its predictors,
+        # so a different count reloads the pipeline. Unknown (None) never forces a reload.
+        target_threads = cpu_threads if (cpu_threads and target_device == "cpu") else None
+        threads_changed = (
+            target_threads is not None
+            and cls._loaded_cpu_threads is not None
+            and target_threads != cls._loaded_cpu_threads
+        )
 
         if (
             cls._engine is None
             or cls._loaded_formula_model != target_model
             or cls._loaded_device != target_device
+            or threads_changed
         ):
             try:
                 from paddleocr import PPStructureV3
@@ -194,7 +210,11 @@ class _PPStructureV3Singleton:
                     "Install with: pip install paddlepaddle paddleocr>=3.7.0"
                 ) from exc
 
-            logger.info("Initializing PPStructureV3 (formula=%s, device=%s)...", target_model, target_device)
+            logger.info(
+                "Initializing PPStructureV3 (formula=%s, device=%s, cpu_threads=%s)...",
+                target_model, target_device, target_threads or "default",
+            )
+            thread_kwargs = {"cpu_threads": target_threads} if target_threads else {}
             cls._engine = PPStructureV3(
                 text_detection_model_name="PP-OCRv6_small_det",
                 text_recognition_model_name="PP-OCRv6_small_rec",
@@ -205,11 +225,12 @@ class _PPStructureV3Singleton:
                 use_seal_recognition=False,
                 use_chart_recognition=False,
                 device=target_device,
+                **thread_kwargs,
             )
             cls._loaded_formula_model = target_model
             cls._loaded_device = target_device
-            cls._cached_key = None
-            cls._cached_result = None
+            cls._loaded_cpu_threads = target_threads
+            cls._cache.clear()
 
         return cls._engine
 
@@ -219,6 +240,7 @@ class _PPStructureV3Singleton:
         image: Union[str, Path, np.ndarray],
         formula_model: Optional[str] = None,
         device: Optional[str] = None,
+        cpu_threads: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Executes prediction on a keyframe with caching for identical images across stages.
@@ -226,7 +248,8 @@ class _PPStructureV3Singleton:
         Serialized process-wide (see _lock): concurrent ingestion jobs share this model.
         """
         with cls._lock:
-            return cls._process_keyframe_locked(image, formula_model=formula_model, device=device)
+            return cls._process_keyframe_locked(image, formula_model=formula_model, device=device,
+                                                cpu_threads=cpu_threads)
 
     @classmethod
     def _process_keyframe_locked(
@@ -234,18 +257,26 @@ class _PPStructureV3Singleton:
         image: Union[str, Path, np.ndarray],
         formula_model: Optional[str] = None,
         device: Optional[str] = None,
+        cpu_threads: Optional[int] = None,
     ) -> Dict[str, Any]:
         if isinstance(image, (str, Path)):
-            cache_key = str(Path(image).resolve())
+            resolved = Path(image).resolve()
+            try:
+                mtime = resolved.stat().st_mtime_ns  # a rewritten keyframe is a new entry
+            except OSError:
+                mtime = 0
+            cache_key = f"{resolved}|{mtime}"
         elif isinstance(image, np.ndarray):
             cache_key = f"ndarray_{id(image)}_{image.shape}"
         else:
             cache_key = str(image)
 
-        if cls._cached_key == cache_key and cls._cached_result is not None:
-            return cls._cached_result
+        cached = cls._cache.get(cache_key)
+        if cached is not None:
+            cls._cache.move_to_end(cache_key)
+            return cached
 
-        engine = cls.get_engine(formula_model=formula_model, device=device)
+        engine = cls.get_engine(formula_model=formula_model, device=device, cpu_threads=cpu_threads)
 
         width, height = 1920, 1080
         if isinstance(image, np.ndarray):
@@ -349,8 +380,10 @@ class _PPStructureV3Singleton:
             "figures": figures,
             "markdown": str(raw_md or ""),
         }
-        cls._cached_key = cache_key
-        cls._cached_result = parsed_output
+        cls._cache[cache_key] = parsed_output
+        cls._cache.move_to_end(cache_key)
+        while len(cls._cache) > cls.CACHE_SIZE:
+            cls._cache.popitem(last=False)
         return parsed_output
 
 
@@ -373,7 +406,7 @@ class BaseOCREngine(BasePipelineStage, ABC):
 class DefaultOCREngine(BaseOCREngine):
     """
     Default OCR & LaTeX formula engine (mock baseline).
-    Teammates can swap this with PPStructureV3OCREngine or EasyOCR.
+    Teammates can swap this with PPStructureV3OCREngine (USE_REAL_OCR=1).
     """
 
     async def process(
@@ -406,11 +439,13 @@ class PPStructureV3OCREngine(BaseOCREngine):
         self,
         keyframe_image: Union[str, Path, np.ndarray],
         slide_index: int = 1,
+        cpu_threads: Optional[int] = None,
     ) -> OCRResultRecord:
         result = _PPStructureV3Singleton.process_keyframe(
             image=keyframe_image,
             formula_model=self.formula_model,
             device=self.device,
+            cpu_threads=cpu_threads,
         )
         return OCRResultRecord(
             full_text=result["full_text"],

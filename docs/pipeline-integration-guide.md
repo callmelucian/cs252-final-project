@@ -285,19 +285,21 @@ The default orchestrator dynamically selects stage implementations based on envi
 | `SEGMENTER_THRESHOLD` | `8.0` | Positive float | Scene change threshold for PySceneDetect ContentDetector (higher = fewer cuts). |
 | `USE_REAL_ASR` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches ASR from default mock to `FasterWhisperASREngine` (faster-whisper CTranslate2). |
 | `ASR_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` | Whisper model size variant. |
-| `ASR_DEVICE` | `cpu` | `cpu`, `cuda`, `gpu` | Computation device for ASR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
+| `ASR_DEVICE` | `cuda` | `cpu`, `cuda`, `gpu` | Computation device for ASR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
 | `ASR_LANGUAGE` | `en` | `en`, `vi`, `auto`, etc. | Transcription language for speech recognition. Defaults to `"en"`. Set to `"auto"` for automatic language detection. |
 | `USE_REAL_OCR` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches `ocr` and `figures` stages to use real PaddleOCR `PP-StructureV3` models. |
-| `OCR_DEVICE` | `cpu` | `cpu`, `cuda`, `gpu` | Computation device for PaddleOCR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
+| `OCR_DEVICE` | `cuda` | `cpu`, `cuda`, `gpu` | Computation device for PaddleOCR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
 | `OCR_FORMULA_MODEL` | `S` | `S`, `M`, `L` | Formula recognition model variant (`PP-FormulaNet_plus-S/M/L`). `S` is fastest; `L` is most accurate. |
 
 #### External Tool Dependencies
-- **No external FFmpeg CLI required**: Unlike classic OpenAI Whisper, `FasterWhisperASREngine` uses PyAV (bundled with `faster-whisper`) to decode audio from video containers (`.mp4`, `.mkv`, etc.) directly in memory. Keyframe extraction is handled natively via OpenCV (`cv2.VideoCapture`). No external system binaries need to be installed.
+- **FFmpeg is optional**: `FasterWhisperASREngine` uses PyAV (bundled with `faster-whisper`) to decode audio from video containers (`.mp4`, `.mkv`, etc.) in memory. Keyframes are grabbed with the `ffmpeg` CLI when it is on `PATH` (or `FFMPEG` points to it), otherwise with OpenCV (`cv2.VideoCapture`). The Docker image installs ffmpeg.
 
 #### Shared Model Singleton (Zero-Redundancy Pipeline)
 `PPStructureV3OCREngine` (Module 3) and `PPStructureV3FigureDetector` (Module 4) share the underlying `_PPStructureV3Singleton` instance in memory:
-1. `ocr.process(keyframe)` runs layout and formula extraction on the image, caching the parsed raw output.
-2. `figures.process(keyframe)` immediately reuses the cached prediction for that keyframe, extracting detected charts, diagrams, and tables at **0 ms duplicate inference cost**.
+1. `ocr.process(keyframe)` runs layout, OCR and formula extraction on the image and caches the parsed output (a small LRU keyed by keyframe path + mtime, shared process-wide and thread-locked).
+2. `figures.process(keyframe)` reuses that cached prediction, so it runs no second inference.
+
+This holds because the orchestrator calls OCR and figure detection **back to back for each slide** (not all OCR first, then all figures), and the LRU keeps several entries so concurrent ingestion jobs do not evict each other's result. Result: one PP-StructureV3 inference per distinct keyframe; repeated slides (dHash within `OCR_REUSE_MAX_HAMMING` bits) need none.
 
 
 
@@ -355,6 +357,6 @@ pytest backend/tests/e2e/
 
 If you process a video offline on a GPU cluster (e.g. Google Colab, Kaggle GPU, or private server), you can export the results directly to the canonical format:
 
-`POST /api/v1/videos/{video_id}/metadata/import` with a canonical JSON payload matching `CanonicalVideoMetadata`.
+`POST /api/v1/videos/{video_id}/metadata/import` with a canonical JSON payload matching `CanonicalVideoMetadata`. This endpoint is admin/dev only: start the backend with `ENABLE_ADMIN_ENDPOINTS=1`, otherwise it returns `403 ADMIN_ENDPOINTS_DISABLED`.
 
-See [api-documentation.md](./api-documentation.md) and [metadata-services-plan.md](../../.gemini/antigravity/brain/24020fed-e8c8-4202-ad82-64e89863a60a/metadata-services-plan.md) for endpoint details.
+See [api-documentation.md](./api-documentation.md#37-video-metadata-endpoints) for endpoint details.

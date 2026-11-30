@@ -30,6 +30,12 @@ COPY requirements*.txt /app/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install -r requirements.txt
 
+# Optional chart_processor dependencies (docker compose build --build-arg INSTALL_CHART_PROCESSOR=1,
+# or INSTALL_CHART_PROCESSOR=1 in the root .env). The package itself is mounted by docker-compose.yml.
+ARG INSTALL_CHART_PROCESSOR=0
+RUN --mount=type=cache,target=/root/.cache/uv \
+    if [ "$INSTALL_CHART_PROCESSOR" = "1" ]; then uv pip install -r requirements-chart.txt; fi
+
 # Copy application source code
 COPY . /app
 

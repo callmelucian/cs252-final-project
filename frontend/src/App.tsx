@@ -1,13 +1,40 @@
-import React, { useState, useEffect, useRef } from 'react';
-import type { VideoItem, ActiveScreen, TimestampEntry, SearchHitItem } from './types';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import type {
+  VideoItem,
+  ActiveScreen,
+  TimestampEntry,
+  SearchHitItem,
+  CorpusFolder,
+  UploadQueueItem,
+  UserProfile,
+  PipelinePreferences,
+  IndexingProgress,
+} from './types';
+import { isSearchable } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
+import { MainHeader } from './components/MainHeader';
 import { VideoList } from './components/VideoList';
-import { VideoSearchLayout } from './components/VideoSearchLayout';
+import { VideoSearchLayout, type ScopeChip } from './components/VideoSearchLayout';
 import { VideoPreview } from './components/VideoPreview';
-import { videoApi, type BackendSegmentSummary } from './services/api';
+import { UploadVideoModal } from './components/UploadVideoModal';
+import { ManageCorpusDrawer } from './components/ManageCorpusDrawer';
+import { LoginPage } from './components/LoginPage';
+import { AuthGateModal } from './components/AuthGateModal';
+import { SettingsModal } from './components/SettingsModal';
+import { ReprocessModal } from './components/ReprocessModal';
+import { mockAuthService } from './services/auth';
+import {
+  videoApi,
+  watchJob,
+  TERMINAL_JOB_STATUSES,
+  type BackendHardwareInfo,
+  type BackendIndexState,
+  type BackendJobStatusResponse,
+  type BackendSegmentSummary,
+  type BackendSystemInfo,
+  type EffortLevel,
+} from './services/api';
 
-// Demo/mock data is only used when explicitly enabled (VITE_USE_MOCK=1); otherwise the
-// UI always reflects the real backend, including its failures.
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
 
 function describeApiError(err: unknown): string {
@@ -45,8 +72,106 @@ function mapBackendSegmentsToEntries(segments: BackendSegmentSummary[]): Timesta
   }));
 }
 
+function formatJobStage(status: BackendJobStatusResponse['status'], pct: number): string {
+  const p = Math.round(pct);
+  switch (status) {
+    case 'queued':
+      return 'Queued for processing';
+    case 'segmenting':
+      return `${p}% Segmenting slides`;
+    case 'visual_indexing':
+      return `${p}% Indexing slide images`;
+    case 'transcribing':
+      return `${p}% Audio transcription`;
+    case 'ocr':
+      return `${p}% OCR indexing`;
+    case 'figure_detection':
+      return `${p}% Detecting figures`;
+    case 'indexing':
+    case 'finalizing':
+      return `${p}% Building search index`;
+    case 'completed':
+      return '100% Indexed & ready';
+    case 'completed_with_errors':
+      return '100% Indexed with errors';
+    case 'failed':
+      return 'Indexing failed';
+    default:
+      return `${p}% Processing`;
+  }
+}
+
+function indexStateFromBackend(state: BackendIndexState): Partial<VideoItem> {
+  return {
+    searchable: state.searchable,
+    indexedModalities: state.indexed_modalities,
+    ocrSlidesIndexed: state.ocr_slides_indexed,
+  };
+}
+
+function progressFromJob(job: BackendJobStatusResponse): IndexingProgress {
+  return {
+    jobStatus: job.status,
+    percent: job.progress_percent,
+    detail: job.detail_message,
+    stages: (job.stages || []).map((st) => ({
+      stage: st.stage,
+      status: st.status,
+      percent: st.progress_percent,
+      done: st.done,
+      total: st.total ?? undefined,
+      unit: st.unit ?? undefined,
+      message: st.message ?? undefined,
+      error: st.error ?? undefined,
+    })),
+    effort: job.effort ?? undefined,
+    cpuThreads: job.cpu_threads?.total,
+  };
+}
+
+/** A video that can be checked for search: searchable on the server (not a local preview). */
+function canSearch(video: VideoItem): boolean {
+  return !video.isLocalOnly && isSearchable(video);
+}
+
+const EFFORT_STORAGE_KEY = 'lectureNav.hardwareEffort';
+
+function loadStoredEffort(): EffortLevel | null {
+  try {
+    return (window.localStorage.getItem(EFFORT_STORAGE_KEY) as EffortLevel | null) || null;
+  } catch {
+    return null;
+  }
+}
+
 export const App: React.FC = () => {
+  const [routePath, setRoutePath] = useState<string>(() => window.location.pathname || '/');
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() =>
+    mockAuthService.getCurrentUser()
+  );
+  const [isAuthGateOpen, setIsAuthGateOpen] = useState<boolean>(
+    () => !mockAuthService.getCurrentUser()
+  );
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
+  const [pipelinePreferences, setPipelinePreferences] = useState<PipelinePreferences>(() =>
+    mockAuthService.getPreferences()
+  );
+
+  const navigate = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setRoutePath(path);
+  };
+
+  useEffect(() => {
+    const onPopState = () => setRoutePath(window.location.pathname || '/');
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('input');
+  const [folders, setFolders] = useState<CorpusFolder[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>(USE_MOCK ? INITIAL_VIDEOS : []);
   const [selectedVideo, setSelectedVideo] = useState<VideoItem | null>(
     videos.length > 0 ? videos[0] : null
@@ -54,92 +179,305 @@ export const App: React.FC = () => {
   const [initialSeekSeconds, setInitialSeekSeconds] = useState<number>(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Collapsible Sidebar & Search Layout States
+  // Sidebar & Search States
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
-  const [searchResults, setSearchResults] = useState<SearchHitItem[]>(USE_MOCK ? INITIAL_SEARCH_HITS : []);
+  const [searchResults, setSearchResults] = useState<SearchHitItem[]>(
+    USE_MOCK ? INITIAL_SEARCH_HITS : []
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
-  // Only the latest search may update the results (older, slower responses are ignored).
+  const [searchWarnings, setSearchWarnings] = useState<string[]>([]);
   const latestSearchId = useRef(0);
+
+  // Hardware effort levels offered by the server, and the one used for new uploads.
+  const [hardware, setHardware] = useState<BackendHardwareInfo | null>(null);
+  const [effort, setEffort] = useState<EffortLevel | null>(loadStoredEffort);
+  // Server pipeline engines, upload limits and storage (Settings, upload modal, sidebar).
+  const [systemInfo, setSystemInfo] = useState<BackendSystemInfo | null>(null);
+
+  const refreshSystemInfo = () => {
+    videoApi
+      .getSystemInfo()
+      .then(setSystemInfo)
+      .catch((err) => console.warn('Server info unavailable:', err));
+  };
+
+  // Upload Modal & Queue States
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
+  const [uploadTargetFolderId, setUploadTargetFolderId] = useState<string>('');
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  // One live progress subscription per video being indexed (video id -> stop function).
+  const jobWatchers = useRef(new Map<string, () => void>());
+
+  const stopWatchingVideo = (videoId: string) => {
+    jobWatchers.current.get(videoId)?.();
+    jobWatchers.current.delete(videoId);
+  };
+
+  useEffect(() => {
+    const watchers = jobWatchers.current;
+    return () => {
+      watchers.forEach((stop) => stop());
+      watchers.clear();
+    };
+  }, []);
+
+  // Re-index dialog target (reprocess / rebuild index)
+  const [reprocessTarget, setReprocessTarget] = useState<VideoItem | null>(null);
+
+  // Manage Corpus Drawer State
+  const [isCorpusDrawerOpen, setIsCorpusDrawerOpen] = useState<boolean>(false);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((current) => (current === msg ? null : current));
-    }, 3000);
+    }, 3200);
   };
 
-  // Initial Load: Fetch video list from backend if available
+  /** Apply a change to a video both in the list and in the open preview. */
+  const patchVideo = (videoId: string, patch: Partial<VideoItem>) => {
+    setVideos((prev) => prev.map((v) => (v.id === videoId ? { ...v, ...patch } : v)));
+    setSelectedVideo((prev) => (prev && prev.id === videoId ? { ...prev, ...patch } : prev));
+  };
+
+  const patchQueueItem = (queueItemId: string | undefined, patch: Partial<UploadQueueItem>) => {
+    if (!queueItemId) return;
+    setUploadQueue((prev) => prev.map((q) => (q.id === queueItemId ? { ...q, ...patch } : q)));
+  };
+
+  /**
+   * Follow a job's per-stage progress live (Server-Sent Events, polling fallback). The video
+   * becomes searchable as soon as its first index is published; the upload queue row (if any)
+   * mirrors the job.
+   */
+  const startWatchingJob = (videoId: string, jobId: string, title: string, queueItemId?: string) => {
+    stopWatchingVideo(videoId);
+    let announcedSearchable = false;
+
+    const stop = watchJob(
+      jobId,
+      async (job) => {
+        const pct = Math.max(0, Math.min(100, job.progress_percent ?? 0));
+        const patch: Partial<VideoItem> = {
+          ...indexStateFromBackend(job),
+          slideCount: job.slide_count,
+          progress: progressFromJob(job),
+          progressPercent: pct,
+          statusDetail: job.detail_message,
+          jobId,
+        };
+        const finished = TERMINAL_JOB_STATUSES.includes(job.status);
+
+        if (!finished) {
+          if (job.searchable && !announcedSearchable) {
+            announcedSearchable = true;
+            showToast(`"${title}" can be searched now — results are partial until indexing finishes.`);
+          }
+          patchVideo(videoId, { ...patch, status: 'processing' });
+          patchQueueItem(queueItemId, {
+            status: 'processing',
+            progressPercent: pct,
+            stageLabel: formatJobStage(job.status, pct),
+            detailMessage: job.detail_message || 'Processing…',
+          });
+          return;
+        }
+
+        jobWatchers.current.delete(videoId);
+        refreshSystemInfo();
+        if (job.status === 'failed') {
+          patchVideo(videoId, { ...patch, status: 'failed', selected: false });
+          patchQueueItem(queueItemId, {
+            status: 'failed',
+            stageLabel: 'Indexing failed',
+            error: job.error || 'Pipeline error',
+          });
+          showToast(`Indexing failed for: ${title}`);
+          return;
+        }
+
+        const extra: Partial<VideoItem> = {};
+        try {
+          const details = await videoApi.getVideoDetails(videoId);
+          extra.entries = mapBackendSegmentsToEntries(details.segments || []);
+          extra.slideCount = details.slide_count;
+          if (details.duration) {
+            extra.durationSecs = Math.floor(details.duration);
+            extra.duration = formatSecondsToTimeString(extra.durationSecs);
+          }
+        } catch (e) {
+          console.warn('Could not fetch segments upon job completion:', e);
+        }
+        patchVideo(videoId, {
+          ...patch,
+          ...extra,
+          status: 'ready',
+          selected: true,
+          progress: undefined,
+          progressPercent: 100,
+        });
+        patchQueueItem(queueItemId, {
+          status: 'completed',
+          progressPercent: 100,
+          stageLabel: formatJobStage(job.status, 100),
+          detailMessage: job.status === 'completed' ? 'Completed' : job.error || 'A stage failed',
+        });
+        showToast(
+          job.status === 'completed'
+            ? `Lecture indexing ready: ${title}`
+            : `"${title}" was indexed with errors (${job.error || 'a stage failed'}); results may be incomplete.`
+        );
+      },
+      () => {
+        // The job no longer exists on the server (video deleted or DB reset).
+        jobWatchers.current.delete(videoId);
+        setUploadQueue((prev) => prev.filter((q) => q.id !== queueItemId && q.jobId !== jobId));
+        setVideos((prev) => prev.filter((v) => !(v.id === videoId && v.status === 'processing')));
+      }
+    );
+    jobWatchers.current.set(videoId, stop);
+  };
+
+  useEffect(() => {
+    videoApi
+      .getHardware()
+      .then((info) => {
+        setHardware(info);
+        // Keep a remembered choice only if the server still offers it.
+        setEffort((current) =>
+          current && info.effort_levels.some((l) => l.level === current) ? current : info.default_effort
+        );
+      })
+      .catch((err) => console.warn('Hardware effort levels unavailable:', err));
+    refreshSystemInfo();
+  }, []);
+
+  const handleEffortChange = (level: EffortLevel) => {
+    setEffort(level);
+    try {
+      window.localStorage.setItem(EFFORT_STORAGE_KEY, level);
+    } catch {
+      /* private mode: the choice just isn't remembered */
+    }
+  };
+
+  // Initial Load: Fetch corpora and videos from backend
   useEffect(() => {
     let isMounted = true;
-    async function loadBackendVideos() {
-      try {
-        const res = await videoApi.listVideos();
-        if (isMounted && res.items && res.items.length > 0) {
-          const loadedVideos: VideoItem[] = res.items.map((item) => ({
-            id: item.video_id,
-            title: item.title,
-            duration: formatSecondsToTimeString(item.duration),
-            durationSecs: item.duration,
-            status: item.status,
-            selected: true,
-            entries: [],
-          }));
+    async function loadInitialData() {
+      const [corporaRes, videosRes] = await Promise.allSettled([
+        videoApi.listCorpora(),
+        videoApi.listVideos(),
+      ]);
 
-          const firstReady = loadedVideos.find((v) => v.status !== 'processing');
-          if (firstReady) {
-            setSelectedVideo(firstReady);
-          } else if (loadedVideos.length > 0) {
-            setSelectedVideo(loadedVideos[0]);
-          }
+      if (!isMounted) return;
 
-          setVideos(loadedVideos);
+      if (corporaRes.status === 'fulfilled' && corporaRes.value.items) {
+        const loadedFolders: CorpusFolder[] = corporaRes.value.items.map((c) => ({
+          id: c.corpus_id,
+          name: c.name,
+          description: c.description,
+          createdAt: c.created_at,
+        }));
+        setFolders(loadedFolders);
+        if (loadedFolders.length > 0) {
+          setUploadTargetFolderId((prev) => prev || loadedFolders[0].id);
         }
-      } catch (err) {
-        console.warn('Backend not currently reachable. Operating in local mode:', err);
+      }
+
+      if (videosRes.status === 'fulfilled' && videosRes.value.items) {
+        const loadedVideos: VideoItem[] = videosRes.value.items.map((item) => ({
+          id: item.video_id,
+          title: item.title,
+          duration: formatSecondsToTimeString(item.duration),
+          durationSecs: item.duration,
+          status: item.status,
+          corpusId: item.corpus_id,
+          slideCount: item.slide_count,
+          selected: item.status === 'ready',
+          entries: [],
+          jobId: item.active_job_id ?? undefined,
+          ...indexStateFromBackend(item),
+        }));
+
+        const firstReady = loadedVideos.find((v) => v.status !== 'processing');
+        if (firstReady) {
+          setSelectedVideo(firstReady);
+        } else if (loadedVideos.length > 0) {
+          setSelectedVideo(loadedVideos[0]);
+        }
+        setVideos(loadedVideos);
+        // Re-attach to jobs still running (e.g. after a page reload).
+        videosRes.value.items
+          .filter((item) => item.active_job_id)
+          .forEach((item) => startWatchingJob(item.video_id, item.active_job_id as string, item.title));
+      } else if (videosRes.status === 'rejected') {
+        console.warn('Backend not currently reachable. Operating in local mode:', videosRes.reason);
       }
     }
-    loadBackendVideos();
+
+    loadInitialData();
     return () => {
       isMounted = false;
     };
   }, []);
 
+  // Compute Scope Chips from selected ready videos
+  const scopeChips = useMemo<ScopeChip[]>(() => {
+    const selectedReady = videos.filter((v) => v.selected && canSearch(v));
+    if (selectedReady.length === 0) return [];
+
+    const folderMap = new Map(folders.map((f) => [f.id, f.name]));
+    const counts = new Map<string, { label: string; count: number }>();
+
+    for (const v of selectedReady) {
+      const hasKnownFolder = v.corpusId && folderMap.has(v.corpusId);
+      const key = hasKnownFolder ? v.corpusId! : '__uncategorized__';
+      const fullName = hasKnownFolder ? folderMap.get(v.corpusId!)! : 'Uncategorized';
+      const shortLabel = fullName.split(' - ')[0] || fullName;
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { label: shortLabel, count: 1 });
+      }
+    }
+
+    return Array.from(counts.entries()).map(([key, val]) => ({
+      key,
+      label: val.label,
+      count: val.count,
+    }));
+  }, [videos, folders]);
+
   // Video List Callbacks
   const handleSelectVideo = async (video: VideoItem) => {
-    if (video.status === 'processing') {
-      showToast(`⏳ "${video.title}" is still being indexed. Preview will be available once indexing finishes.`);
+    if (video.status === 'processing' && !video.searchable) {
+      showToast(`"${video.title}" is still being indexed. Preview will be available once its first index is ready.`);
       return;
     }
     if (video.status === 'failed') {
-      showToast(`❌ Indexing failed for "${video.title}". Please try re-uploading.`);
+      showToast(`Indexing failed for "${video.title}". Use the re-index button to reprocess it.`);
       return;
     }
 
-    setVideos((prev) =>
-      prev.map((v) => ({
-        ...v,
-        selected: v.id === video.id,
-      }))
-    );
-
-    let targetVideo = {
+    let targetVideo: VideoItem = {
       ...video,
-      entries: [], // Reset entries: browsing library without query displays empty state
+      entries: [],
     };
 
-    if (!video.durationSecs) {
+    if (!video.durationSecs && !video.isLocalOnly) {
       try {
         const details = await videoApi.getVideoDetails(video.id);
         targetVideo = {
           ...targetVideo,
           duration: formatSecondsToTimeString(details.duration),
           durationSecs: details.duration,
+          slideCount: details.slide_count,
         };
-        setVideos((prev) =>
-          prev.map((v) => (v.id === video.id ? targetVideo : v))
-        );
+        setVideos((prev) => prev.map((v) => (v.id === video.id ? targetVideo : v)));
       } catch (err) {
         console.warn('Could not fetch video details from backend:', err);
       }
@@ -152,17 +490,42 @@ export const App: React.FC = () => {
   };
 
   const handleToggleCheck = (video: VideoItem) => {
-    if (video.status === 'processing') {
-      showToast(`Cannot select "${video.title}" for search while indexing.`);
+    if (video.isLocalOnly) {
+      showToast(`"${video.title}" is preview-only (backend offline) and cannot be searched.`);
       return;
     }
+    if (!isSearchable(video)) {
+      showToast(
+        video.status === 'failed'
+          ? `Cannot select "${video.title}": indexing failed.`
+          : `Cannot select "${video.title}" yet: nothing is indexed so far.`
+      );
+      return;
+    }
+    const willBeSelected = !video.selected;
+    setVideos((prev) =>
+      prev.map((v) => (v.id === video.id ? { ...v, selected: willBeSelected } : v))
+    );
+  };
+
+  const handleToggleFolderCheck = (folderId: string | null) => {
+    const folderIdSet = new Set(folders.map((f) => f.id));
+    const matchesFolder = (v: VideoItem) =>
+      folderId === null
+        ? !v.corpusId || !folderIdSet.has(v.corpusId)
+        : v.corpusId === folderId;
+
+    const readyInFolder = videos.filter((v) => matchesFolder(v) && canSearch(v));
+    if (readyInFolder.length === 0) return;
+
+    const allChecked = readyInFolder.every((v) => v.selected);
+    const nextState = !allChecked;
+
     setVideos((prev) =>
       prev.map((v) =>
-        v.id === video.id ? { ...v, selected: !v.selected } : v
+        matchesFolder(v) && canSearch(v) ? { ...v, selected: nextState } : v
       )
     );
-    const willBeSelected = !video.selected;
-    showToast(`${willBeSelected ? 'Selected' : 'Deselected'} for search: ${video.title}`);
   };
 
   const handleDeleteVideo = async (video: VideoItem) => {
@@ -171,14 +534,19 @@ export const App: React.FC = () => {
     );
     if (!confirmed) return;
 
-    try {
-      await videoApi.deleteVideo(video.id);
-    } catch (err) {
-      // Keep the video in the list: the backend still has it.
-      console.error('Delete request failed:', err);
-      showToast(`❌ Could not delete "${video.title}": ${describeApiError(err)}`);
-      return;
+    if (!video.isLocalOnly) {
+      try {
+        await videoApi.deleteVideo(video.id);
+      } catch (err) {
+        console.error('Delete request failed:', err);
+        showToast(`Could not delete "${video.title}": ${describeApiError(err)}`);
+        return;
+      }
     }
+    stopWatchingVideo(video.id);
+    setUploadQueue((prev) =>
+      prev.filter((q) => q.videoId !== video.id && (!video.jobId || q.jobId !== video.jobId))
+    );
     setVideos((prev) => prev.filter((v) => v.id !== video.id));
     if (selectedVideo?.id === video.id) {
       setSelectedVideo(null);
@@ -186,39 +554,94 @@ export const App: React.FC = () => {
     showToast(`Removed: ${video.title}`);
   };
 
+  const handleReprocessVideo = async (video: VideoItem, level: EffortLevel | undefined) => {
+    try {
+      const res = await videoApi.reprocessVideo(video.id, level);
+      patchVideo(video.id, {
+        status: 'processing',
+        jobId: res.job_id,
+        progressPercent: 0,
+        progress: undefined,
+      });
+      startWatchingJob(video.id, res.job_id, video.title);
+      showToast(`Reprocessing "${video.title}"${res.effort ? ` at ${res.effort} effort` : ''}…`);
+    } catch (err) {
+      console.error('Reprocess request failed:', err);
+      showToast(`Could not reprocess "${video.title}": ${describeApiError(err)}`);
+    }
+  };
+
+  const handleReindexVideo = async (video: VideoItem) => {
+    try {
+      const res = await videoApi.reindexVideo(video.id);
+      showToast(
+        `Rebuilt the search index of "${video.title}" (${res.segments_indexed} ${
+          res.segments_indexed === 1 ? 'slide' : 'slides'
+        }, ${res.embedding_dim}-d).`
+      );
+    } catch (err) {
+      console.error('Reindex request failed:', err);
+      showToast(`Could not rebuild the index of "${video.title}": ${describeApiError(err)}`);
+    }
+  };
+
   const handleToggleSelectAll = () => {
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter(canSearch);
     const allReadySelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
     const nextState = !allReadySelected;
     setVideos((prev) =>
-      prev.map((v) =>
-        v.status === 'processing' || v.status === 'failed'
-          ? { ...v, selected: false }
-          : { ...v, selected: nextState }
-      )
+      prev.map((v) => (!canSearch(v) ? { ...v, selected: false } : { ...v, selected: nextState }))
     );
-    showToast(nextState ? 'Selected all ready lectures for search' : 'Deselected all lectures');
+    showToast(nextState ? 'Selected all searchable lectures for search' : 'Deselected all lectures');
   };
 
-  const handleUploadVideo = async (file: File) => {
-    const cleanName = file.name.replace(/\.[^/.]+$/, '');
-    const localId = `upload-${Date.now()}`;
+  // Upload Queue Handlers
+  const handleAddFilesToQueue = (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    const newItems: UploadQueueItem[] = files.map((file, idx) => ({
+      id: `q-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      file,
+      title: file.name.replace(/\.[^/.]+$/, ''),
+      sizeBytes: file.size,
+      corpusId: uploadTargetFolderId || undefined,
+      status: 'pending',
+      progressPercent: 0,
+      stageLabel: 'Queued for audio extraction',
+      detailMessage: 'Waiting',
+    }));
+    setUploadQueue((prev) => [...newItems, ...prev]);
+  };
 
+  const handleRemoveQueueItem = (itemId: string) => {
+    setUploadQueue((prev) => prev.filter((q) => q.id !== itemId));
+  };
+
+  const handleChangeUploadFolder = (folderId: string) => {
+    setUploadTargetFolderId(folderId);
+    setUploadQueue((prev) =>
+      prev.map((q) => (q.status === 'pending' ? { ...q, corpusId: folderId || undefined } : q))
+    );
+  };
+
+  const uploadSingleQueueItem = async (item: UploadQueueItem) => {
+    const localId = `upload-${item.id}`;
+    const targetCorpusId = item.corpusId || uploadTargetFolderId || undefined;
+
+    // Extract local duration metadata asynchronously
+    let initialDurationStr = '00:00';
+    let initialSecs = 0;
     const tempVideo = document.createElement('video');
     tempVideo.preload = 'metadata';
-    tempVideo.src = URL.createObjectURL(file);
-
-    let initialDurationStr = 'Processing...';
-    let initialSecs = 0;
-
+    const blobUrl = URL.createObjectURL(item.file);
+    tempVideo.src = blobUrl;
     tempVideo.onloadedmetadata = () => {
-      URL.revokeObjectURL(tempVideo.src);
+      URL.revokeObjectURL(blobUrl);
       const totalSecs = Math.floor(tempVideo.duration);
       initialDurationStr = formatSecondsToTimeString(totalSecs);
       initialSecs = totalSecs;
       setVideos((prev) =>
         prev.map((v) =>
-          v.id === localId
+          v.id === localId || (item.videoId && v.id === item.videoId)
             ? { ...v, duration: initialDurationStr, durationSecs: initialSecs }
             : v
         )
@@ -227,104 +650,266 @@ export const App: React.FC = () => {
 
     const newVideo: VideoItem = {
       id: localId,
-      title: cleanName,
-      duration: initialDurationStr,
-      file,
-      selected: true,
+      title: item.title,
+      duration: 'Indexing…',
+      file: item.file,
+      sizeBytes: item.sizeBytes,
+      corpusId: targetCorpusId,
+      selected: false,
       status: 'processing',
+      progressPercent: 5,
       entries: [],
     };
 
     setVideos((prev) => [newVideo, ...prev]);
-    showToast(`Uploading: ${cleanName}`);
+    setUploadQueue((prev) =>
+      prev.map((q) =>
+        q.id === item.id
+          ? {
+              ...q,
+              status: 'uploading',
+              progressPercent: 8,
+              stageLabel: 'Uploading video…',
+              detailMessage: 'Sending to server',
+            }
+          : q
+      )
+    );
 
     try {
-      const uploadRes = await videoApi.uploadVideo(file, cleanName, 'basic');
+      const uploadRes = await videoApi.uploadVideo(item.file, item.title, targetCorpusId, effort ?? undefined);
       const assignedId = uploadRes.video_id || localId;
       const jobId = uploadRes.job_id;
 
       setVideos((prev) =>
         prev.map((v) =>
           v.id === localId
-            ? { ...v, id: assignedId, jobId, status: 'processing' }
+            ? { ...v, id: assignedId, jobId, status: 'processing', progressPercent: 12 }
             : v
         )
       );
-      if (selectedVideo?.id === localId) {
-        setSelectedVideo((prev) => (prev ? { ...prev, id: assignedId, jobId, status: 'processing' } : null));
-      }
-      showToast(`Uploaded to server. Indexing initiated...`);
+
+      setUploadQueue((prev) =>
+        prev.map((q) =>
+          q.id === item.id
+            ? {
+                ...q,
+                videoId: assignedId,
+                jobId,
+                status: 'processing',
+                progressPercent: 12,
+                stageLabel: '12% Indexing started',
+                detailMessage: 'Audio + OCR pipeline',
+              }
+            : q
+        )
+      );
 
       if (jobId) {
-        const intervalId = window.setInterval(async () => {
-          try {
-            const statusRes = await videoApi.getJobStatus(jobId);
-            if (statusRes.status === 'completed') {
-              window.clearInterval(intervalId);
-
-              let fetchedEntries: TimestampEntry[] = [];
-              let durationSecs = initialSecs;
-              let durationStr = initialDurationStr;
-
-              try {
-                const details = await videoApi.getVideoDetails(assignedId);
-                fetchedEntries = mapBackendSegmentsToEntries(details.segments || []);
-                if (details.duration) {
-                  durationSecs = Math.floor(details.duration);
-                  durationStr = formatSecondsToTimeString(durationSecs);
-                }
-              } catch (e) {
-                console.warn('Could not fetch segments immediately upon job completion:', e);
-              }
-
-              setVideos((prev) =>
-                prev.map((v) =>
-                  v.id === assignedId
-                    ? {
-                        ...v,
-                        status: 'ready',
-                        selected: true,
-                        entries: fetchedEntries,
-                        duration: durationStr,
-                        durationSecs,
-                      }
-                    : v
-                )
-              );
-              if (selectedVideo?.id === assignedId || selectedVideo?.id === localId) {
-                setSelectedVideo((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        id: assignedId,
-                        status: 'ready',
-                        selected: true,
-                        entries: fetchedEntries,
-                        duration: durationStr,
-                        durationSecs,
-                      }
-                    : null
-                );
-              }
-              showToast(`Lecture indexing ready: ${cleanName}`);
-            } else if (statusRes.status === 'failed') {
-              window.clearInterval(intervalId);
-              setVideos((prev) =>
-                prev.map((v) => (v.id === assignedId ? { ...v, status: 'failed' } : v))
-              );
-              showToast(`Indexing failed for: ${cleanName}`);
-            }
-          } catch (e) {
-            // Keep polling
-          }
-        }, 2000);
+        startWatchingJob(assignedId, jobId, item.title, item.id);
       }
     } catch (err) {
-      console.warn('Backend upload failed or offline. Retaining local video mode:', err);
+      const httpStatus = (err as { response?: { status?: number } })?.response?.status;
+      const isBackendOffline = !httpStatus || httpStatus >= 500;
+
+      if (isBackendOffline) {
+        console.warn('Backend unreachable — keeping local file for preview-only mode:', err);
+        setVideos((prev) =>
+          prev.map((v) =>
+            v.id === localId
+              ? {
+                  ...v,
+                  status: 'ready',
+                  isLocalOnly: true,
+                  selected: false,
+                  progressPercent: undefined,
+                  duration: v.durationSecs ? v.duration : initialDurationStr,
+                }
+              : v
+          )
+        );
+        setUploadQueue((prev) =>
+          prev.map((q) =>
+            q.id === item.id
+              ? {
+                  ...q,
+                  videoId: localId,
+                  status: 'completed',
+                  progressPercent: 100,
+                  stageLabel: 'Local preview ready',
+                  detailMessage: 'Backend offline (preview only)',
+                }
+              : q
+          )
+        );
+        showToast(`Backend offline — "${item.title}" added for preview only (search disabled).`);
+        return;
+      }
+
+      const errMsg = describeApiError(err);
+      console.warn('Upload failed:', err);
       setVideos((prev) =>
-        prev.map((v) => (v.id === localId ? { ...v, status: 'ready', selected: true } : v))
+        prev.map((v) => (v.id === localId ? { ...v, status: 'failed' } : v))
       );
+      setUploadQueue((prev) =>
+        prev.map((q) =>
+          q.id === item.id
+            ? {
+                ...q,
+                status: 'failed',
+                stageLabel: 'Upload failed',
+                error: errMsg,
+              }
+            : q
+        )
+      );
+      showToast(`Upload failed for "${item.title}": ${errMsg}`);
     }
+  };
+
+  const handleStartIndexing = () => {
+    const pendingItems = uploadQueue.filter((q) => q.status === 'pending');
+    if (pendingItems.length === 0) return;
+    showToast(`Starting indexing for ${pendingItems.length} ${pendingItems.length === 1 ? 'lecture' : 'lectures'}…`);
+    pendingItems.forEach((item) => {
+      void uploadSingleQueueItem(item);
+    });
+  };
+
+  // Manage Corpus Drawer Handlers
+  const handleCreateFolder = async (name: string) => {
+    try {
+      const created = await videoApi.createCorpus(name);
+      const newFolder: CorpusFolder = {
+        id: created.corpus_id,
+        name: created.name,
+        description: created.description,
+        createdAt: created.created_at,
+      };
+      setFolders((prev) => [...prev, newFolder]);
+      setUploadTargetFolderId((prev) => prev || newFolder.id);
+      showToast(`Created corpus folder: ${newFolder.name}`);
+    } catch (err) {
+      console.error('Failed to create corpus folder:', err);
+      showToast(`Could not create folder: ${describeApiError(err)}`);
+    }
+  };
+
+  const handleRenameFolder = async (folderId: string, newName: string) => {
+    try {
+      const updated = await videoApi.updateCorpus(folderId, { name: newName });
+      setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, name: updated.name } : f)));
+      showToast(`Renamed folder to "${updated.name}"`);
+    } catch (err) {
+      console.error('Failed to rename corpus folder:', err);
+      showToast(`Could not rename folder: ${describeApiError(err)}`);
+    }
+  };
+
+  const handleDeleteFolder = async (folderId: string) => {
+    const folder = folders.find((f) => f.id === folderId);
+    const confirmed = window.confirm(
+      `Remove folder "${folder?.name || folderId}"? Videos inside will move to Uncategorized.`
+    );
+    if (!confirmed) return;
+
+    try {
+      await videoApi.deleteCorpus(folderId);
+    } catch (err) {
+      console.error('Failed to delete corpus folder:', err);
+      showToast(`Could not remove folder: ${describeApiError(err)}`);
+      return;
+    }
+    setFolders((prev) => prev.filter((f) => f.id !== folderId));
+    setVideos((prev) =>
+      prev.map((v) => (v.corpusId === folderId ? { ...v, corpusId: undefined } : v))
+    );
+    if (uploadTargetFolderId === folderId) {
+      setUploadTargetFolderId('');
+    }
+    showToast(`Removed folder "${folder?.name || ''}"`);
+  };
+
+  const handleMergeFolder = async (sourceFolderId: string, targetFolderId: string) => {
+    const source = folders.find((f) => f.id === sourceFolderId);
+    const target = folders.find((f) => f.id === targetFolderId);
+    try {
+      await videoApi.mergeCorpus(sourceFolderId, targetFolderId);
+    } catch (err) {
+      console.error('Failed to merge corpus folders:', err);
+      showToast(`Could not merge folders: ${describeApiError(err)}`);
+      return;
+    }
+    setVideos((prev) =>
+      prev.map((v) => (v.corpusId === sourceFolderId ? { ...v, corpusId: targetFolderId } : v))
+    );
+    setFolders((prev) => prev.filter((f) => f.id !== sourceFolderId));
+    if (uploadTargetFolderId === sourceFolderId) {
+      setUploadTargetFolderId(targetFolderId);
+    }
+    showToast(`Merged "${source?.name}" into "${target?.name}"`);
+  };
+
+  const handleBulkMoveVideos = async (sourceFolderId: string | null, targetFolderId: string | null) => {
+    const folderIdSet = new Set(folders.map((f) => f.id));
+    const inSource = (v: VideoItem) =>
+      sourceFolderId === null ? !v.corpusId || !folderIdSet.has(v.corpusId) : v.corpusId === sourceFolderId;
+    const toMove = videos.filter((v) => inSource(v) && !v.isLocalOnly && !v.id.startsWith('upload-'));
+    const localOnly = videos.filter((v) => inSource(v) && v.isLocalOnly);
+    if (toMove.length === 0 && localOnly.length === 0) {
+      showToast('No lectures to move in this folder');
+      return;
+    }
+
+    let movedIds = new Set<string>();
+    if (toMove.length > 0) {
+      try {
+        const res = await videoApi.moveVideos(
+          toMove.map((v) => v.id),
+          targetFolderId
+        );
+        const missing = new Set(res.not_found);
+        movedIds = new Set(toMove.map((v) => v.id).filter((id) => !missing.has(id)));
+      } catch (err) {
+        console.error('Failed to move lectures:', err);
+        showToast(`Could not move lectures: ${describeApiError(err)}`);
+        return;
+      }
+    }
+    // Preview-only videos (backend offline) only live in this browser: move them locally.
+    localOnly.forEach((v) => movedIds.add(v.id));
+    setVideos((prev) =>
+      prev.map((v) => (movedIds.has(v.id) ? { ...v, corpusId: targetFolderId || undefined } : v))
+    );
+    showToast(`Moved ${movedIds.size} ${movedIds.size === 1 ? 'lecture' : 'lectures'} to target folder`);
+  };
+
+  const handleExportFolder = (folderId: string | null, folderName: string) => {
+    const folderIdSet = new Set(folders.map((f) => f.id));
+    const items = videos.filter((v) =>
+      folderId === null
+        ? !v.corpusId || !folderIdSet.has(v.corpusId)
+        : v.corpusId === folderId
+    );
+    const payload = {
+      folder: folderName,
+      exported_at: new Date().toISOString(),
+      video_count: items.length,
+      videos: items.map((v) => ({
+        video_id: v.id,
+        title: v.title,
+        duration: v.duration,
+        status: v.status,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${folderName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-corpus.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${folderName} metadata`);
   };
 
   // Search Engine Callbacks
@@ -332,25 +917,40 @@ export const App: React.FC = () => {
     setSearchQuery(queryText);
     setSearchError(null);
 
-    const readyVideos = videos.filter((v) => v.status !== 'processing' && v.status !== 'failed');
+    const readyVideos = videos.filter(canSearch);
     if (readyVideos.length === 0) {
-      showToast('⚠️ No indexed lectures available yet. Please upload a video first.');
+      showToast('No indexed lectures available yet. Preview-only videos cannot be searched.');
       setSearchResults([]);
+      setSearchWarnings([]);
       return;
     }
 
-    const targetVideo =
-      (selectedVideo && selectedVideo.status !== 'processing' ? selectedVideo : null) ||
-      readyVideos.find((v) => v.selected) ||
-      readyVideos[0];
+    const checkedReadyVideos = readyVideos.filter((v) => v.selected);
+    if (checkedReadyVideos.length === 0) {
+      showToast('Select at least one lecture in the sidebar to define your search scope.');
+      setSearchResults([]);
+      setSearchWarnings([]);
+      return;
+    }
 
-    const targetVideoId = targetVideo.id;
+    const target =
+      checkedReadyVideos.length === 1
+        ? ({ type: 'video', id: checkedReadyVideos[0].id } as const)
+        : ({ type: 'videos', ids: checkedReadyVideos.map((v) => v.id) } as const);
+
     const searchId = ++latestSearchId.current;
     setIsSearching(true);
 
     try {
-      const searchRes = await videoApi.search(queryText, targetVideoId, 'video', 5, 0.4);
-      if (searchId !== latestSearchId.current) return; // a newer search has started
+      const searchRes = await videoApi.search(
+        queryText,
+        target,
+        pipelinePreferences.maxResults,
+        0.4,
+        pipelinePreferences.enableVerification
+      );
+      if (searchId !== latestSearchId.current) return;
+
       const mappedHits: SearchHitItem[] = searchRes.hits.map((h) => ({
         hitRank: h.hit_rank,
         videoId: h.video_id,
@@ -366,42 +966,44 @@ export const App: React.FC = () => {
           slideSnippet: h.slide_snippet,
           speechSnippet: h.speech_snippet,
         },
+        partialIndex: h.partial_index,
+        indexedModalities: h.indexed_modalities,
       }));
 
       setSearchResults(mappedHits);
+      setSearchWarnings(searchRes.warnings || []);
+      const partialNote = mappedHits.some((h) => h.partialIndex) ? ' (partial index — still indexing)' : '';
       showToast(
         mappedHits.length > 0
-          ? `Search completed: ${mappedHits.length} matching moments found.`
+          ? `Found ${mappedHits.length} matching ${mappedHits.length === 1 ? 'moment' : 'moments'}${partialNote}.`
           : 'No matching moments found.'
       );
     } catch (err) {
-      if (searchId !== latestSearchId.current) return; // a newer search has started
+      if (searchId !== latestSearchId.current) return;
       if (USE_MOCK) {
-        console.warn('Backend search unavailable. Filtering mock hits (VITE_USE_MOCK=1):', err);
         const lower = queryText.toLowerCase();
         const filtered = INITIAL_SEARCH_HITS.filter(
           (hit) =>
-            hit.videoTitle.toLowerCase().includes(lower) || hit.reason.toLowerCase().includes(lower)
+            hit.videoTitle.toLowerCase().includes(lower) ||
+            hit.reason.toLowerCase().includes(lower)
         );
         setSearchResults(filtered);
-        showToast(`[Mock mode] ${filtered.length} mock moments.`);
         return;
       }
       const message = describeApiError(err);
       console.error('Search request failed:', err);
       setSearchResults([]);
+      setSearchWarnings([]);
       setSearchError(message);
-      showToast(`❌ Search failed: ${message}`);
+      showToast(`Search failed: ${message}`);
     } finally {
       if (searchId === latestSearchId.current) setIsSearching(false);
     }
   };
 
   const handleSelectSearchResult = async (hit: SearchHitItem) => {
-    // Locate the video in the videos list
-    let target = videos.find((v) => v.id === hit.videoId || v.title === hit.videoTitle);
+    const target = videos.find((v) => v.id === hit.videoId || v.title === hit.videoTitle);
 
-    // Strictly filter searchResults to matched moments belonging to THIS video only!
     const matchingHitsForThisVideo = searchResults
       .filter((h) => h.videoId === hit.videoId || h.videoTitle === hit.videoTitle)
       .sort((a, b) => a.timestamp - b.timestamp);
@@ -415,13 +1017,16 @@ export const App: React.FC = () => {
         endSeconds: h.endTimestamp,
         endTimestamp: h.endTimestamp ? formatSecondsToTimeString(h.endTimestamp) : undefined,
         confidence: confPct,
-        text: h.reason || (h.evidence?.speechSnippet || h.evidence?.slideSnippet || 'Matched query moment'),
+        text:
+          h.reason ||
+          h.evidence?.speechSnippet ||
+          h.evidence?.slideSnippet ||
+          'Matched query moment',
         thumbnailUrl: h.keyframeThumbnailUrl,
         evidence: h.evidence,
       };
     });
 
-    // If target has no duration, attempt to fetch details for duration
     let durationSecs = target?.durationSecs;
     let durationStr = target?.duration;
     if (!durationSecs && target) {
@@ -464,44 +1069,182 @@ export const App: React.FC = () => {
     showToast(`Jumped to [${formatSecondsToTimeString(hit.timestamp)}]: ${hit.videoTitle}`);
   };
 
+  const requireAuth = (actionLabel: string): boolean => {
+    if (currentUser) return true;
+    setIsAuthGateOpen(true);
+    showToast(`Sign in required to ${actionLabel}.`);
+    return false;
+  };
+
+  const handleLoginSuccess = (user: UserProfile) => {
+    setCurrentUser(user);
+    setIsAuthGateOpen(false);
+    navigate('/');
+    showToast(`Signed in as ${user.name}`);
+  };
+
+  const handleLogout = () => {
+    mockAuthService.logout();
+    setCurrentUser(null);
+    setIsSettingsModalOpen(false);
+    setIsCorpusDrawerOpen(false);
+    setIsUploadModalOpen(false);
+    setIsAuthGateOpen(true);
+    showToast('Signed out of workspace');
+  };
+
+  const handleSavePreferences = (prefs: PipelinePreferences, nextEffort: EffortLevel | null) => {
+    const saved = mockAuthService.savePreferences(prefs);
+    setPipelinePreferences(saved);
+    if (nextEffort && nextEffort !== effort) handleEffortChange(nextEffort);
+    showToast('Saved search & indexing preferences');
+  };
+
+  if (routePath === '/login') {
+    return (
+      <>
+        {toastMessage && <div className="toast-notice">{toastMessage}</div>}
+        <LoginPage
+          onLoginSuccess={handleLoginSuccess}
+          onExplorePreview={() => {
+            setIsAuthGateOpen(false);
+            navigate('/');
+          }}
+        />
+      </>
+    );
+  }
+
   return (
     <>
-      {/* Toast Notification */}
       {toastMessage && <div className="toast-notice">{toastMessage}</div>}
 
-      {/* Screen Routing */}
       {activeScreen === 'input' || !selectedVideo ? (
         <div
-          className="desktop-input-layout"
-          data-node-id="1:6"
-          data-name="Desktop - Input Layout"
+          className="app-workspace-shell"
+          data-node-id="176:630"
+          data-name="Html → Body"
         >
-          {/* Header Title (Node 27:7) */}
-          <h1 className="header-title" data-node-id="27:7">
-            Lecture Segmentation Tool
-          </h1>
+          <MainHeader
+            isAuthenticated={Boolean(currentUser)}
+            onOpenManageCorpus={() => {
+              if (requireAuth('manage corpus folders')) {
+                setIsCorpusDrawerOpen(true);
+              }
+            }}
+            onOpenSettings={() => {
+              refreshSystemInfo();
+              setIsSettingsModalOpen(true);
+            }}
+            onGoToLogin={() => navigate('/login')}
+          />
 
-          <div className="layout-content">
+          <div className="workspace-main-body" data-node-id="176:665">
             <VideoList
               videos={videos}
+              folders={folders}
+              activeVideoId={selectedVideo?.id}
               isCollapsed={isSidebarCollapsed}
               onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+              onOpenUploadModal={() => {
+                if (requireAuth('upload lecture videos')) {
+                  setIsUploadModalOpen(true);
+                }
+              }}
               onSelectVideo={handleSelectVideo}
               onToggleCheck={handleToggleCheck}
-              onDeleteVideo={handleDeleteVideo}
+              onToggleFolderCheck={handleToggleFolderCheck}
+              onDeleteVideo={(video) => {
+                if (requireAuth('delete lecture videos')) {
+                  void handleDeleteVideo(video);
+                }
+              }}
+              onReprocessVideo={(video) => {
+                if (requireAuth('re-index lecture videos')) {
+                  setReprocessTarget(video);
+                }
+              }}
               onToggleSelectAll={handleToggleSelectAll}
-              onUploadVideo={handleUploadVideo}
+              storage={systemInfo?.storage ?? null}
             />
+
             <VideoSearchLayout
-              isSidebarCollapsed={isSidebarCollapsed}
               results={searchResults}
+              videos={videos}
+              folders={folders}
+              scopeChips={scopeChips}
               query={searchQuery}
               errorMessage={searchError}
+              warnings={searchWarnings}
               isSearching={isSearching}
               onSearch={handleSearch}
               onSelectResult={handleSelectSearchResult}
             />
           </div>
+
+          <UploadVideoModal
+            isOpen={isUploadModalOpen}
+            folders={folders}
+            selectedFolderId={uploadTargetFolderId}
+            queue={uploadQueue}
+            onChangeFolderId={handleChangeUploadFolder}
+            onAddFiles={handleAddFilesToQueue}
+            onRemoveQueueItem={handleRemoveQueueItem}
+            onStartIndexing={handleStartIndexing}
+            onClose={() => setIsUploadModalOpen(false)}
+            hardware={hardware}
+            effort={effort}
+            onEffortChange={handleEffortChange}
+            maxUploadBytes={systemInfo?.max_upload_bytes}
+          />
+
+          <ReprocessModal
+            video={reprocessTarget}
+            hardware={hardware}
+            defaultEffort={effort}
+            onReprocess={handleReprocessVideo}
+            onReindex={handleReindexVideo}
+            onClose={() => setReprocessTarget(null)}
+          />
+
+          <ManageCorpusDrawer
+            isOpen={isCorpusDrawerOpen}
+            folders={folders}
+            videos={videos}
+            onCreateFolder={handleCreateFolder}
+            onRenameFolder={handleRenameFolder}
+            onDeleteFolder={handleDeleteFolder}
+            onMergeFolder={handleMergeFolder}
+            onBulkMoveVideos={handleBulkMoveVideos}
+            onExportFolder={handleExportFolder}
+            onClose={() => setIsCorpusDrawerOpen(false)}
+          />
+
+          <SettingsModal
+            isOpen={isSettingsModalOpen}
+            user={currentUser}
+            videos={videos}
+            preferences={pipelinePreferences}
+            hardware={hardware}
+            effort={effort}
+            systemInfo={systemInfo}
+            onSavePreferences={handleSavePreferences}
+            onLogout={handleLogout}
+            onGoToLogin={() => {
+              setIsSettingsModalOpen(false);
+              navigate('/login');
+            }}
+            onClose={() => setIsSettingsModalOpen(false)}
+          />
+
+          <AuthGateModal
+            isOpen={!currentUser && isAuthGateOpen}
+            onGoToLogin={() => navigate('/login')}
+            onExplorePreview={() => {
+              setIsAuthGateOpen(false);
+              showToast('Exploring in read-only preview mode');
+            }}
+          />
         </div>
       ) : (
         <VideoPreview

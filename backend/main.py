@@ -1,6 +1,8 @@
 import asyncio
 import logging
+import os
 import time
+from typing import List
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
@@ -9,7 +11,7 @@ load_dotenv()
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import videos, corpora, jobs, search, media, metadata
+from app.routers import videos, corpora, jobs, search, media, metadata, system
 from app.core.database import Base, engine, run_schema_migrations
 from app.core.logging_config import setup_logging
 import app.models  # Ensure models are loaded for table creation
@@ -61,10 +63,22 @@ async def monitor_requests(request: Request, call_next):
         raise
 
 
+DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://localhost:5173"
+
+
+def cors_origins() -> List[str]:
+    """CORS_ORIGINS: comma-separated allowed browser origins ("*" allows any origin)."""
+    raw = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+
+_origins = cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_origins,
+    # Browsers reject credentialed requests to a wildcard origin; only allow them for
+    # an explicit list. The UI uses no cookies/auth, so this is never required.
+    allow_credentials="*" not in _origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -76,6 +90,7 @@ app.include_router(jobs.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(media.router, prefix="/api/v1")
 app.include_router(metadata.router, prefix="/api/v1")
+app.include_router(system.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():

@@ -1,8 +1,10 @@
-from pathlib import Path
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import UPLOADS_DIR, get_db
+from app.core.paths import resolve_stored_path
 from app.models.db_models import VideoModel
 from app.schemas.metadata import (
     VideoStreamMetadata,
@@ -40,7 +42,7 @@ def extract_stream_metadata(video_id: str, db: Session = Depends(get_db)):
             detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
         )
 
-    file_path = Path(video.file_path) if video.file_path else None
+    file_path = resolve_stored_path(video.file_path, UPLOADS_DIR)
     if not file_path or not file_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -61,12 +63,28 @@ def extract_stream_metadata(video_id: str, db: Session = Depends(get_db)):
 def export_canonical_metadata(video_id: str, db: Session = Depends(get_db)):
     return MetadataService.export_canonical_metadata(db=db, video_id=video_id)
 
+def require_admin_endpoints() -> None:
+    """Admin/dev-only endpoints are off unless ENABLE_ADMIN_ENDPOINTS=1 (no user auth exists)."""
+    if os.getenv("ENABLE_ADMIN_ENDPOINTS", "0").strip().lower() not in ("1", "true", "yes"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ADMIN_ENDPOINTS_DISABLED",
+                "message": "This endpoint is disabled. Set ENABLE_ADMIN_ENDPOINTS=1 on the backend to use it.",
+            },
+        )
+
+
 @router.post(
     "/{video_id}/metadata/import",
     response_model=MetadataImportResponse,
     status_code=status.HTTP_200_OK,
     summary="Import Canonical Video Metadata",
-    description="Ingests an offline-generated canonical metadata.json into SQLite and rebuilds search indices. (Warning: should not be used in normal runtime circumstances).",
+    description=(
+        "Ingests an offline-generated canonical metadata.json into SQLite and rebuilds search indices. "
+        "Admin/dev only: returns 403 ADMIN_ENDPOINTS_DISABLED unless ENABLE_ADMIN_ENDPOINTS=1."
+    ),
+    dependencies=[Depends(require_admin_endpoints)],
 )
 def import_canonical_metadata(
     video_id: str,

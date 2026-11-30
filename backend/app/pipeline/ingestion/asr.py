@@ -10,7 +10,7 @@ import threading
 import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, List, Optional, Union
+from typing import Any, Callable, List, Optional, Union
 import numpy as np
 
 from app.pipeline.base import BasePipelineStage
@@ -99,10 +99,10 @@ MOCK_SPEECH_DATA = [
 def resolve_asr_device(requested: Optional[str] = None) -> str:
     """
     Resolve computation device for faster-whisper.
-    Defaults to ASR_DEVICE env var or 'cpu'.
+    Defaults to ASR_DEVICE env var or 'cuda'.
     Gracefully falls back to 'cpu' if 'cuda'/'gpu' is requested but unavailable.
     """
-    dev = (requested or os.getenv("ASR_DEVICE", "cpu")).strip().lower()
+    dev = (requested or os.getenv("ASR_DEVICE", "cuda")).strip().lower()
     if dev in ("gpu", "cuda"):
         try:
             import ctranslate2
@@ -189,16 +189,24 @@ class FasterWhisperASREngine(BaseASREngine):
         self._model_size = (model_size or os.getenv("ASR_MODEL", "small")).strip()
         self._device = resolve_asr_device(device)
         self._model: Any = None
+        self._cpu_threads: Optional[int] = None  # CPU threads the loaded model uses (None: library default)
 
-    def _ensure_model(self) -> None:
-        if self._model is not None:
-            return
+    def _ensure_model(self, cpu_threads: Optional[int] = None) -> Any:
+        """Load the model, or reload it on CPU when a job asks for another thread count
+        (hardware effort level; CTranslate2 fixes the thread count at model creation)."""
+        want = cpu_threads if (cpu_threads and self._device == "cpu") else None
+        model = self._model
+        if model is not None and (want is None or want == self._cpu_threads):
+            return model
         # Two ingestion jobs can reach this at once; load the model only once.
         with _MODEL_LOAD_LOCK:
-            if self._model is None:
-                self._load_model()
+            if self._model is None or (want is not None and want != self._cpu_threads):
+                if self._model is not None:
+                    logger.info("Reloading faster-whisper with %d CPU threads (hardware effort changed).", want)
+                self._load_model(want)
+            return self._model
 
-    def _load_model(self) -> None:
+    def _load_model(self, cpu_threads: Optional[int] = None) -> None:
 
         # Preload PyTorch CUDA dynamic libraries and ensure Linux site-packages CUDA dirs are discoverable
         if self._device == "cuda":
@@ -233,12 +241,15 @@ class FasterWhisperASREngine(BaseASREngine):
             self._device,
             compute_type,
         )
+        thread_kwargs = {"cpu_threads": cpu_threads} if cpu_threads else {}
         try:
             self._model = WhisperModel(
                 self._model_size,
                 device=self._device,
                 compute_type=compute_type,
+                **(thread_kwargs if self._device == "cpu" else {}),
             )
+            self._cpu_threads = cpu_threads if self._device == "cpu" else None
         except Exception as exc:
             if self._device == "cuda":
                 logger.warning(
@@ -250,7 +261,9 @@ class FasterWhisperASREngine(BaseASREngine):
                     self._model_size,
                     device="cpu",
                     compute_type="int8",
+                    **thread_kwargs,
                 )
+                self._cpu_threads = cpu_threads
             else:
                 raise
 
@@ -258,8 +271,12 @@ class FasterWhisperASREngine(BaseASREngine):
         self,
         audio_input: Union[str, Path, np.ndarray],
         language: Optional[str] = None,
+        progress_callback: Optional[Callable[[float, Optional[float]], None]] = None,
+        cpu_threads: Optional[int] = None,
     ) -> ASRResultRecord:
-        self._ensure_model()
+        """progress_callback(seconds_transcribed, total_seconds) is called per transcribed segment.
+        cpu_threads: CPU threads for this job (hardware effort level); reloads the model if it differs."""
+        model = self._ensure_model(cpu_threads)
 
         audio_target = str(audio_input) if isinstance(audio_input, (str, Path)) else audio_input
 
@@ -271,7 +288,7 @@ class FasterWhisperASREngine(BaseASREngine):
         beam_size = int(os.getenv("ASR_BEAM_SIZE", "1"))
         vad_filter = os.getenv("ASR_VAD_FILTER", "1").lower() in ("1", "true", "yes")
 
-        segments_iter, info = self._model.transcribe(
+        segments_iter, info = model.transcribe(
             audio_target,
             word_timestamps=True,
             language=target_lang,
@@ -282,7 +299,10 @@ class FasterWhisperASREngine(BaseASREngine):
         words: List[TimedWordRecord] = []
         text_parts: List[str] = []
 
+        total_s = float(getattr(info, "duration", 0.0) or 0.0) or None
         for segment in segments_iter:
+            if progress_callback is not None:
+                progress_callback(float(segment.end), total_s)
             txt = segment.text.strip()
             if txt:
                 text_parts.append(txt)

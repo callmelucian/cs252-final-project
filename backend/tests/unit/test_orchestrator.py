@@ -25,7 +25,8 @@ from app.schemas.pipeline import (
 )
 
 
-def test_orchestrator_initialization_defaults():
+def test_orchestrator_initialization_defaults(monkeypatch):
+    monkeypatch.delenv("USE_CHART_PROCESSOR", raising=False)
     orch = PipelineOrchestrator()
     assert isinstance(orch.segmenter, DefaultVisualSegmenter)
     assert isinstance(orch.asr, DefaultASREngine)

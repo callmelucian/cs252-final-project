@@ -3,27 +3,51 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        INSTALL_CHART_PROCESSOR: ${INSTALL_CHART_PROCESSOR:-0}
     container_name: lecture_nav_backend
     ports:
       - "8000:8000"
+    # Defaults mirror backend/.env.example; override any of them from a root .env file
+    # or the shell. Pipeline stages default to the lightweight mock engines (USE_REAL_*=0)
+    # so the stack starts without the ML models; set USE_REAL_*=1 for real ingestion.
     environment:
       - PYTHONUNBUFFERED=1
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - MAX_UPLOAD_BYTES=${MAX_UPLOAD_BYTES:-1073741824}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      - ENABLE_ADMIN_ENDPOINTS=${ENABLE_ADMIN_ENDPOINTS:-0}
       - USE_REAL_SEGMENTER=${USE_REAL_SEGMENTER:-0}
       - USE_REAL_ASR=${USE_REAL_ASR:-0}
       - USE_REAL_OCR=${USE_REAL_OCR:-0}
       - USE_REAL_EMBEDDER=${USE_REAL_EMBEDDER:-0}
       - USE_REAL_VERIFIER=${USE_REAL_VERIFIER:-0}
-      - ASR_MODEL=${ASR_MODEL:-small.en}
+      - SEGMENTER_THRESHOLD=${SEGMENTER_THRESHOLD:-8.0}
+      - ASR_MODEL=${ASR_MODEL:-small}
       - ASR_DEVICE=${ASR_DEVICE:-cuda}
       - ASR_BEAM_SIZE=${ASR_BEAM_SIZE:-1}
       - ASR_VAD_FILTER=${ASR_VAD_FILTER:-1}
+      - ASR_LANGUAGE=${ASR_LANGUAGE:-en}
       - OCR_DEVICE=${OCR_DEVICE:-cuda}
+      - OCR_FORMULA_MODEL=${OCR_FORMULA_MODEL:-S}
       - PADDLE_PDX_CACHE_HOME=/app/cache/paddlex
       - EMBEDDER_MODEL=${EMBEDDER_MODEL:-google/siglip2-base-patch16-224}
       - EMBEDDING_DIM=${EMBEDDING_DIM:-768}
+      - HARDWARE_EFFORT=${HARDWARE_EFFORT:-balanced}
+      - HARDWARE_CPU_COUNT=${HARDWARE_CPU_COUNT:-}
+      # Hugging Face models (SigLIP2, chart extractors) are cached in the persisted cache volume.
+      - HF_HOME=/app/cache/huggingface
+      # Team chart_processor (mounted below); needs INSTALL_CHART_PROCESSOR=1 at build time.
+      - USE_CHART_PROCESSOR=${USE_CHART_PROCESSOR:-0}
+      - CHART_EXTRACTOR_MODEL=${CHART_EXTRACTOR_MODEL:-none}
+      - CHART_DEVICE=${CHART_DEVICE:-cpu}
+      - CHART_MIN_CONFIDENCE=${CHART_MIN_CONFIDENCE:-0.20}
+      - CHART_PROCESSOR_SRC=/opt/chart_processor/src
+      - CHART_LAYOUT_WEIGHTS=/opt/chart_processor/models/yolov8n_doclaynet.pt
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
+      # Tried in order (same as DEFAULT_GEMINI_LADDER in app/pipeline/retrieval/verifier.py).
+      - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash,gemini-3.5-flash}
+      - GEMINI_TIMEOUT_S=${GEMINI_TIMEOUT_S:-20}
     volumes:
       - ./backend/data:/app/data
       - ./backend/uploads:/app/uploads
@@ -31,13 +55,7 @@ services:
       - ./backend/keyframes:/app/keyframes
       - ./backend/indices:/app/indices
       - ./backend/cache:/app/cache
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+      - ./chart_processor:/opt/chart_processor:ro
     restart: unless-stopped
     networks:
       - app-network
