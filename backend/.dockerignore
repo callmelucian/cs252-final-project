@@ -14,3 +14,6 @@ media
 keyframes
 indices
 cache
+# Runtime data (SQLite DB, logs, metadata): mounted as a volume, never baked into the image
+data
+*.db
