@@ -26,6 +26,21 @@ from app.schemas.metadata import (
 
 logger = logging.getLogger(__name__)
 
+
+def _figure_detail(f: dict) -> FigureDetail:
+    """A stored figure dict as FigureDetail (unknown types become diagrams; chart text is kept)."""
+    f_type = FigureType(f.get("type")) if f.get("type") in FigureType._value2member_map_ else FigureType.DIAGRAM
+    return FigureDetail(
+        type=f_type,
+        bbox=f.get("bbox", [0.0, 0.0, 1.0, 1.0]),
+        dominant_colors=f.get("dominant_colors", []),
+        confidence=f.get("confidence", 1.0),
+        subtype=f.get("subtype"),
+        title=f.get("title"),
+        description=f.get("description"),
+        table_data=f.get("table_data"),
+    )
+
 class MetadataService:
     @staticmethod
     def get_video_metadata(db: Session, video_id: str) -> VideoMetadataDetail:
@@ -52,15 +67,7 @@ class MetadataService:
             try:
                 raw_fig = json.loads(seg.figures_json or "[]")
                 for f in raw_fig:
-                    f_type = FigureType(f.get("type", "diagram")) if f.get("type") in FigureType._value2member_map_ else FigureType.DIAGRAM
-                    figures.append(
-                        FigureDetail(
-                            type=f_type,
-                            bbox=f.get("bbox", [0.0, 0.0, 1.0, 1.0]),
-                            dominant_colors=f.get("dominant_colors", []),
-                            confidence=f.get("confidence", 1.0),
-                        )
-                    )
+                    figures.append(_figure_detail(f))
             except Exception:
                 pass
 
@@ -166,13 +173,7 @@ class MetadataService:
             try:
                 raw_fig = json.loads(seg.figures_json or "[]")
                 for f in raw_fig:
-                    f_type = FigureType(f.get("type", "diagram")) if f.get("type") in FigureType._value2member_map_ else FigureType.DIAGRAM
-                    figures.append(FigureDetail(
-                        type=f_type,
-                        bbox=f.get("bbox", [0.0, 0.0, 1.0, 1.0]),
-                        dominant_colors=f.get("dominant_colors", []),
-                        confidence=f.get("confidence", 1.0),
-                    ))
+                    figures.append(_figure_detail(f))
             except Exception:
                 pass
 
