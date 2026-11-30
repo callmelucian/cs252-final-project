@@ -47,7 +47,11 @@ docker compose version
   - Automatically reverse-proxies `/api/`, `/docs`, and `/openapi.json` to the backend.
 - **Backend Container (`lecture_nav_backend`)**:
   - Python 3.12-slim base image with `ffmpeg`, `libgl1`, and OpenCV system dependencies.
-  - Exposes port `8000`.
+  - Exposes port `8000`, published on `127.0.0.1` only: the API has no authentication, so other
+    machines on the network cannot reach it directly (the frontend proxies `/api` over the Docker network).
+  - Runs a single uvicorn worker on purpose. Ingestion jobs run inside that process, and at startup
+    every unfinished job is marked failed, so more workers (or two backends on one database) would
+    fail each other's jobs.
   - Persists the SQLite database, uploads, keyframes, vector indices and the model cache via host volume mounts.
   - Media paths in SQLite are stored relative to the uploads/keyframes folders, so the same `backend/` data works both from a Windows host run and inside the container.
 

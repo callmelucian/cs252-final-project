@@ -6,8 +6,11 @@ services:
       args:
         INSTALL_CHART_PROCESSOR: ${INSTALL_CHART_PROCESSOR:-0}
     container_name: lecture_nav_backend
+    # The API has no authentication, so it is published on this machine only. The frontend
+    # reaches it over the Docker network (nginx proxies /api). To open it to the LAN on
+    # purpose, change this to "8000:8000".
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     # Defaults mirror backend/.env.example; override any of them from a root .env file
     # or the shell. Pipeline stages default to the lightweight mock engines (USE_REAL_*=0)
     # so the stack starts without the ML models; set USE_REAL_*=1 for real ingestion.
