@@ -642,6 +642,12 @@ export const App: React.FC = () => {
     const tempVideo = document.createElement('video');
     tempVideo.preload = 'metadata';
     const blobUrl = URL.createObjectURL(item.file);
+    // The browser cannot read every container (e.g. many .mkv files): release the file
+    // either way, or the blob URL keeps it in memory for the page's lifetime.
+    tempVideo.onerror = () => {
+      URL.revokeObjectURL(blobUrl);
+      tempVideo.removeAttribute('src');
+    };
     tempVideo.src = blobUrl;
     tempVideo.onloadedmetadata = () => {
       URL.revokeObjectURL(blobUrl);
