@@ -70,6 +70,14 @@ async def _save_upload(file: UploadFile, dest: Path, limit: int) -> int:
         raise
     return written
 
+def _needs_decodable_video() -> bool:
+    """A real slide segmenter has to decode the file; the mock one accepts any bytes (demos, tests)."""
+    from app.pipeline.ingestion.segmenter import DefaultVisualSegmenter
+    from app.pipeline.orchestrator import default_orchestrator
+
+    return not isinstance(default_orchestrator.segmenter, DefaultVisualSegmenter)
+
+
 class VideoService:
     @staticmethod
     async def upload_video(
@@ -108,6 +116,18 @@ class VideoService:
 
         # Stream the upload to disk without blocking the event loop, enforcing the size cap.
         await _save_upload(file, file_path, max_upload_bytes())
+
+        if _needs_decodable_video() and not await asyncio.to_thread(MetadataExtractor.can_decode, file_path):
+            file_path.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "VIDEO_UNREADABLE",
+                    "message": (
+                        f"'{file.filename}' could not be decoded as a video (corrupt file or unsupported codec)."
+                    ),
+                },
+            )
 
         # OpenCV metadata probing is blocking: run it in a worker thread.
         meta = await asyncio.to_thread(MetadataExtractor.extract_stream_metadata, file_path)

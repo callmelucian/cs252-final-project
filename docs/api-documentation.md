@@ -127,6 +127,7 @@ The file is streamed to disk; stream metadata (duration, fps, resolution) is rea
 
 #### Errors
 - `400 VIDEO_UNSUPPORTED_FORMAT` — extension not in the allowed list.
+- `400 VIDEO_UNREADABLE` — with a real segmenter (`USE_REAL_SEGMENTER=1`), the file cannot be decoded as a video.
 - `413 VIDEO_TOO_LARGE` — file larger than `MAX_UPLOAD_BYTES` (nothing is stored). Behind nginx, files above 1 GiB are rejected by nginx with a plain 413 first.
 - `404 CORPUS_NOT_FOUND` — `corpus_id` does not exist.
 
@@ -732,6 +733,7 @@ When a non-2xx status code is returned by the application, the JSON body contain
 | HTTP Status | Error Code (`detail.code`) | Raised by |
 | :--- | :--- | :--- |
 | `400 Bad Request` | `VIDEO_UNSUPPORTED_FORMAT` | Upload with an extension other than `.mp4`, `.mkv`, `.mov`, `.webm`. |
+| `400 Bad Request` | `VIDEO_UNREADABLE` | Upload OpenCV cannot decode (corrupt file, unsupported codec), when a real segmenter is configured (`USE_REAL_SEGMENTER=1`; the mock segmenter accepts any bytes). |
 | `403 Forbidden` | `ADMIN_ENDPOINTS_DISABLED` | `POST /videos/{id}/metadata/import` while `ENABLE_ADMIN_ENDPOINTS` is not `1`. |
 | `404 Not Found` | `VIDEO_NOT_FOUND` | Unknown `video_id` (video, metadata, reindex, delete, stream routes). |
 | `404 Not Found` | `CORPUS_NOT_FOUND` | Upload with an unknown `corpus_id`. |
