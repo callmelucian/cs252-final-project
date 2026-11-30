@@ -29,6 +29,12 @@ from app.pipeline.ingestion.ocr import PPStructureV3OCREngine, _PPStructureV3Sin
 from app.pipeline.orchestrator import PipelineOrchestrator
 
 
+@pytest.fixture(autouse=True)
+def _allow_two_jobs_at_once(monkeypatch):
+    # These tests check two jobs running at the same time; the default is one at a time.
+    monkeypatch.setenv("INGESTION_MAX_CONCURRENT_JOBS", "2")
+
+
 def _make_video_and_job(title: str):
     db = SessionLocal()
     try:

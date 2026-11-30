@@ -116,6 +116,7 @@ We implement the following configuration and secret management architecture:
 | `EMBEDDER_MODEL` | Hyperparameter | **Safe / Public** | `google/siglip2-base-patch16-224` | SigLIP 2 checkpoint |
 | `EMBEDDING_DIM` | Informational | **Safe / Public** | `768` | Documents the index dimension; not read by the code (the dimension comes from the embedder) |
 | `FFMPEG` | Path Override | **Safe / Public** | `None` (System PATH) | Path to external FFmpeg binary (keyframe grabbing; OpenCV fallback) |
+| `INGESTION_MAX_CONCURRENT_JOBS` | Compute Budget | **Safe / Public** | `1` | Ingestion jobs that run at once; later jobs wait as `queued` (ingestion has its own thread pool, so search is not blocked) |
 | `RANKER_DENSE_MIN_COSINE` | Retrieval | **Safe / Public** | `0.60` | Dense cosine that alone passes the relevance gate |
 | `SEARCH_VERIFY_BATCH_SIZE` | Retrieval | **Safe / Public** | `10` | Candidates per verification request (never fewer than `max_results`) |
 | `SEARCH_MAX_VERIFY_ROUNDS` | Retrieval | **Safe / Public** | `2` | Verification rounds when a batch yields no hit |

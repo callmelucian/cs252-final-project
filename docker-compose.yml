@@ -35,6 +35,7 @@ services:
       - EMBEDDING_DIM=${EMBEDDING_DIM:-768}
       - HARDWARE_EFFORT=${HARDWARE_EFFORT:-balanced}
       - HARDWARE_CPU_COUNT=${HARDWARE_CPU_COUNT:-}
+      - INGESTION_MAX_CONCURRENT_JOBS=${INGESTION_MAX_CONCURRENT_JOBS:-1}
       # Hugging Face models (SigLIP2, chart extractors) are cached in the persisted cache volume.
       - HF_HOME=/app/cache/huggingface
       # Team chart_processor (mounted below); needs INSTALL_CHART_PROCESSOR=1 at build time.

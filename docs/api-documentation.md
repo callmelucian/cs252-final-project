@@ -338,6 +338,9 @@ and ASR run concurrently) → `ocr` 60 (OCR, formulas and figure detection per s
 `completed` 100, or `failed` with `error` set. (`figure_detection` exists in the enum but is no longer
 reported separately.)
 
+The server runs `INGESTION_MAX_CONCURRENT_JOBS` jobs at a time (default 1). Later jobs stay `queued`
+with `detail_message` "Waiting for another lecture to finish indexing." until a slot is free.
+
 #### Response (`200 OK` - In Progress)
 ```json
 {

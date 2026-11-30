@@ -6,6 +6,8 @@ Conforms to ADR: pipeline-model-io-specification.md.
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+import functools
 import inspect
 from datetime import datetime, timezone
 import json
@@ -15,7 +17,8 @@ from pathlib import Path
 import shutil
 import threading
 import time
-from typing import List, Optional, Callable, Dict, Any, Set
+from typing import List, Optional, Callable, Dict, Any, Set, Tuple
+import weakref
 import numpy as np
 from sqlalchemy.orm import Session
 
@@ -314,6 +317,76 @@ def _run_in_worker_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any
     return asyncio.run(coro_fn(*args, **kwargs))
 
 
+# How many ingestion jobs run at once; later jobs wait in "queued" for a slot.
+# Override with INGESTION_MAX_CONCURRENT_JOBS.
+INGESTION_MAX_CONCURRENT_JOBS = 1
+# Worker threads one job holds at its peak: ASR + (segmentation | image encoding | OCR) + index publish.
+_THREADS_PER_JOB = 3
+QUEUED_WAITING_MESSAGE = "Waiting for another lecture to finish indexing."
+
+
+def _max_concurrent_jobs() -> int:
+    return _env_int("INGESTION_MAX_CONCURRENT_JOBS", INGESTION_MAX_CONCURRENT_JOBS)
+
+
+_ingestion_pool_lock = threading.Lock()
+_ingestion_pool: Optional[Tuple[int, ThreadPoolExecutor]] = None
+
+
+def _ingestion_executor() -> ThreadPoolExecutor:
+    """Thread pool for ingestion stages, separate from the event loop's default executor.
+
+    ASR and OCR hold a thread for the whole job. On the default executor (cpu_count + 4
+    threads) a few concurrent jobs used it up, and searches, which need it for the query
+    embedding and index loads, waited until a job finished.
+    """
+    global _ingestion_pool
+    size = _THREADS_PER_JOB * _max_concurrent_jobs() + 1
+    with _ingestion_pool_lock:
+        if _ingestion_pool is None or _ingestion_pool[0] != size:
+            # A pool replaced after a settings change finishes its running work on its own.
+            _ingestion_pool = (size, ThreadPoolExecutor(max_workers=size, thread_name_prefix="ingestion"))
+        return _ingestion_pool[1]
+
+
+async def _in_ingestion_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Run an async stage coroutine in an ingestion worker thread (with its own event loop)."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        _ingestion_executor(), functools.partial(_run_in_worker_thread, coro_fn, *args, **kwargs)
+    )
+
+
+# One semaphore per event loop (the server has one; tests start a new loop per asyncio.run).
+_job_slots_by_loop: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Tuple[int, asyncio.Semaphore]]" = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _job_slots() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    limit = _max_concurrent_jobs()
+    entry = _job_slots_by_loop.get(loop)
+    if entry is None or entry[0] != limit:
+        entry = (limit, asyncio.Semaphore(limit))
+        _job_slots_by_loop[loop] = entry
+    return entry[1]
+
+
+def _note_waiting_for_slot(db_factory: Callable[[], Session], job_id: str) -> None:
+    db = db_factory()
+    try:
+        job = db.query(JobModel).filter(JobModel.id == job_id).first()
+        if job is not None and job.status == "queued":
+            job.detail_message = QUEUED_WAITING_MESSAGE
+            db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.debug(f"[Ingestion Queue] Could not update job '{job_id}': {exc}")
+    finally:
+        db.close()
+
+
 INTERRUPTED_REASON = "Server restarted while this job was running; job cancelled. Reprocess the video to retry."
 
 
@@ -402,6 +475,23 @@ class PipelineOrchestrator:
         job_id: str,
         db_factory: Callable[[], Session] = SessionLocal,
     ) -> None:
+        """Run one ingestion job once a job slot is free (INGESTION_MAX_CONCURRENT_JOBS).
+
+        Until then the job stays "queued". A video deleted while its job waits is skipped.
+        """
+        slots = _job_slots()
+        if slots.locked():
+            _note_waiting_for_slot(db_factory, job_id)
+            logger.info(f"[Ingestion Queue] Job '{job_id}' waits for a free slot.")
+        async with slots:
+            await self._run_ingestion(video_id, job_id, db_factory)
+
+    async def _run_ingestion(
+        self,
+        video_id: str,
+        job_id: str,
+        db_factory: Callable[[], Session] = SessionLocal,
+    ) -> None:
         """
         Progressive ingestion: the video becomes searchable after each stage, with
         whatever is indexed so far, and every stage reports live progress
@@ -454,14 +544,14 @@ class PipelineOrchestrator:
 
             # ASR runs in the background from the start (audio only, independent of slides).
             asr_future = asyncio.ensure_future(
-                asyncio.to_thread(_run_in_worker_thread, self._transcribe, video_path, tracker, budget)
+                _in_ingestion_thread(self._transcribe, video_path, tracker, budget)
             )
             asr_future.add_done_callback(_retrieve_exception)
 
             # Stage 1: segmentation. Segment rows are written immediately (no text yet).
             t_stage = time.perf_counter()
             segments = await self._await_flushing(
-                asyncio.to_thread(_run_in_worker_thread, self._segment, video_path, keyframe_dir, video_id, tracker, budget),
+                _in_ingestion_thread(self._segment, video_path, keyframe_dir, video_id, tracker, budget),
                 tracker,
             )
             tracker.finish(SEGMENTING, message=f"Found {len(segments)} slide(s)")
@@ -496,7 +586,7 @@ class PipelineOrchestrator:
             tracker.start(VISUAL_INDEXING, total=len(segments), unit="slides")
             try:
                 await self._await_flushing(
-                    asyncio.to_thread(_run_in_worker_thread, self._encode_images, state, embed_dim, tracker),
+                    _in_ingestion_thread(self._encode_images, state, embed_dim, tracker),
                     tracker,
                 )
             except IngestionCancelled:
@@ -520,8 +610,8 @@ class PipelineOrchestrator:
             )
             tracker.start(OCR, total=len(segments), unit="slides")
             ocr_future = asyncio.ensure_future(
-                asyncio.to_thread(
-                    _run_in_worker_thread, self._run_ocr_loop, state, reuse_plan, tracker,
+                _in_ingestion_thread(
+                    self._run_ocr_loop, state, reuse_plan, tracker,
                     lambda: _stop_if_video_deleted("figure detection"), budget,
                 )
             )
@@ -715,9 +805,7 @@ class PipelineOrchestrator:
 
     async def _publish(self, db: Session, video: VideoModel, state: "_IngestionState", embed_dim: int, final: bool) -> None:
         """Rebuild the video's index from everything available now and update its segment rows."""
-        result = await asyncio.to_thread(
-            _run_in_worker_thread, self._build_index, video.id, state, embed_dim, final
-        )
+        result = await _in_ingestion_thread(self._build_index, video.id, state, embed_dim, final)
         for row, fields in zip(state.rows, result["segments"]):
             for key, value in fields.items():
                 setattr(row, key, value)
