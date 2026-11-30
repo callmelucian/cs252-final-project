@@ -136,5 +136,6 @@ def reprocess_video(
         "Use /reprocess to re-run the whole pipeline instead."
     ),
 )
-async def reindex_video(video_id: str, db: Session = Depends(get_db)):
-    return await VideoService.reindex_video(db=db, video_id=video_id)
+def reindex_video(video_id: str, db: Session = Depends(get_db)):
+    # Plain def: FastAPI runs it in a worker thread, so re-embedding does not block the event loop.
+    return VideoService.reindex_video(db=db, video_id=video_id)

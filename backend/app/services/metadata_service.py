@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.database import METADATA_DIR, KEYFRAMES_DIR
 from app.core.paths import resolve_stored_path, to_stored_path
 from app.models.db_models import VideoModel, SegmentModel, generate_id
+from app.services.index_state import active_job_id
 from app.schemas.common import VideoStatus, FigureType
 from app.schemas.metadata import (
     VideoStreamMetadata,
@@ -271,6 +272,13 @@ class MetadataService:
             raise HTTPException(
                 status_code=404,
                 detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+            )
+        job_id = active_job_id(db, video_id)
+        if job_id:
+            # The running job replaces the segments and the index itself; importing now would race it.
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "JOB_IN_PROGRESS", "message": f"Video '{video_id}' is being processed (job '{job_id}')."},
             )
 
         # Update video stream & general attributes

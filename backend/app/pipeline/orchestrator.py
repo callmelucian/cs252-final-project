@@ -387,6 +387,14 @@ def _note_waiting_for_slot(db_factory: Callable[[], Session], job_id: str) -> No
         db.close()
 
 
+class ReindexInProgress(Exception):
+    """Another reindex of the same video is still running."""
+
+
+_reindex_guard = threading.Lock()
+_reindexing: Set[str] = set()
+
+
 INTERRUPTED_REASON = "Server restarted while this job was running; job cancelled. Reprocess the video to retry."
 
 
@@ -944,8 +952,20 @@ class PipelineOrchestrator:
         Rebuild the FAISS + BM25 indices of an already-ingested video from the segment
         OCR/ASR text stored in SQLite, using the current embedder (no segmentation,
         ASR or OCR is re-run). Used to migrate pre-SigLIP2 384-d indices to 768-d.
-        Raises LookupError if the video does not exist.
+        Raises LookupError if the video does not exist, ReindexInProgress if the same video
+        is being reindexed already (two writers would overwrite each other's index version).
         """
+        with _reindex_guard:
+            if video_id in _reindexing:
+                raise ReindexInProgress(video_id)
+            _reindexing.add(video_id)
+        try:
+            return await self._reindex_video(db, video_id)
+        finally:
+            with _reindex_guard:
+                _reindexing.discard(video_id)
+
+    async def _reindex_video(self, db: Session, video_id: str) -> Dict[str, Any]:
         video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
         if not video:
             raise LookupError(video_id)

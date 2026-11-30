@@ -315,7 +315,7 @@ All four live under `/videos/{video_id}/metadata` and return `404 VIDEO_NOT_FOUN
 | `GET /videos/{video_id}/metadata` | Full technical metadata: stream info plus, per segment, OCR blocks (bboxes, formulas), figures, ASR words with timestamps. | `200` `VideoMetadataDetail` |
 | `POST /videos/{video_id}/metadata/extract` | Re-read stream metadata (duration, fps, resolution, frame count, file size) from the stored file with OpenCV and save it. | `200` `VideoStreamMetadata`; `404 FILE_NOT_FOUND` if the file is missing |
 | `GET /videos/{video_id}/metadata/export` | Export the canonical `metadata.json` (schema `1.0.0`: segments with `start`, `end`, `keyframe`, `keyframe_hash`, `ocr`, `figures`, `asr_transcript`, `asr_words`). Also written to `METADATA_DIR/<video_id>.json` after each ingestion. | `200` `CanonicalVideoMetadata` |
-| `POST /videos/{video_id}/metadata/import` | **Admin/dev only.** Replace the video's segments with a canonical `metadata.json` body and rebuild its indices, bypassing ingestion. | `200` `{status, video_id, slide_count, duration, warning, message}`; `403 ADMIN_ENDPOINTS_DISABLED` unless `ENABLE_ADMIN_ENDPOINTS=1` |
+| `POST /videos/{video_id}/metadata/import` | **Admin/dev only.** Replace the video's segments with a canonical `metadata.json` body and rebuild its indices, bypassing ingestion. | `200` `{status, video_id, slide_count, duration, warning, message}`; `403 ADMIN_ENDPOINTS_DISABLED` unless `ENABLE_ADMIN_ENDPOINTS=1`; `409 JOB_IN_PROGRESS` while a job runs |
 
 `VideoStreamMetadata`:
 ```json
@@ -553,7 +553,9 @@ to re-run the whole pipeline instead. `backend/scripts/reindex.py` does the same
 }
 ```
 
-`404 VIDEO_NOT_FOUND` for an unknown video.
+`404 VIDEO_NOT_FOUND` for an unknown video. `409 JOB_IN_PROGRESS` while the video has a queued or
+running job (the job rebuilds the index itself). `409 REINDEX_IN_PROGRESS` while another reindex of the
+same video is running. The re-embedding runs in a worker thread, so other requests are served meanwhile.
 
 ---
 
@@ -736,6 +738,8 @@ When a non-2xx status code is returned by the application, the JSON body contain
 | `404 Not Found` | `JOB_NOT_FOUND` | Unknown `job_id`. |
 | `404 Not Found` | `FILE_NOT_FOUND` | The video's file is missing on disk (stream, metadata extract). |
 | `404 Not Found` | `KEYFRAME_NOT_FOUND` | No keyframe image for the given segment. |
+| `409 Conflict` | `JOB_IN_PROGRESS` | Reprocess, reindex or metadata import while the video has a queued or running job. |
+| `409 Conflict` | `REINDEX_IN_PROGRESS` | Reindex while another reindex of the same video is running. |
 | `413 Content Too Large` | `VIDEO_TOO_LARGE` | Upload larger than `MAX_UPLOAD_BYTES`. |
 | `416 Range Not Satisfiable` | `RANGE_NOT_SATISFIABLE` | Unsatisfiable `Range` header on the stream route. |
 
