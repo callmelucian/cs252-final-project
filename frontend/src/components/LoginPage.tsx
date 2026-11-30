@@ -147,6 +147,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <span className="login-remember-label">Remember session for 30 days</span>
             </label>
 
+            <p className="login-demo-note">
+              Demo sign-in: there are no accounts yet. Any email and a password of 4 or more
+              characters work, and signing in does not protect anything on the server.
+            </p>
+
             {errorMessage && (
               <p className="login-error-banner" role="alert">
                 {errorMessage}
