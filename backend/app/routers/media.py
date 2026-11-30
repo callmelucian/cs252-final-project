@@ -1,6 +1,6 @@
 import mimetypes
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
@@ -67,6 +67,40 @@ def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends
         headers={"Cache-Control": "public, max-age=86400"},
     )
 
+class RangeNotSatisfiable(Exception):
+    """The Range header is valid but no byte of it lies inside the file."""
+
+
+def parse_byte_range(header: str, file_size: int) -> Optional[Tuple[int, int]]:
+    """
+    Parse a single-range `Range: bytes=...` header into an inclusive (start, end).
+
+    Returns None when the header should be ignored and the whole file sent with 200
+    (not a bytes range, malformed, start > end, or several ranges, which this server
+    does not support). Raises RangeNotSatisfiable when the range starts past the end
+    of the file or is an empty suffix (RFC 9110 section 14.1.2).
+    """
+    unit, _, spec = header.strip().partition("=")
+    if unit.strip().lower() != "bytes" or not spec or "," in spec:
+        return None
+    first, sep, last = spec.strip().partition("-")
+    first, last = first.strip(), last.strip()
+    if not sep or not (first.isdigit() or (not first and last.isdigit())) or (last and not last.isdigit()):
+        return None
+    if not first:  # suffix range: the last N bytes
+        suffix = int(last)
+        if suffix == 0 or file_size == 0:
+            raise RangeNotSatisfiable()
+        return max(0, file_size - suffix), file_size - 1
+    start = int(first)
+    if last and int(last) < start:
+        return None
+    if start >= file_size:
+        raise RangeNotSatisfiable()
+    end = min(int(last), file_size - 1) if last else file_size - 1
+    return start, end
+
+
 @router.get("/videos/{video_id}", summary="Stream Video")
 async def stream_video(video_id: str, request: Request, db: Session = Depends(get_db)):
     video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
@@ -88,17 +122,17 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
 
     media_type = mimetypes.guess_type(str(file_path))[0] or "video/mp4"
 
-    if range_header:
-        try:
-            h = range_header.replace("bytes=", "").strip()
-            parts = h.split("-")
-            start = int(parts[0]) if parts[0] else 0
-            end = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
-        except ValueError:
-            start = 0
-            end = file_size - 1
+    try:
+        byte_range = parse_byte_range(range_header, file_size) if range_header else None
+    except RangeNotSatisfiable:
+        raise HTTPException(
+            status_code=416,  # Range Not Satisfiable
+            detail={"code": "RANGE_NOT_SATISFIABLE", "message": f"Range '{range_header}' is outside the file."},
+            headers={"Content-Range": f"bytes */{file_size}"},
+        )
 
-        end = min(end, file_size - 1)
+    if byte_range is not None:
+        start, end = byte_range
         content_length = (end - start) + 1
 
         def iterfile():

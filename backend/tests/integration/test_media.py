@@ -95,3 +95,43 @@ def test_keyframe_outside_keyframes_dir_is_not_served(client):
 
     res = client.get(f"/api/v1/media/keyframes/{video_id}/{seg_id}.jpg")
     assert res.status_code == 404
+
+
+def test_parse_byte_range_rules():
+    import pytest
+    from app.routers.media import RangeNotSatisfiable, parse_byte_range
+
+    assert parse_byte_range("bytes=0-9", 1000) == (0, 9)
+    assert parse_byte_range("bytes=990-", 1000) == (990, 999)
+    assert parse_byte_range("bytes=900-5000", 1000) == (900, 999)
+    assert parse_byte_range("bytes=-100", 1000) == (900, 999)  # suffix: last 100 bytes
+    assert parse_byte_range("bytes=-5000", 1000) == (0, 999)
+    for ignored in ("bytes=500-100", "bytes=abc", "bytes=0-1,5-9", "items=0-9", "bytes=", "bytes=-"):
+        assert parse_byte_range(ignored, 1000) is None, ignored
+    for unsatisfiable in ("bytes=1000-", "bytes=99999-100000", "bytes=-0"):
+        with pytest.raises(RangeNotSatisfiable):
+            parse_byte_range(unsatisfiable, 1000)
+
+
+def test_stream_video_range_edge_cases(client):
+    video_bytes = bytes(range(256)) * 4  # 1024 bytes
+    video_id = client.post(
+        "/api/v1/videos/upload",
+        files={"file": ("range_edges.mp4", video_bytes, "video/mp4")},
+    ).json()["video_id"]
+    url = f"/api/v1/media/videos/{video_id}"
+
+    suffix = client.get(url, headers={"Range": "bytes=-100"})
+    assert suffix.status_code == 206
+    assert suffix.headers["Content-Range"] == "bytes 924-1023/1024"
+    assert suffix.content == video_bytes[-100:]
+
+    past_end = client.get(url, headers={"Range": "bytes=5000-"})
+    assert past_end.status_code == 416
+    assert past_end.headers["Content-Range"] == "bytes */1024"
+
+    for ignored in ("bytes=500-100", "bytes=abc", "bytes=0-1,5-9"):
+        res = client.get(url, headers={"Range": ignored})
+        assert res.status_code == 200, ignored
+        assert res.content == video_bytes
+        assert res.headers["Content-Length"] == "1024"
