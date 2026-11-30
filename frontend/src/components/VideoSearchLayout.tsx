@@ -274,24 +274,13 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                         className="discovery-thumb-img"
                         alt={hit.videoTitle}
                         onError={(e) => {
+                          // No keyframe for this segment: show the title placeholder rather
+                          // than guessing another file (a guess can show the wrong slide).
                           const img = e.currentTarget;
-                          const slideIndex = Math.floor((hit.timestamp || 0) / 180) + 1;
-                          const indexFilename = `seg_${String(slideIndex).padStart(3, '0')}.jpg`;
-                          const indexUrl = `/api/v1/media/keyframes/${encodeURIComponent(
-                            hit.videoId
-                          )}/${indexFilename}`;
-
-                          if (!img.dataset.triedFallback && img.src !== indexUrl) {
-                            img.dataset.triedFallback = 'true';
-                            img.src = indexUrl;
-                          } else {
-                            img.style.display = 'none';
-                            const fallback = img.parentElement?.querySelector(
-                              '.discovery-thumb-fallback'
-                            );
-                            if (fallback) {
-                              (fallback as HTMLElement).style.display = 'flex';
-                            }
+                          img.style.display = 'none';
+                          const fallback = img.parentElement?.querySelector('.discovery-thumb-fallback');
+                          if (fallback) {
+                            (fallback as HTMLElement).style.display = 'flex';
                           }
                         }}
                       />

@@ -26,8 +26,12 @@ run_schema_migrations(engine)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Preload heavy models (USE_REAL_EMBEDDER=1) before serving the first request."""
-    from app.pipeline.orchestrator import default_orchestrator, preload_models
+    from app.pipeline.orchestrator import default_orchestrator, fail_interrupted_jobs, preload_models
 
+    try:
+        fail_interrupted_jobs()
+    except Exception as exc:
+        logger.warning(f"[Startup] Could not check for interrupted jobs: {exc}")
     try:
         await asyncio.to_thread(preload_models, default_orchestrator)
     except Exception as exc:  # never block startup; the embedder loads lazily / falls back

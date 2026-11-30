@@ -3,7 +3,7 @@ Abstract base class and default implementation for Module 6: Prompt Intent Parse
 """
 from abc import ABC, abstractmethod
 import re
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from app.pipeline.base import BasePipelineStage
 from app.schemas.pipeline import QuerySchema, FigureType
@@ -39,6 +39,24 @@ def parse_temporal(prompt: str) -> Tuple[Optional[str], str]:
     return None, prompt
 
 
+# Cue words per figure type, matched as whole words (an optional plural "s" is allowed),
+# so "photosynthesis" is not an image query and "encoder" is not a code query.
+_FIGURE_TYPE_WORDS = [
+    (FigureType.CHART, ["bar graph", "chart", "plot", "histogram", "graph"]),
+    (FigureType.DIAGRAM, ["diagram", "flowchart", "architecture", "pipeline"]),
+    (FigureType.TABLE, ["table", "matrix", "matrices", "row", "column"]),
+    (FigureType.EQUATION, ["formula", "equation", "math", "maths", "latex"]),
+    (FigureType.CODE, ["code", "snippet", "implementation", "pseudocode"]),
+    (FigureType.IMAGE, ["image", "photo", "picture"]),
+]
+_QUOTE_RE = re.compile(r'"([^"]+)"|\u201c([^\u201d]+)\u201d')
+
+
+def _has_any(text: str, words: List[str]) -> bool:
+    """True when any of the words or phrases occurs in text as a whole word (plural 's' allowed)."""
+    return any(re.search(rf"\b{re.escape(w)}s?\b", text) for w in words)
+
+
 class BaseIntentParser(BasePipelineStage, ABC):
     """Contract: raw_prompt -> QuerySchema."""
 
@@ -62,24 +80,19 @@ class DefaultIntentParser(BaseIntentParser):
     async def process(self, raw_prompt: str) -> QuerySchema:
         lower = raw_prompt.lower()
 
-        # Detect figure type
+        # Detect figure type (first matching group wins)
         fig_type: Optional[FigureType] = None
-        if any(w in lower for w in ["bar graph", "chart", "plot", "histogram", "graph"]):
-            fig_type = FigureType.CHART
-        elif any(w in lower for w in ["diagram", "flowchart", "architecture", "pipeline"]):
-            fig_type = FigureType.DIAGRAM
-        elif any(w in lower for w in ["table", "matrix", "rows", "columns"]):
-            fig_type = FigureType.TABLE
-        elif any(w in lower for w in ["formula", "equation", "math", "latex"]):
-            fig_type = FigureType.EQUATION
-        elif any(w in lower for w in ["code", "snippet", "implementation", "pseudocode"]):
-            fig_type = FigureType.CODE
-        elif any(w in lower for w in ["image", "photo", "picture"]):
-            fig_type = FigureType.IMAGE
+        for candidate, words in _FIGURE_TYPE_WORDS:
+            if _has_any(lower, words):
+                fig_type = candidate
+                break
 
-        # Extract quoted on-screen text
-        quotes = re.findall(r'["\'](.*?)["\']', raw_prompt)
-        on_screen = quotes[0] if quotes else None
+        # Quoted on-screen text: straight or curly double quotes only, so apostrophes
+        # ("what's the professor's ...") are not mistaken for quotes.
+        on_screen = None
+        quote = _QUOTE_RE.search(raw_prompt)
+        if quote:
+            on_screen = (quote.group(1) or quote.group(2) or "").strip() or None
 
         # Position in the lecture; the phrase is removed from the topic so it does not
         # count as content words in retrieval.
