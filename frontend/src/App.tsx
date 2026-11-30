@@ -135,6 +135,7 @@ function canSearch(video: VideoItem): boolean {
 }
 
 const EFFORT_STORAGE_KEY = 'lectureNav.hardwareEffort';
+const MAX_PARALLEL_UPLOADS = 2;
 
 function loadStoredEffort(): EffortLevel | null {
   try {
@@ -786,9 +787,26 @@ export const App: React.FC = () => {
     const pendingItems = uploadQueue.filter((q) => q.status === 'pending');
     if (pendingItems.length === 0) return;
     showToast(`Starting indexing for ${pendingItems.length} ${pendingItems.length === 1 ? 'lecture' : 'lectures'}…`);
-    pendingItems.forEach((item) => {
-      void uploadSingleQueueItem(item);
-    });
+    // Upload a few files at a time: parallel uploads of large files share the same bandwidth
+    // and browser connections, and the server indexes them one after another anyway.
+    const waiting = new Set(pendingItems.map((q) => q.id));
+    setUploadQueue((prev) =>
+      prev.map((q) =>
+        waiting.has(q.id)
+          ? { ...q, status: 'uploading', progressPercent: 0, stageLabel: 'Waiting to upload…', detailMessage: 'In line' }
+          : q
+      )
+    );
+    const next = [...pendingItems];
+    const uploadNext = async (): Promise<void> => {
+      const item = next.shift();
+      if (!item) return;
+      await uploadSingleQueueItem(item);
+      return uploadNext();
+    };
+    for (let i = 0; i < Math.min(MAX_PARALLEL_UPLOADS, next.length); i++) {
+      void uploadNext();
+    }
   };
 
   // Manage Corpus Drawer Handlers
