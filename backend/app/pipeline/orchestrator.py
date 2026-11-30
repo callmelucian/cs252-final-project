@@ -472,9 +472,9 @@ class PipelineOrchestrator:
                     for w in asr_result.words
                     if seg.start_time <= w.start <= seg.end_time
                 ]
+                # A slide with no speech in its time window keeps an empty transcript
+                # (copying the lecture's opening words here made silent slides match them).
                 seg_asr_text = " ".join(w["word"] for w in seg_words)
-                if not seg_asr_text and asr_result.full_transcript:
-                    seg_asr_text = asr_result.full_transcript[:120]
 
                 # Convert models to JSON
                 ocr_blocks_json = json.dumps([b.model_dump() for b in ocr_item.blocks])
