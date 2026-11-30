@@ -1,14 +1,46 @@
 import mimetypes
 from pathlib import Path
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from app.core.database import KEYFRAMES_DIR, get_db
-from app.models.db_models import VideoModel
+from app.models.db_models import SegmentModel, VideoModel
 
 router = APIRouter(prefix="/media", tags=["Media"])
 
 CHUNK_SIZE = 1024 * 1024  # 1MB chunks
+
+
+def _inside_keyframes_dir(path: Path) -> bool:
+    try:
+        path.resolve().relative_to(KEYFRAMES_DIR.resolve())
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def _resolve_keyframe_path(db: Session, video_id: str, segment_id: str) -> Optional[Path]:
+    """
+    Keyframe file for a segment. Segmenters write keyframes by slide index
+    (keyframes/<video>/seg_001.jpg) while URLs use the database segment id, so the
+    segment row's stored keyframe_path is used first. A file named <segment_id>.jpg
+    in the video's keyframe folder is the fallback. Only files under KEYFRAMES_DIR
+    are served (imported metadata can set keyframe_path to any string).
+    """
+    seg = (
+        db.query(SegmentModel.keyframe_path)
+        .filter(SegmentModel.id == segment_id, SegmentModel.video_id == video_id)
+        .first()
+    )
+    candidates = []
+    if seg and seg.keyframe_path:
+        candidates.append(Path(seg.keyframe_path))
+    candidates.append(KEYFRAMES_DIR / video_id / f"{segment_id}.jpg")
+    for path in candidates:
+        if path.is_file() and _inside_keyframes_dir(path):
+            return path
+    return None
 
 @router.get(
     "/keyframes/{video_id}/{segment_id}.jpg",
@@ -19,9 +51,9 @@ CHUNK_SIZE = 1024 * 1024  # 1MB chunks
         404: {"description": "Keyframe not found"},
     },
 )
-def get_keyframe_thumbnail(video_id: str, segment_id: str):
-    file_path = KEYFRAMES_DIR / video_id / f"{segment_id}.jpg"
-    if not file_path.is_file():
+def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends(get_db)):
+    file_path = _resolve_keyframe_path(db, video_id, segment_id)
+    if file_path is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
