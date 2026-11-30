@@ -68,14 +68,14 @@ class QwenVLExtractor(BaseExtractor):
                     )
                 logger.info("Qwen2-VL engine loaded from local cache.")
             except Exception as e:
-                logger.info(f"Qwen2-VL weights not found in local cache ({e}); operating in deterministic fallback mode.")
+                logger.info(f"Qwen2-VL weights not found in local cache ({e}); no extraction possible.")
                 self._model = None
                 self._processor = None
                 return
         except Exception as e:
             logger.warning(
                 f"Could not load Qwen2-VL model '{self.model_id}': {e}. "
-                "Extractor will operate in deterministic fallback mode."
+                "No chart data can be extracted without it."
             )
             self._model = None
             self._processor = None
@@ -91,6 +91,7 @@ class QwenVLExtractor(BaseExtractor):
         if self._model is not None and self._processor is not None:
             raw_output = self._generate_vlm_response(crop_image)
         else:
+            self.require_mock_allowed(self.model_id)
             raw_output = self._deterministic_fallback_response(crop_image)
 
         # Sanitize and parse JSON

@@ -115,4 +115,5 @@ Thumbs.db
 # chart_processor local test data & outputs
 Test_Sample/
 output/
-/yolov8n.pt
+# YOLO weights auto-downloaded by ultralytics into the working directory
+yolov8n.pt

@@ -52,6 +52,7 @@ from app.pipeline.retrieval.retrievers import LexicalSearchEngine, DenseVectorSe
 from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankFusionRanker
 from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier, VerificationItem
 from app.schemas.pipeline import VLMVerificationRecord
+from app.schemas.common import TERMINAL_JOB_STATUSES
 
 
 def get_default_segmenter_stage() -> BaseVisualSegmenter:
@@ -313,6 +314,47 @@ def _run_in_worker_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any
     return asyncio.run(coro_fn(*args, **kwargs))
 
 
+INTERRUPTED_REASON = "Server restarted while this job was running; job cancelled. Reprocess the video to retry."
+
+
+def fail_interrupted_jobs(db_factory: Callable[[], Session] = SessionLocal) -> int:
+    """
+    Called once at server start: jobs still queued or running were cut off by the
+    previous shutdown (background tasks do not survive a restart). Marks them and
+    their videos failed so the UI does not show them as processing forever.
+    Returns the number of jobs marked failed.
+    """
+    db = db_factory()
+    try:
+        jobs = db.query(JobModel).filter(JobModel.status.notin_(TERMINAL_JOB_STATUSES)).all()
+        now = datetime.now(timezone.utc)
+        for job in jobs:
+            job.status = "failed"
+            job.error = INTERRUPTED_REASON
+            job.detail_message = INTERRUPTED_REASON
+            job.finished_at = now
+            if job.video and job.video.status == "processing":
+                job.video.status = "failed"
+                job.video.updated_at = now
+
+        # No job runs at startup, so a video still "processing" is stale (e.g. left by an
+        # older version that failed the job but not the video): take the latest job's outcome.
+        stale = db.query(VideoModel).filter(VideoModel.status == "processing").all()
+        for video in stale:
+            latest = max(video.jobs, key=lambda j: j.started_at or now, default=None)
+            video.status = "ready" if latest is not None and latest.status in ("completed", COMPLETED_WITH_ERRORS) else "failed"
+            video.updated_at = now
+        db.commit()
+        if jobs or stale:
+            logger.warning(
+                f"[Startup] Marked {len(jobs)} interrupted job(s) as failed; "
+                f"resolved {len(stale)} video(s) stuck in 'processing'."
+            )
+        return len(jobs)
+    finally:
+        db.close()
+
+
 class PipelineOrchestrator:
     """
     Central orchestrator coordinating offline video ingestion and online query retrieval.
@@ -566,11 +608,7 @@ class PipelineOrchestrator:
             if tracker is not None:
                 tracker.fail_running(str(exc))
                 tracker.flush(force=True, job_status="failed")
-            if job:
-                job.status = "failed"
-                job.error = str(exc)
-                job.finished_at = datetime.now(timezone.utc)
-                db.commit()
+            self._mark_ingestion_failed(db, video_id, job, str(exc))
             raise
         finally:
             db.close()
@@ -769,6 +807,24 @@ class PipelineOrchestrator:
         if ocr_slides:
             modalities.append("ocr")
         return {"version": index_mgr.version, "modalities": modalities, "ocr_slides": ocr_slides, "segments": seg_fields}
+
+    @staticmethod
+    def _mark_ingestion_failed(db: Session, video_id: str, job: Optional[JobModel], error: str) -> None:
+        """Mark the job and its video failed, so neither is left 'processing' forever."""
+        try:
+            now = datetime.now(timezone.utc)
+            if job:
+                job.status = "failed"
+                job.error = error
+                job.finished_at = now
+            video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+            if video:
+                video.status = "failed"
+                video.updated_at = now
+            db.commit()
+        except Exception as mark_exc:
+            db.rollback()
+            logger.warning(f"[Ingestion Failed] Could not mark video '{video_id}' as failed: {mark_exc}")
 
     @staticmethod
     def _video_exists_safe(db_factory: Callable[[], Session], video_id: str) -> bool:

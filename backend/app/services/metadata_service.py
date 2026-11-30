@@ -3,13 +3,11 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Union, List
-import numpy as np
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import METADATA_DIR, KEYFRAMES_DIR
 from app.core.paths import resolve_stored_path, to_stored_path
-from app.core.search_index import SearchIndexManager
 from app.models.db_models import VideoModel, SegmentModel, generate_id
 from app.schemas.common import VideoStatus, FigureType
 from app.schemas.metadata import (
@@ -192,6 +190,7 @@ class MetadataService:
                     end=seg.end_time,
                     keyframe=seg.keyframe_path or f"{seg.id}.jpg",
                     keyframe_hash=seg.keyframe_hash or "",
+                    ocr_text=seg.ocr_text or "",
                     ocr=ocr_blocks,
                     figures=figures,
                     asr_transcript=seg.asr_transcript or "",
@@ -223,6 +222,36 @@ class MetadataService:
         logger.info(f"Canonical metadata exported for video '{video.id}' -> {target_path}")
 
         return canonical
+
+    @staticmethod
+    def _importable_segment_id(db: Session, video_id: str, wanted: Optional[str], used: set) -> str:
+        """
+        Keep the exported segment id when it is free; segment ids are global primary keys,
+        so an id owned by another video (or repeated in the payload) gets a fresh one.
+        """
+        if wanted and wanted not in used:
+            owner = db.query(SegmentModel.video_id).filter(SegmentModel.id == wanted).first()
+            if owner is None or owner.video_id == video_id:
+                return wanted
+        return generate_id("seg")
+
+    @staticmethod
+    def _rebuild_search_index(db: Session, video_id: str) -> None:
+        """Run the orchestrator's async reindex from this synchronous service."""
+        import asyncio
+        import concurrent.futures
+        from app.pipeline.orchestrator import default_orchestrator  # lazy: orchestrator imports this module
+
+        def run():
+            return asyncio.run(default_orchestrator.reindex_video(db=db, video_id=video_id))
+
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            run()
+            return
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(run).result()
 
     @staticmethod
     def import_canonical_metadata(
@@ -258,16 +287,21 @@ class MetadataService:
         # Remove previous segments and replace with imported ones
         db.query(SegmentModel).filter(SegmentModel.video_id == video_id).delete()
 
+        db.flush()
+
         created_segments: List[SegmentModel] = []
-        seg_ids: List[str] = []
-        seg_texts: List[str] = []
+        used_ids: set = set()
 
         keyframe_dir = KEYFRAMES_DIR / video_id
         keyframe_dir.mkdir(parents=True, exist_ok=True)
 
         for seg_data in canonical.segments:
-            seg_id = seg_data.segment_id or generate_id("seg")
-            ocr_text = " ".join([b.text for b in seg_data.ocr]) if seg_data.ocr else ""
+            seg_id = MetadataService._importable_segment_id(db, video_id, seg_data.segment_id, used_ids)
+            used_ids.add(seg_id)
+            if seg_data.ocr_text is not None:
+                ocr_text = seg_data.ocr_text
+            else:  # older export: the slide text is the non-formula OCR blocks
+                ocr_text = " ".join(b.text for b in seg_data.ocr if not b.is_formula)
             ocr_json = json.dumps([b.model_dump() for b in seg_data.ocr])
             figures_json = json.dumps([f.model_dump() for f in seg_data.figures])
             asr_words_json = json.dumps([w.model_dump() for w in seg_data.asr_words])
@@ -300,21 +334,17 @@ class MetadataService:
             )
             db.add(seg)
             created_segments.append(seg)
-            seg_ids.append(seg_id)
-            combined_text = f"{ocr_text} {seg_data.asr_transcript or ''}".strip()
-            seg_texts.append(combined_text or f"Segment {seg_data.index}")
 
         db.commit()
 
-        # Auto-sync SearchIndexManager (FAISS + BM25Plus)
-        if seg_ids:
-            try:
-                np.random.seed(42)
-                embeddings = np.random.randn(len(seg_ids), 768).astype(np.float32)
-                index_manager = SearchIndexManager(index_name=video_id, embedding_dim=768)
-                index_manager.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings)
-            except Exception as e:
-                logger.error(f"Error updating search index for video '{video_id}': {e}")
+        # Rebuild FAISS + BM25 from the imported segments exactly as /reindex does
+        # (current embedder, same index text as ingestion, old vectors dropped).
+        index_note = "synced search indices"
+        try:
+            MetadataService._rebuild_search_index(db, video_id)
+        except Exception as e:
+            logger.error(f"Error rebuilding search index for video '{video_id}': {e}", exc_info=True)
+            index_note = f"but the search index rebuild failed ({type(e).__name__}); run POST /videos/{video_id}/reindex"
 
         # Save metadata.json to disk
         try:
@@ -329,5 +359,5 @@ class MetadataService:
             slide_count=len(created_segments),
             duration=video.duration,
             warning="Importing metadata bypasses normal ingestion pipeline and should not be used in normal circumstances.",
-            message=f"Successfully imported {len(created_segments)} segments and synced search indices.",
+            message=f"Successfully imported {len(created_segments)} segments and {index_note}.",
         )

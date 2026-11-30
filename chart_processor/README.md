@@ -143,6 +143,11 @@ pip install -e "./chart_processor[dev,quant]"
 python -c "import torch, cv2, ultralytics; print('PyTorch:', torch.__version__, '| CUDA Available:', torch.cuda.is_available(), '| OpenCV:', cv2.__version__)"
 ```
 
+### Step 8: Download the Extractor Weights
+The extractors load their VLM from the local Hugging Face cache (Qwen2-VL by default). If the weights are missing, extraction raises `ExtractionError` instead of producing output.
+
+Each engine also has built-in **sample output** for tests and UI work. It does not describe the input image, so it is used only when you opt in with `CHART_PROCESSOR_ALLOW_MOCK=1` or `offline_mode=True`. The test suite sets the variable in `tests/conftest.py`.
+
 ---
 
 ## 4. Comprehensive Usage Guide
