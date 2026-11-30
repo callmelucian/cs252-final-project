@@ -83,3 +83,12 @@ def test_reprocess_video(client):
     assert data["video_id"] == video_id
     assert data["job_id"].startswith("job_")
     assert data["status"] == "queued"
+
+
+    # The reprocessing job must actually run (TestClient runs background tasks before returning)
+    job = client.get(f"/api/v1/jobs/{data['job_id']}").json()
+    assert job["status"] == "completed"
+    assert job["finished_at"] is not None
+    video = client.get(f"/api/v1/videos/{video_id}").json()
+    assert video["status"] == "ready"
+    assert video["slide_count"] > 0
