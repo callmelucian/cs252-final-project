@@ -287,12 +287,20 @@ export const videoApi = {
     return res.data;
   },
 
-  // List all uploaded videos
+  // List all uploaded videos (the server returns at most 100 per page, so read every page)
   async listVideos(): Promise<BackendVideoListResponse> {
-    const res = await apiClient.get<BackendVideoListResponse>('/videos', {
-      params: { limit: 100 },
-    });
-    return res.data;
+    const PAGE = 100;
+    const items: BackendVideoListItem[] = [];
+    let total = 0;
+    do {
+      const res = await apiClient.get<BackendVideoListResponse>('/videos', {
+        params: { limit: PAGE, offset: items.length },
+      });
+      total = res.data.total;
+      items.push(...res.data.items);
+      if (res.data.items.length === 0) break; // list shrank while paging
+    } while (items.length < total);
+    return { total, items };
   },
 
   // Get single video details with segments breakdown
