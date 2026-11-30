@@ -6,20 +6,24 @@ Conforms to ADR: pipeline-model-io-specification.md.
 from __future__ import annotations
 
 import asyncio
+import inspect
 from datetime import datetime, timezone
 import json
 import logging
 import os
 from pathlib import Path
 import shutil
+import threading
 import time
-from typing import List, Optional, Callable, Dict, Any
+from typing import List, Optional, Callable, Dict, Any, Set
 import numpy as np
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger("app.pipeline.orchestrator")
 
-from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR
+from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR, UPLOADS_DIR
+from app.core.paths import resolve_stored_path, to_stored_path
+from app.core.hardware import ThreadBudget, apply_process_wide, thread_budget
 from app.core.search_index import SearchIndexManager
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.search import (
@@ -29,13 +33,18 @@ from app.schemas.search import (
     SearchModality,
 )
 from app.services.metadata_service import MetadataService
+from app.services.index_state import indexed_modalities, is_partial, is_searchable, search_warnings
+from app.pipeline.progress import (
+    StageTracker, FAILED, SEGMENTING, VISUAL_INDEXING, TRANSCRIBING, OCR, FINALIZING,
+)
 
 # Ingestion stages
 from app.pipeline.ingestion.segmenter import BaseVisualSegmenter, DefaultVisualSegmenter, _hamming
 from app.pipeline.ingestion.asr import BaseASREngine, DefaultASREngine
 from app.pipeline.ingestion.ocr import BaseOCREngine, DefaultOCREngine, formula_search_text
 from app.pipeline.ingestion.figures import BaseFigureDetector, DefaultFigureDetector
-from app.pipeline.ingestion.embedder import BaseDenseEmbedder, DefaultDenseEmbedder
+from app.pipeline.ingestion.chart_figures import figure_search_text
+from app.pipeline.ingestion.embedder import BaseDenseEmbedder, DefaultDenseEmbedder, fuse_unit_vectors
 
 # Retrieval stages
 from app.pipeline.retrieval.intent_parser import BaseIntentParser, DefaultIntentParser
@@ -43,6 +52,7 @@ from app.pipeline.retrieval.retrievers import LexicalSearchEngine, DenseVectorSe
 from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankFusionRanker
 from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier, VerificationItem
 from app.schemas.pipeline import VLMVerificationRecord
+from app.schemas.common import TERMINAL_JOB_STATUSES
 
 
 def get_default_segmenter_stage() -> BaseVisualSegmenter:
@@ -70,11 +80,18 @@ def get_default_ocr_stage() -> BaseOCREngine:
 
 
 def get_default_figures_stage() -> BaseFigureDetector:
-    """Instantiate Figure detector stage based on USE_REAL_OCR env flag."""
+    """Instantiate Figure detector stage based on USE_REAL_OCR, wrapped with the team's
+    chart_processor (layout detection + optional chart reading) when USE_CHART_PROCESSOR=1."""
+    base: BaseFigureDetector
     if os.getenv("USE_REAL_OCR", "0").lower() in ("1", "true", "yes"):
         from app.pipeline.ingestion.figures import PPStructureV3FigureDetector
-        return PPStructureV3FigureDetector()
-    return DefaultFigureDetector()
+        base = PPStructureV3FigureDetector()
+    else:
+        base = DefaultFigureDetector()
+    if os.getenv("USE_CHART_PROCESSOR", "0").lower() in ("1", "true", "yes"):
+        from app.pipeline.ingestion.chart_figures import ChartProcessorFigureDetector
+        return ChartProcessorFigureDetector(base=base)
+    return base
 
 
 def get_default_embedder_stage() -> BaseDenseEmbedder:
@@ -198,19 +215,82 @@ def build_segment_index_text(
     figure_types: List[str],
     slide_index: int,
     formulas: Optional[List[str]] = None,
+    figure_texts: Optional[List[str]] = None,
 ) -> str:
     """Text stored in the BM25 index / embedded for one segment (shared by ingestion and reindex).
 
     Formulas recognised on the slide (LaTeX) are added as plain words (e.g. "beta 1 frac")
-    so keyword search can match them; the slide's OCR text excludes them.
+    so keyword search can match them; the slide's OCR text excludes them. Figure text read
+    by chart_processor (titles, axes, series, summaries) is added after the slide text.
     """
     formula_text = formula_search_text(formulas or [])
-    combined_text = " ".join(t for t in (ocr_text or "", formula_text, asr_text or "") if t).strip()
+    figure_text = " ".join(t for t in (figure_texts or []) if t)
+    combined_text = " ".join(t for t in (ocr_text or "", formula_text, figure_text, asr_text or "") if t).strip()
     if combined_text:
         return combined_text
     if figure_types:
         return f"Slide {slide_index}: {', '.join(figure_types)}"
     return f"Slide {slide_index}: visual figure / diagram"
+
+
+# Partial OCR results are published every N slides or every S seconds, whichever comes first.
+OCR_PUBLISH_EVERY_SLIDES = 10
+OCR_PUBLISH_EVERY_S = 60.0
+
+COMPLETED_WITH_ERRORS = "completed_with_errors"
+
+
+def _ocr_publish_every_slides() -> int:
+    return _env_int("OCR_PUBLISH_EVERY_SLIDES", OCR_PUBLISH_EVERY_SLIDES)
+
+
+def _ocr_publish_every_s() -> float:
+    try:
+        return max(0.0, float(os.getenv("OCR_PUBLISH_EVERY_S", OCR_PUBLISH_EVERY_S)))
+    except ValueError:
+        return OCR_PUBLISH_EVERY_S
+
+
+def segment_words(asr_result: Any, start_time: float, end_time: float):
+    """ASR words that start inside [start_time, end_time] (as dicts) and their text.
+
+    A slide with no speech in its window keeps an empty transcript (it must not borrow
+    the lecture's opening words, which would make it match their topic).
+    """
+    words = [w.model_dump() for w in asr_result.words if start_time <= w.start <= end_time]
+    text = " ".join(w["word"] for w in words)
+    return words, text
+
+
+def _accepts_kwarg(fn: Callable[..., Any], name: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
+def _retrieve_exception(fut: "asyncio.Future") -> None:
+    """Mark a background future's exception as retrieved (it is handled or superseded elsewhere)."""
+    if not fut.cancelled():
+        fut.exception()
+
+
+class _IngestionState:
+    """Results of one ingestion run, shared between the coroutine and stage worker threads."""
+
+    def __init__(self, segments: List[Any]):
+        n = len(segments)
+        self.segments = segments
+        self.seg_ids: List[str] = [generate_id("seg") for _ in range(n)]
+        self.rows: List[SegmentModel] = []  # touched only by the ingestion coroutine
+        self.img_vecs: List[Optional[List[float]]] = [None] * n
+        self.text_vecs: Dict[int, Any] = {}  # i -> ((text, ocr, asr), vector)
+        self.ocr: List[Any] = [None] * n
+        self.figs: List[Any] = [None] * n
+        self.ocr_done = 0
+        self.asr: Any = None
+        self.lock = threading.Lock()
 
 
 VIDEO_DELETED_REASON = "Video was deleted during ingestion; job cancelled."
@@ -235,7 +315,6 @@ def _run_in_worker_thread(coro_fn: Callable[..., Any], *args: Any, **kwargs: Any
 
 
 INTERRUPTED_REASON = "Server restarted while this job was running; job cancelled. Reprocess the video to retry."
-_TERMINAL_JOB_STATES = ("completed", "failed")
 
 
 def fail_interrupted_jobs(db_factory: Callable[[], Session] = SessionLocal) -> int:
@@ -247,7 +326,7 @@ def fail_interrupted_jobs(db_factory: Callable[[], Session] = SessionLocal) -> i
     """
     db = db_factory()
     try:
-        jobs = db.query(JobModel).filter(JobModel.status.notin_(_TERMINAL_JOB_STATES)).all()
+        jobs = db.query(JobModel).filter(JobModel.status.notin_(TERMINAL_JOB_STATUSES)).all()
         now = datetime.now(timezone.utc)
         for job in jobs:
             job.status = "failed"
@@ -263,7 +342,7 @@ def fail_interrupted_jobs(db_factory: Callable[[], Session] = SessionLocal) -> i
         stale = db.query(VideoModel).filter(VideoModel.status == "processing").all()
         for video in stale:
             latest = max(video.jobs, key=lambda j: j.started_at or now, default=None)
-            video.status = "ready" if latest is not None and latest.status == "completed" else "failed"
+            video.status = "ready" if latest is not None and latest.status in ("completed", COMPLETED_WITH_ERRORS) else "failed"
             video.updated_at = now
         db.commit()
         if jobs or stale:
@@ -321,21 +400,29 @@ class PipelineOrchestrator:
         self,
         video_id: str,
         job_id: str,
-        mode: str = "basic",
         db_factory: Callable[[], Session] = SessionLocal,
     ) -> None:
         """
-        Executes the end-to-end offline ingestion pipeline:
-        1. Segmenting: Purely visual transition detection & keyframe extraction.
-        2. Transcribing: Concurrently run speech recognition (ASR).
-        3. OCR: Extract text and LaTeX equations on keyframe images.
-        4. Figure Detection: Classify charts, diagrams, tables, and de-render.
-        5. Embedding & Indexing: Dense text/image embeddings, FAISS and BM25 index build.
-        6. Metadata Sync: Canonical metadata.json export and DB record update.
+        Progressive ingestion: the video becomes searchable after each stage, with
+        whatever is indexed so far, and every stage reports live progress
+        (job_stages rows, see app.pipeline.progress).
+
+        ASR starts at once and runs alongside everything below.
+        1. Segmenting: scene detection + keyframes. Segment rows are saved right away.
+        2. Visual indexing: an image vector per keyframe -> index published (visual search).
+        3. Transcribing: when ASR finishes, words are mapped to segments -> index published.
+        4. OCR (+ figures, one pass per keyframe): published every OCR_PUBLISH_EVERY_SLIDES
+           slides or OCR_PUBLISH_EVERY_S seconds.
+        5. Finalizing: final fused index (identical to a non-progressive run), metadata export.
+
+        Once segments exist, a failing ASR/OCR/visual stage no longer fails the job: the
+        video stays searchable with what was indexed and the job ends as
+        "completed_with_errors". A failure before that (e.g. segmentation) fails the job.
         """
         t0 = time.perf_counter()
         db = db_factory()
         job: Optional[JobModel] = None
+        tracker: Optional[StageTracker] = None
         try:
             job = db.query(JobModel).filter(JobModel.id == job_id).first()
             video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
@@ -343,236 +430,164 @@ class PipelineOrchestrator:
                 logger.warning(f"[Ingestion Aborted] Job '{job_id}' or Video '{video_id}' not found.")
                 return
 
-            video_path = Path(video.file_path)
+            video_path = resolve_stored_path(video.file_path, UPLOADS_DIR) or Path(video.file_path)
             keyframe_dir = KEYFRAMES_DIR / video_id
+            embed_dim = getattr(self.embedder, "dimension", 768)
             logger.info(
-                f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Mode: '{mode}', Source: '{video_path.name}'"
+                f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Source: '{video_path.name}'"
             )
 
             def _stop_if_video_deleted(next_stage: str) -> None:
                 if not _video_exists(db_factory, video_id):
                     raise IngestionCancelled(f"Video '{video_id}' deleted before {next_stage}.")
 
-            # Stage 1: Visual Slide Segmentation
-            t_parallel = time.perf_counter()
-            job.status = "segmenting"
-            job.progress_percent = 20
-            job.detail_message = "Detecting visual scene boundaries and extracting slide keyframes..."
-            db.commit()
+            # Hardware effort level chosen for this job -> CPU threads per engine.
+            budget = thread_budget(job.effort)
+            apply_process_wide(budget)
+            logger.info(f"[Hardware] Effort {budget.describe()}.")
 
-            segments_task = asyncio.to_thread(
-                _run_in_worker_thread,
-                self.segmenter.process,
-                video_path=video_path,
-                keyframe_dir=keyframe_dir,
-                video_id=video_id,
+            tracker = StageTracker(db_factory=db_factory, job_id=job_id)
+            duration = float(video.duration or 0.0)
+            tracker.start(TRANSCRIBING, total=duration or None, unit="s")
+            tracker.start(SEGMENTING)
+            tracker.flush(force=True)
+
+            # ASR runs in the background from the start (audio only, independent of slides).
+            asr_future = asyncio.ensure_future(
+                asyncio.to_thread(_run_in_worker_thread, self._transcribe, video_path, tracker, budget)
             )
+            asr_future.add_done_callback(_retrieve_exception)
 
-            # Stage 2: Audio Transcription (runs concurrently with video segmentation)
-            job.status = "transcribing"
-            job.progress_percent = 40
-            job.detail_message = "Running speech-to-text recognition (ASR)..."
-            db.commit()
-
-            asr_task = asyncio.to_thread(
-                _run_in_worker_thread,
-                self.asr.process,
-                audio_input=video_path,
+            # Stage 1: segmentation. Segment rows are written immediately (no text yet).
+            t_stage = time.perf_counter()
+            segments = await self._await_flushing(
+                asyncio.to_thread(_run_in_worker_thread, self._segment, video_path, keyframe_dir, video_id, tracker, budget),
+                tracker,
             )
+            tracker.finish(SEGMENTING, message=f"Found {len(segments)} slide(s)")
+            logger.info(f"[Stage 1 Complete] Extracted {len(segments)} slide keyframes in {time.perf_counter() - t_stage:.2f}s.")
 
-            logger.info(f"[Stages 1&2 Start] Running concurrent Visual Segmentation and ASR in background threadpool...")
-            # Await both parallel stages
-            segments, asr_result = await asyncio.gather(segments_task, asr_task)
-            parallel_duration = time.perf_counter() - t_parallel
-            logger.info(
-                f"[Stages 1&2 Complete] Extracted {len(segments)} slide keyframes and {len(asr_result.words)} ASR words in {parallel_duration:.2f}s."
-            )
-
-            _stop_if_video_deleted("OCR")
-
-            # Clear any existing segments for idempotency
+            _stop_if_video_deleted("saving segments")
             db.query(SegmentModel).filter(SegmentModel.video_id == video_id).delete()
-
-            # Stage 3: OCR on Keyframes
-            t_ocr_figs = time.perf_counter()
-            job.status = "ocr"
-            job.progress_percent = 60
-            job.detail_message = "Running optical character recognition and formula parsing..."
-            db.commit()
-
-            reuse_plan = plan_ocr_reuse([seg.keyframe_hash for seg in segments])
-            reused = sum(1 for src in reuse_plan if src is not None)
-            logger.info(
-                f"[Stage 3/5: OCR Start] Running text/formula extraction on {len(segments) - reused} keyframes in worker thread "
-                f"({reused} repeated slide(s) reuse the previous slide's OCR/figures; skipped {reused} OCR and {reused} figure call(s))..."
-            )
-            def _run_ocr_batch():
-                async def _inner():
-                    results = []
-                    for i, seg in enumerate(segments):
-                        if reuse_plan[i] is not None:
-                            results.append(results[reuse_plan[i]].model_copy(deep=True))
-                            continue
-                        ocr_res = await self.ocr.process(
-                            keyframe_image=seg.keyframe_path,
-                            slide_index=seg.index,
-                        )
-                        results.append(ocr_res)
-                    return results
-                return asyncio.run(_inner())
-
-            ocr_results = await asyncio.to_thread(_run_ocr_batch)
-
-            # Stage 4: Figure and Chart Detection
-            job.status = "figure_detection"
-            job.progress_percent = 80
-            job.detail_message = "Detecting charts, diagrams, tables, and visual figures..."
-            db.commit()
-
-            logger.info(f"[Stage 4/5: Figures Start] Running figure/table detection on {len(segments)} keyframes in worker thread...")
-            def _run_figures_batch():
-                async def _inner():
-                    results = []
-                    for i, seg in enumerate(segments):
-                        if reuse_plan[i] is not None:
-                            results.append([f.model_copy(deep=True) for f in results[reuse_plan[i]]])
-                            continue
-                        figs = await self.figures.process(
-                            keyframe_image=seg.keyframe_path,
-                            slide_index=seg.index,
-                        )
-                        results.append(figs)
-                    return results
-                return asyncio.run(_inner())
-
-            _stop_if_video_deleted("figure detection")
-            figure_results = await asyncio.to_thread(_run_figures_batch)
-
-            ocr_figs_duration = time.perf_counter() - t_ocr_figs
-            total_blocks = sum(len(o.blocks) for o in ocr_results)
-            total_figures = sum(len(f) for f in figure_results)
-            logger.info(
-                f"[Stages 3&4 Complete] Processed {len(segments)} slides in {ocr_figs_duration:.2f}s "
-                f"({total_blocks} text blocks, {total_figures} figures)."
-            )
-
-            # Stage 5: Dense Embedding and Indexing
-            _stop_if_video_deleted("indexing")
-            t_index = time.perf_counter()
-            job.status = "indexing"
-            job.progress_percent = 95
-            job.detail_message = "Computing dense embeddings and updating search indices..."
-            db.commit()
-            embed_dim = getattr(self.embedder, "dimension", 768)
-            logger.info(f"[Stage 5/5: Indexing Start] Computing {embed_dim}-d multimodal embeddings for {len(segments)} slides in worker thread...")
-
-            created_segments: List[SegmentModel] = []
-            seg_ids: List[str] = []
-            seg_texts: List[str] = []
-            seg_ocr_texts: List[str] = []
-            seg_asr_texts: List[str] = []
-
-            for idx, seg in enumerate(segments):
-                seg_id = generate_id("seg")
-                ocr_item = ocr_results[idx]
-                figs_item = figure_results[idx]
-
-                # Map words within segment time window
-                seg_words = [
-                    w.model_dump()
-                    for w in asr_result.words
-                    if seg.start_time <= w.start <= seg.end_time
-                ]
-                # A slide with no speech in its time window keeps an empty transcript
-                # (copying the lecture's opening words here made silent slides match them).
-                seg_asr_text = " ".join(w["word"] for w in seg_words)
-
-                # Convert models to JSON
-                ocr_blocks_json = json.dumps([b.model_dump() for b in ocr_item.blocks])
-                figures_json = json.dumps([f.model_dump() for f in figs_item])
-                has_figures = len(figs_item) > 0
-
-                db_seg = SegmentModel(
+            state = _IngestionState(segments)
+            for seg, seg_id in zip(segments, state.seg_ids):
+                row = SegmentModel(
                     id=seg_id,
                     video_id=video_id,
                     segment_index=seg.index,
                     start_time=seg.start_time,
                     end_time=seg.end_time,
                     keyframe_hash=seg.keyframe_hash,
-                    keyframe_path=seg.keyframe_path,
-                    ocr_text=ocr_item.full_text,
-                    ocr_json=ocr_blocks_json,
-                    asr_transcript=seg_asr_text,
-                    asr_words_json=json.dumps(seg_words),
-                    has_figures=has_figures,
-                    figures_json=figures_json,
+                    # Stored relative to KEYFRAMES_DIR (portable across hosts).
+                    keyframe_path=to_stored_path(seg.keyframe_path, KEYFRAMES_DIR) if seg.keyframe_path else None,
                 )
-                db.add(db_seg)
-                created_segments.append(db_seg)
-                seg_ids.append(seg_id)
-                seg_ocr_texts.append(ocr_item.full_text if ocr_item else "")
-                seg_asr_texts.append(seg_asr_text or "")
+                db.add(row)
+                state.rows.append(row)
+            if not video.duration or video.duration == 0.0:
+                video.duration = max((s.end_time for s in segments), default=len(segments) * 180.0)
+            video.slide_count = len(segments)
+            video.indexed_modalities = "[]"
+            video.ocr_slides_indexed = 0
+            db.commit()
+            tracker.flush(force=True)
 
-                seg_texts.append(
-                    build_segment_index_text(
-                        ocr_item.full_text,
-                        seg_asr_text,
-                        [f.type.value if hasattr(f.type, "value") else str(f.type) for f in figs_item],
-                        seg.index,
-                        formulas=segment_formulas(ocr_item.blocks),
-                    )
+            # Stage 2: image vectors -> first searchable index (visual only).
+            t_stage = time.perf_counter()
+            tracker.start(VISUAL_INDEXING, total=len(segments), unit="slides")
+            try:
+                await self._await_flushing(
+                    asyncio.to_thread(_run_in_worker_thread, self._encode_images, state, embed_dim, tracker),
+                    tracker,
                 )
+            except IngestionCancelled:
+                raise
+            except Exception as exc:
+                logger.warning(f"[Stage 2 Failed] Visual indexing of '{video_id}': {exc}", exc_info=True)
+                tracker.finish(VISUAL_INDEXING, status=FAILED, error=str(exc))
+            _stop_if_video_deleted("visual index publish")
+            await self._publish(db, video, state, embed_dim, final=False)
+            if tracker.status_of(VISUAL_INDEXING) == "running":
+                tracker.finish(VISUAL_INDEXING)  # done once its index is published
+            tracker.flush(force=True)
+            logger.info(f"[Stage 2 Complete] Visual index published for {len(segments)} slides in {time.perf_counter() - t_stage:.2f}s.")
 
-            # Compute dense embeddings (multimodal text + keyframe image) and build indices in worker thread
-            def _embed_and_index_batch():
-                async def _inner():
-                    embs = []
-                    for s_idx, txt in enumerate(seg_texts):
-                        kf_path = segments[s_idx].keyframe_path
-                        rec = await self.embedder.process(
-                            text=txt,
-                            image=kf_path,
-                            dimension=embed_dim,
-                            ocr_text=seg_ocr_texts[s_idx],
-                            asr_text=seg_asr_texts[s_idx],
-                        )
-                        embs.append(rec.embedding)
-                    embeddings_matrix = np.array(embs, dtype=np.float32)
-                    index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=embed_dim)
-                    # Old segments were deleted from SQLite above; drop their vectors too
-                    # (also replaces a stale index built with another embedding dimension).
-                    index_mgr.reset()
-                    index_mgr.add_segments(segment_ids=seg_ids, texts=seg_texts, embeddings=embeddings_matrix)
-                    return embs
-                return asyncio.run(_inner())
-
-            embeddings_list = await asyncio.to_thread(_embed_and_index_batch)
-            index_duration = time.perf_counter() - t_index
+            # Stage 4: OCR + figures in the background; ASR may still be running.
+            reuse_plan = plan_ocr_reuse([seg.keyframe_hash for seg in segments])
+            reused = sum(1 for src in reuse_plan if src is not None)
             logger.info(
-                f"[Stage 5 Complete] Built FAISS & BM25 search indices for {len(created_segments)} slides in {index_duration:.2f}s."
+                f"[Stage 4: OCR Start] Running text/formula/figure extraction on {len(segments) - reused} keyframes in worker thread "
+                f"({reused} repeated slide(s) reuse the previous slide's OCR/figures; skipped {reused} OCR and {reused} figure call(s))..."
             )
+            tracker.start(OCR, total=len(segments), unit="slides")
+            ocr_future = asyncio.ensure_future(
+                asyncio.to_thread(
+                    _run_in_worker_thread, self._run_ocr_loop, state, reuse_plan, tracker,
+                    lambda: _stop_if_video_deleted("figure detection"), budget,
+                )
+            )
+            ocr_future.add_done_callback(_retrieve_exception)
+
+            every_slides, every_s = _ocr_publish_every_slides(), _ocr_publish_every_s()
+            published_ocr, last_publish = 0, time.monotonic()
+            pending = {asr_future, ocr_future}
+            while pending:
+                done, pending = await asyncio.wait(pending, timeout=0.5)
+                publish_now = False
+                if asr_future in done:
+                    publish_now |= self._collect_asr(asr_future, state, tracker, video_id)
+                if ocr_future in done:
+                    self._collect_ocr(ocr_future, state, tracker, video_id, db_factory)
+                ocr_done = state.ocr_done
+                if ocr_done > published_ocr and (
+                    ocr_done - published_ocr >= every_slides or time.monotonic() - last_publish >= every_s
+                ):
+                    publish_now = True
+                if publish_now and pending:  # once nothing is pending the final publish follows
+                    _stop_if_video_deleted("partial index publish")
+                    await self._publish(db, video, state, embed_dim, final=False)
+                    published_ocr, last_publish = ocr_done, time.monotonic()
+                    tracker.flush(force=True)
+                else:
+                    tracker.flush()
+
+            # Stage 5: final index (same vectors/texts as a one-shot run).
+            _stop_if_video_deleted("indexing")
+            t_stage = time.perf_counter()
+            tracker.start(FINALIZING)
+            tracker.flush(force=True)
+            await self._publish(db, video, state, embed_dim, final=True)
+            tracker.finish(FINALIZING)
+            logger.info(f"[Stage 5 Complete] Final FAISS & BM25 indices for {len(segments)} slides in {time.perf_counter() - t_stage:.2f}s.")
 
             _stop_if_video_deleted("saving segments")
-
-            # Update video metadata
-            if not video.duration or video.duration == 0.0:
-                video.duration = max((s.end_time for s in segments), default=len(created_segments) * 180.0)
-            video.slide_count = len(created_segments)
+            failed = tracker.failed_stages()
             video.status = "ready"
             video.updated_at = datetime.now(timezone.utc)
-
-            job.status = "completed"
+            job.status = COMPLETED_WITH_ERRORS if failed else "completed"
             job.progress_percent = 100
-            job.detail_message = "Video preprocessing and indexing completed successfully."
+            job.error = "; ".join(f"{st.name} failed: {st.error}" for st in failed) or None
+            job.detail_message = (
+                "Indexed with errors; searchable with: " + (", ".join(json.loads(video.indexed_modalities or "[]")) or "nothing")
+                if failed
+                else "Video preprocessing and indexing completed successfully."
+            )
             job.finished_at = datetime.now(timezone.utc)
             db.commit()
+            tracker.flush(force=True, job_status=job.status)
 
             total_duration = time.perf_counter() - t0
             logger.info(
-                f"[Ingestion Complete] Video '{video_id}' successfully ingested and indexed into {len(created_segments)} slides in {total_duration:.2f}s."
+                f"[Ingestion Complete] Video '{video_id}' ingested into {len(segments)} slides in {total_duration:.2f}s"
+                + (f" with failed stage(s): {', '.join(st.name for st in failed)}." if failed else ".")
+            )
+            mins, secs = divmod(total_duration, 60)
+            print(
+                f"\n[Video Processing Timer] '{video.title}' ({video_id}) — "
+                f"Total: {int(mins):02d}:{secs:05.2f} ({total_duration:.2f}s) | "
+                f"Effort: {budget.level.value} | Slides: {len(segments)}\n",
+                flush=True,
             )
 
-            # Automatically export canonical metadata.json
             try:
                 MetadataService.export_canonical_metadata(db=db, video_id=video.id)
                 logger.info(f"[Metadata Export] Canonical metadata exported for video '{video.id}'.")
@@ -590,10 +605,208 @@ class PipelineOrchestrator:
                 f"[Ingestion Failed] Video '{video_id}', Job '{job_id}' encountered exception: {exc}",
                 exc_info=True,
             )
+            if tracker is not None:
+                tracker.fail_running(str(exc))
+                tracker.flush(force=True, job_status="failed")
             self._mark_ingestion_failed(db, video_id, job, str(exc))
             raise
         finally:
             db.close()
+
+    # ---- progressive ingestion helpers -------------------------------------------
+
+    @staticmethod
+    async def _await_flushing(awaitable, tracker: StageTracker, interval: float = 0.5):
+        """Await a worker-thread stage while writing its progress to the DB."""
+        fut = asyncio.ensure_future(awaitable)
+        while True:
+            done, _ = await asyncio.wait({fut}, timeout=interval)
+            tracker.flush()
+            if done:
+                return fut.result()
+
+    async def _segment(self, video_path: Path, keyframe_dir: Path, video_id: str, tracker: StageTracker,
+                       budget: Optional[ThreadBudget] = None):
+        kwargs: Dict[str, Any] = dict(video_path=video_path, keyframe_dir=keyframe_dir, video_id=video_id)
+        if budget is not None and _accepts_kwarg(self.segmenter.process, "cpu_threads"):
+            kwargs["cpu_threads"] = budget.video
+        if _accepts_kwarg(self.segmenter.process, "progress_callback"):
+            kwargs["progress_callback"] = lambda done, total=None, unit=None, message=None: tracker.update(
+                SEGMENTING, done, total=total, unit=unit, message=message
+            )
+        return await self.segmenter.process(**kwargs)
+
+    async def _transcribe(self, video_path: Path, tracker: StageTracker, budget: Optional[ThreadBudget] = None):
+        kwargs: Dict[str, Any] = dict(audio_input=video_path)
+        if budget is not None and _accepts_kwarg(self.asr.process, "cpu_threads"):
+            kwargs["cpu_threads"] = budget.asr
+        if _accepts_kwarg(self.asr.process, "progress_callback"):
+            kwargs["progress_callback"] = lambda done, total=None: tracker.update(TRANSCRIBING, done, total=total, unit="s")
+        return await self.asr.process(**kwargs)
+
+    async def _encode_images(self, state: "_IngestionState", embed_dim: int, tracker: StageTracker) -> None:
+        for i, seg in enumerate(state.segments):
+            rec = await self.embedder.process(image=seg.keyframe_path, dimension=embed_dim)
+            # Only a real image vector counts (SigLIP2 falls back to a text vector when the image fails).
+            state.img_vecs[i] = rec.embedding if rec.target == "visual" else None
+            tracker.update(VISUAL_INDEXING, i + 1)
+
+    async def _run_ocr_loop(self, state: "_IngestionState", reuse_plan: List[Optional[int]],
+                            tracker: StageTracker, check_deleted: Callable[[], None],
+                            budget: Optional[ThreadBudget] = None) -> None:
+        """OCR + figure detection per keyframe (one PP-StructureV3 pass serves both)."""
+        ocr_kwargs: Dict[str, Any] = {}
+        fig_kwargs: Dict[str, Any] = {}
+        if budget is not None:
+            if _accepts_kwarg(self.ocr.process, "cpu_threads"):
+                ocr_kwargs["cpu_threads"] = budget.ocr
+            if _accepts_kwarg(self.figures.process, "cpu_threads"):
+                fig_kwargs["cpu_threads"] = budget.ocr
+        for i, seg in enumerate(state.segments):
+            src = reuse_plan[i]
+            if src is not None:
+                with state.lock:
+                    ocr_res = state.ocr[src].model_copy(deep=True)
+                    figs = [f.model_copy(deep=True) for f in state.figs[src]]
+            else:
+                check_deleted()
+                ocr_res = await self.ocr.process(keyframe_image=seg.keyframe_path, slide_index=seg.index, **ocr_kwargs)
+                check_deleted()
+                figs = await self.figures.process(keyframe_image=seg.keyframe_path, slide_index=seg.index, **fig_kwargs)
+            with state.lock:
+                state.ocr[i], state.figs[i] = ocr_res, figs
+                state.ocr_done += 1
+                done = state.ocr_done
+            tracker.update(OCR, done)
+
+    @staticmethod
+    def _collect_asr(fut, state: "_IngestionState", tracker: StageTracker, video_id: str) -> bool:
+        """Store the ASR result (True: publish it) or record the ASR stage as failed."""
+        try:
+            result = fut.result()
+        except Exception as exc:
+            logger.warning(f"[Stage 3 Failed] ASR of '{video_id}': {exc}", exc_info=True)
+            tracker.finish(TRANSCRIBING, status=FAILED, error=str(exc))
+            return False
+        with state.lock:
+            state.asr = result
+        tracker.finish(TRANSCRIBING, message=f"Transcribed {len(result.words)} word(s)")
+        logger.info(f"[Stage 3 Complete] ASR produced {len(result.words)} words for '{video_id}'.")
+        return True
+
+    def _collect_ocr(self, fut, state: "_IngestionState", tracker: StageTracker, video_id: str,
+                     db_factory: Callable[[], Session]) -> None:
+        try:
+            fut.result()
+        except IngestionCancelled:
+            raise
+        except Exception as exc:
+            if not self._video_exists_safe(db_factory, video_id):
+                raise  # deleted mid-OCR: handled as a cancellation
+            logger.warning(f"[Stage 4 Failed] OCR of '{video_id}' after {state.ocr_done} slide(s): {exc}", exc_info=True)
+            tracker.finish(OCR, status=FAILED, error=str(exc))
+            return
+        total_blocks = sum(len(o.blocks) for o in state.ocr if o is not None)
+        total_figures = sum(len(f) for f in state.figs if f is not None)
+        tracker.finish(OCR, message=f"Read {total_blocks} text block(s), {total_figures} figure(s)")
+        logger.info(
+            f"[Stage 4 Complete] OCR/figures on {len(state.segments)} slides ({total_blocks} text blocks, {total_figures} figures)."
+        )
+
+    async def _publish(self, db: Session, video: VideoModel, state: "_IngestionState", embed_dim: int, final: bool) -> None:
+        """Rebuild the video's index from everything available now and update its segment rows."""
+        result = await asyncio.to_thread(
+            _run_in_worker_thread, self._build_index, video.id, state, embed_dim, final
+        )
+        for row, fields in zip(state.rows, result["segments"]):
+            for key, value in fields.items():
+                setattr(row, key, value)
+        video.index_version = result["version"]
+        video.indexed_modalities = json.dumps(result["modalities"])
+        video.ocr_slides_indexed = result["ocr_slides"]
+        db.commit()
+        logger.info(
+            f"[Index Publish] Video '{video.id}' index v{result['version']} "
+            f"({'final' if final else 'partial'}: {', '.join(result['modalities']) or 'nothing'}; "
+            f"OCR {result['ocr_slides']}/{len(state.segments)} slides)."
+        )
+
+    def _fuse(self, image_vec, text_vec):
+        if isinstance(self.embedder, BaseDenseEmbedder):
+            return self.embedder.fuse_components(image_vec, text_vec)
+        return fuse_unit_vectors(image_vec, text_vec)
+
+    async def _build_index(self, video_id: str, state: "_IngestionState", embed_dim: int, final: bool) -> Dict[str, Any]:
+        with state.lock:
+            ocr_list, figs_list, asr = list(state.ocr), list(state.figs), state.asr
+
+        texts: List[str] = []
+        vectors: List[List[float]] = []
+        seg_fields: List[Dict[str, Any]] = []
+        for i, seg in enumerate(state.segments):
+            ocr_item, figs = ocr_list[i], figs_list[i]
+            ocr_text = ocr_item.full_text if ocr_item is not None else ""
+            seg_words, seg_asr_text = segment_words(asr, seg.start_time, seg.end_time) if asr is not None else ([], "")
+            fig_types = [f.type.value if hasattr(f.type, "value") else str(f.type) for f in (figs or [])]
+
+            # A slide with neither OCR nor speech yet is indexed by its image only.
+            if final or ocr_item is not None or seg_asr_text:
+                text = build_segment_index_text(
+                    ocr_text, seg_asr_text, fig_types, seg.index,
+                    formulas=segment_formulas(ocr_item.blocks) if ocr_item is not None else [],
+                    figure_texts=figure_search_text(figs or []),
+                )
+            else:
+                text = ""
+
+            txt_vec = None
+            if text:
+                key = (text, ocr_text, seg_asr_text)
+                cached = state.text_vecs.get(i)
+                if cached is not None and cached[0] == key:
+                    txt_vec = cached[1]
+                else:
+                    rec = await self.embedder.process(
+                        text=text, dimension=embed_dim, ocr_text=ocr_text, asr_text=seg_asr_text
+                    )
+                    txt_vec = rec.embedding
+                    state.text_vecs[i] = (key, txt_vec)
+            vec = self._fuse(state.img_vecs[i], txt_vec)
+            if vec is None:  # partial publish, no image vector and no text yet: matches nothing densely
+                vec = np.zeros(embed_dim, dtype=np.float32)
+            texts.append(text)
+            vectors.append(list(np.asarray(vec, dtype=np.float32)))
+
+            fields: Dict[str, Any] = {"asr_transcript": seg_asr_text, "asr_words_json": json.dumps(seg_words)}
+            if ocr_item is not None:
+                fields.update(
+                    ocr_text=ocr_item.full_text,
+                    ocr_json=json.dumps([b.model_dump() for b in ocr_item.blocks]),
+                    has_figures=len(figs or []) > 0,
+                    figures_json=json.dumps([f.model_dump() for f in (figs or [])]),
+                )
+            seg_fields.append(fields)
+
+        index_mgr = SearchIndexManager(index_name=video_id, embedding_dim=embed_dim)
+        # Old segments were deleted from SQLite; drop their vectors too (also replaces a
+        # stale index built with another embedding dimension).
+        index_mgr.reset()
+        if state.seg_ids:
+            index_mgr.add_segments(
+                segment_ids=list(state.seg_ids), texts=texts, embeddings=np.array(vectors, dtype=np.float32)
+            )
+        else:
+            index_mgr.save()
+
+        modalities = []
+        if any(v is not None for v in state.img_vecs):
+            modalities.append("visual")
+        if asr is not None:
+            modalities.append("asr")
+        ocr_slides = sum(1 for o in ocr_list if o is not None)
+        if ocr_slides:
+            modalities.append("ocr")
+        return {"version": index_mgr.version, "modalities": modalities, "ocr_slides": ocr_slides, "segments": seg_fields}
 
     @staticmethod
     def _mark_ingestion_failed(db: Session, video_id: str, job: Optional[JobModel], error: str) -> None:
@@ -664,14 +877,18 @@ class PipelineOrchestrator:
         embs: List[List[float]] = []
         for seg in segments:
             fig_types: List[str] = []
+            fig_dicts: List[Dict[str, Any]] = []
             try:
-                fig_types = [f.get("type", "") for f in json.loads(seg.figures_json or "[]") if isinstance(f, dict)]
+                fig_dicts = [f for f in json.loads(seg.figures_json or "[]") if isinstance(f, dict)]
+                fig_types = [f.get("type", "") for f in fig_dicts]
             except Exception:
                 pass
             text = build_segment_index_text(
-                seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index, formulas=segment_formulas(seg.ocr_json)
+                seg.ocr_text, seg.asr_transcript, fig_types, seg.segment_index,
+                formulas=segment_formulas(seg.ocr_json), figure_texts=figure_search_text(fig_dicts),
             )
-            kf_path = seg.keyframe_path if seg.keyframe_path and Path(seg.keyframe_path).exists() else None
+            kf_resolved = resolve_stored_path(seg.keyframe_path, KEYFRAMES_DIR)
+            kf_path = str(kf_resolved) if kf_resolved is not None and kf_resolved.exists() else None
             rec = await self.embedder.process(
                 text=text,
                 image=kf_path,
@@ -714,34 +931,48 @@ class PipelineOrchestrator:
         """
         t_search_start = time.perf_counter()
         logger.info(
-            f"[Search Request] Prompt: '{req.query}' | Target: {req.target.type}='{req.target.id}' | "
+            f"[Search Request] Prompt: '{req.query}' | Target: {req.target.describe()} | "
             f"max_results={req.max_results} | min_conf={req.min_confidence} | vlm={req.enable_vlm_verification}"
         )
 
         # Step 1: Parse natural language prompt
         query_schema = await self.intent_parser.process(raw_prompt=req.query)
         logger.info(
-            f"[Intent Parsed] Topic: '{query_schema.topic}' | FigureType: {query_schema.figure_type} | On-screen: '{query_schema.on_screen_text}'"
+            f"[Intent Parsed] Topic: '{query_schema.topic}' | FigureType: {query_schema.figure_type} | "
+            f"On-screen: '{query_schema.on_screen_text}' | Temporal: {query_schema.temporal}"
         )
 
-        # Collect target video IDs
-        video_ids: List[str] = []
+        # Collect target videos. Videos still being indexed are searched with whatever
+        # their index holds so far (progressive indexing) and flagged as partial.
+        target_videos: List[VideoModel] = []
         if req.target.type == "video":
             video = db.query(VideoModel).filter(VideoModel.id == req.target.id).first()
             if video:
-                video_ids.append(video.id)
+                target_videos.append(video)
+        elif req.target.type == "videos":
+            wanted = list(dict.fromkeys(req.target.ids or []))  # de-duplicate, keep order
+            by_id = {v.id: v for v in db.query(VideoModel).filter(VideoModel.id.in_(wanted)).all()}
+            target_videos.extend(by_id[v] for v in wanted if v in by_id)
         elif req.target.type == "corpus":
             corpus = db.query(CorpusModel).filter(CorpusModel.id == req.target.id).first()
             if corpus:
-                video_ids.extend([v.id for v in corpus.videos])
+                target_videos.extend(corpus.videos)
+
+        video_ids = [v.id for v in target_videos if is_searchable(v)]
+        partial_video_ids: Set[str] = {v.id for v in target_videos if is_partial(v)}
+        modalities_by_video: Dict[str, List[str]] = {v.id: indexed_modalities(v) for v in target_videos}
+        warnings = search_warnings(target_videos)
+        for w in warnings:
+            logger.info(f"[Search Warning] {w}")
 
         if not video_ids:
-            logger.warning(f"[Search Aborted] No target videos found matching {req.target.type}='{req.target.id}'.")
+            logger.warning(f"[Search Aborted] No searchable target videos matching {req.target.describe()}.")
             return SearchResponse(
                 query=req.query,
                 parsed_schema=query_schema,
                 results_count=0,
                 hits=[],
+                warnings=warnings,
             )
 
         logger.info(f"[Search Targets] Querying {len(video_ids)} video index(es): {video_ids}")
@@ -761,22 +992,35 @@ class PipelineOrchestrator:
         # Dense query vector generated from embedder stage
         query_text = query_schema.topic or req.query
         embed_dim = getattr(self.embedder, "dimension", 768)
-        emb_record = await self.embedder.process(text=query_text, dimension=embed_dim)
+        # The embedder (a SigLIP2 forward pass) and the index loads below are blocking;
+        # run them in worker threads so a search does not stall the server's event loop.
+        emb_record = await asyncio.to_thread(
+            _run_in_worker_thread, self.embedder.process, text=query_text, dimension=embed_dim
+        )
         query_vec = np.array(emb_record.embedding, dtype=np.float32)
 
-        for vid in video_ids:
-            lexical_hits = await self.lexical_search.process(
-                query=req.query,
-                video_id=vid,
-                top_k=pool_size,
-            )
-            dense_hits = await self.dense_search.process(
-                query_vector=query_vec,
-                video_id=vid,
-                top_k=pool_size,
-            )
-            all_lexical_hits.extend(lexical_hits)
-            all_dense_hits.extend(dense_hits)
+        def _retrieve_all():
+            async def _inner():
+                lex, dense = [], []
+                for vid in video_ids:
+                    lex.extend(await self.lexical_search.process(query=req.query, video_id=vid, top_k=pool_size))
+                    dense.extend(await self.dense_search.process(query_vector=query_vec, video_id=vid, top_k=pool_size))
+                return lex, dense
+            return asyncio.run(_inner())
+
+        lexical_hits, dense_hits = await asyncio.to_thread(_retrieve_all)
+        all_lexical_hits.extend(lexical_hits)
+        all_dense_hits.extend(dense_hits)
+
+        if query_schema.temporal:
+            allowed = self._segments_in_half(db, video_ids, query_schema.temporal)
+            if allowed is not None:
+                all_lexical_hits = [h for h in all_lexical_hits if h.segment_id in allowed]
+                all_dense_hits = [h for h in all_dense_hits if h.segment_id in allowed]
+                logger.info(
+                    f"[Temporal Filter] Kept candidates in the {query_schema.temporal} of their video "
+                    f"({len(allowed)} segment(s) eligible)."
+                )
 
         retrieval_ms = (time.perf_counter() - t_retrieval) * 1000
         logger.info(
@@ -789,6 +1033,9 @@ class PipelineOrchestrator:
         segment_figures_map: Dict[str, List[str]] = {}
         segment_texts_map: Dict[str, str] = {}
         segment_ocr_map: Dict[str, str] = {}
+        segment_asr_map: Dict[str, str] = {}
+        segment_formula_map: Dict[str, str] = {}
+        partial_segment_ids: Set[str] = set()
         all_cand_seg_ids = list({h.segment_id for h in all_lexical_hits + all_dense_hits})
         if all_cand_seg_ids:
             seg_rows = (
@@ -798,25 +1045,37 @@ class PipelineOrchestrator:
                     SegmentModel.asr_transcript,
                     SegmentModel.figures_json,
                     SegmentModel.ocr_json,
+                    SegmentModel.video_id,
                 )
                 .filter(SegmentModel.id.in_(all_cand_seg_ids))
                 .all()
             )
-            for s_id, ocr_txt, asr_txt, f_json, o_json in seg_rows:
+            for s_id, ocr_txt, asr_txt, f_json, o_json, seg_video_id in seg_rows:
+                if seg_video_id in partial_video_ids:
+                    partial_segment_ids.add(s_id)
                 fig_types: List[str] = []
+                fig_texts: List[str] = []
                 if f_json:
                     try:
-                        fig_types = [
-                            f.get("type", "").lower() for f in json.loads(f_json) if isinstance(f, dict)
-                        ]
+                        fig_dicts = [f for f in json.loads(f_json) if isinstance(f, dict)]
+                        fig_types = [f.get("type", "").lower() for f in fig_dicts]
+                        fig_texts = figure_search_text(fig_dicts)
                     except Exception:
                         pass
+                formula_txt = formula_search_text(segment_formulas(o_json))
                 segment_figures_map[s_id] = fig_types
                 segment_ocr_map[s_id] = ocr_txt or ""
+                segment_asr_map[s_id] = asr_txt or ""
+                # Slide-side text besides OCR (formulas, chart text read by chart_processor):
+                # a lexical hit on it is attributed to the slide (OCR), not to speech.
+                segment_formula_map[s_id] = " ".join(t for t in (formula_txt, *fig_texts) if t)
                 segment_texts_map[s_id] = " ".join(
-                    [ocr_txt or "", formula_search_text(segment_formulas(o_json)), asr_txt or "", *fig_types]
+                    [ocr_txt or "", formula_txt, *fig_texts, asr_txt or "", *fig_types]
                 )
 
+        ranker_kwargs: Dict[str, Any] = {}
+        if partial_segment_ids and _accepts_kwarg(self.ranker.process, "partial_segment_ids"):
+            ranker_kwargs["partial_segment_ids"] = partial_segment_ids
         candidates = await self.ranker.process(
             lexical_scores=all_lexical_hits,
             dense_scores=all_dense_hits,
@@ -826,6 +1085,9 @@ class PipelineOrchestrator:
             segment_figures_map=segment_figures_map,
             segment_texts_map=segment_texts_map,
             segment_ocr_map=segment_ocr_map,
+            segment_asr_map=segment_asr_map,
+            segment_formula_map=segment_formula_map,
+            **ranker_kwargs,
         )
 
         if not candidates:
@@ -836,6 +1098,7 @@ class PipelineOrchestrator:
                 parsed_schema=query_schema,
                 results_count=0,
                 hits=[],
+                warnings=warnings,
             )
 
         logger.info(
@@ -854,7 +1117,7 @@ class PipelineOrchestrator:
             if not batch:
                 break
             rounds_run += 1
-            hits = (await self._verify_candidates(db, req, batch))[:req.max_results]
+            hits = (await self._verify_candidates(db, req, batch, partial_video_ids, modalities_by_video))[:req.max_results]
             if hits:
                 break
             if round_idx + 1 < max_rounds and len(candidates) > (round_idx + 1) * batch_size:
@@ -873,31 +1136,82 @@ class PipelineOrchestrator:
             parsed_schema=query_schema,
             results_count=len(hits),
             hits=hits,
+            warnings=warnings,
         )
 
-    async def _verify_candidates(self, db: Session, req: SearchRequest, candidates) -> List[SearchHit]:
+    @staticmethod
+    def _segments_in_half(db: Session, video_ids: List[str], half: str) -> Optional[set]:
+        """Ids of segments whose midpoint lies in the requested half of their video.
+
+        A video with an unknown duration falls back to its last segment's end time;
+        if that is unknown too, all of its segments stay eligible.
+        """
+        rows = (
+            db.query(SegmentModel.id, SegmentModel.video_id, SegmentModel.start_time, SegmentModel.end_time)
+            .filter(SegmentModel.video_id.in_(video_ids))
+            .all()
+        )
+        durations = {
+            vid: dur or 0.0
+            for vid, dur in db.query(VideoModel.id, VideoModel.duration).filter(VideoModel.id.in_(video_ids)).all()
+        }
+        last_end: Dict[str, float] = {}
+        for _, vid, _, end in rows:
+            last_end[vid] = max(last_end.get(vid, 0.0), end or 0.0)
+
+        allowed = set()
+        for seg_id, vid, start, end in rows:
+            total = durations.get(vid) or last_end.get(vid) or 0.0
+            if total <= 0:
+                allowed.add(seg_id)
+                continue
+            midpoint = ((start or 0.0) + (end if end is not None else start or 0.0)) / 2.0
+            in_first = midpoint < total / 2.0
+            if in_first == (half == "first half"):
+                allowed.add(seg_id)
+        return allowed
+
+    async def _verify_candidates(
+        self,
+        db: Session,
+        req: SearchRequest,
+        candidates,
+        partial_video_ids: Optional[Set[str]] = None,
+        modalities_by_video: Optional[Dict[str, List[str]]] = None,
+    ) -> List[SearchHit]:
         """Verify one round of candidates and build the hits that pass verification and the cutoff."""
+        partial_video_ids = partial_video_ids or set()
+        modalities_by_video = modalities_by_video or {}
         cand_segs = []
         for cand in candidates:
             seg = db.query(SegmentModel).filter(SegmentModel.id == cand.segment_id).first()
             if seg:
                 cand_segs.append((cand, seg))
 
+        # A slide of a video still being indexed may have no OCR/ASR text yet. A text-only
+        # verifier would reject it for "no overlap", so it is returned unverified instead.
+        sees_images = bool(getattr(self.verifier, "sees_images", False))
+        unverifiable = [
+            seg.video_id in partial_video_ids and not (seg.ocr_text or seg.asr_transcript) and not sees_images
+            for _, seg in cand_segs
+        ]
+
         vlm_results: List[Optional[VLMVerificationRecord]] = [None] * len(cand_segs)
-        if req.enable_vlm_verification and self.verifier is not None and cand_segs:
+        to_verify = [i for i, skip in enumerate(unverifiable) if not skip]
+        if req.enable_vlm_verification and self.verifier is not None and to_verify:
             items = [
                 VerificationItem(
-                    keyframe_image=seg.keyframe_path or "",
-                    ocr_context=seg.ocr_text or "",
-                    asr_context=seg.asr_transcript or "",
+                    keyframe_image=str(resolve_stored_path(cand_segs[i][1].keyframe_path, KEYFRAMES_DIR) or ""),
+                    ocr_context=cand_segs[i][1].ocr_text or "",
+                    asr_context=cand_segs[i][1].asr_transcript or "",
                 )
-                for _, seg in cand_segs
+                for i in to_verify
             ]
             if isinstance(self.verifier, BaseVLMVerifier):
                 # One call for all candidates (a single API request for API-backed verifiers).
-                vlm_results = list(await self.verifier.process_batch(items, req.query))
+                results = list(await self.verifier.process_batch(items, req.query))
             else:
-                vlm_results = [
+                results = [
                     await self.verifier.process(
                         keyframe_image=it.keyframe_image,
                         raw_prompt=req.query,
@@ -906,10 +1220,14 @@ class PipelineOrchestrator:
                     )
                     for it in items
                 ]
+            for i, res in zip(to_verify, results):
+                vlm_results[i] = res
 
         hits: List[SearchHit] = []
-        for (cand, seg), vlm_res in zip(cand_segs, vlm_results):
+        for (cand, seg), vlm_res, skipped in zip(cand_segs, vlm_results, unverifiable):
             reason = f"Matched via {', '.join(m.value.upper() for m in cand.matched_modalities)} search."
+            if skipped and req.enable_vlm_verification:
+                reason += " Unverified: this slide's text is not indexed yet."
             final_conf = cand.confidence
 
             if vlm_res is not None:
@@ -944,6 +1262,8 @@ class PipelineOrchestrator:
                     keyframe_thumbnail_url=keyframe_url,
                     slide_snippet=slide_snippet,
                     speech_snippet=speech_snippet,
+                    partial_index=seg.video_id in partial_video_ids,
+                    indexed_modalities=modalities_by_video.get(seg.video_id, []),
                 )
             )
         return hits

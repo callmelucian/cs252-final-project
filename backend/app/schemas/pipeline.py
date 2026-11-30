@@ -113,6 +113,11 @@ class FigureRecord(BaseModel):
     confidence: float = Field(1.0, ge=0.0, le=1.0, description="Detection confidence [0.0, 1.0]")
     dominant_colors: List[str] = Field(default_factory=list, description="Hex color strings (e.g. ['#1A2B3C'])")
     table_data: Optional[str] = Field(None, description="Markdown/CSV de-rendered table data if chart/table")
+    subtype: Optional[str] = Field(None, description="Finer figure type, e.g. bar_chart, line_plot, flowchart (chart_processor)")
+    title: Optional[str] = Field(None, description="Figure title read by a vision-language model (chart_processor)")
+    description: Optional[str] = Field(
+        None, description="Searchable text of the figure: axes, series, colours, summary (chart_processor)"
+    )
 
     @field_validator("bbox")
     @classmethod
@@ -145,7 +150,7 @@ class DenseEmbeddingRecord(BaseModel):
 # Part 2: Online Query Processing Pipeline (Retrieval Schemas)
 # ---------------------------------------------------------------------------
 
-from app.schemas.search import QuerySchema, VisualAttrs
+from app.schemas.search import QuerySchema
 
 
 class ScoredCandidate(BaseModel):
@@ -184,7 +189,6 @@ __all__ = [
     "OCRResultRecord",
     "FigureRecord",
     "DenseEmbeddingRecord",
-    "VisualAttrs",
     "QuerySchema",
     "ScoredCandidate",
     "CandidateRecord",

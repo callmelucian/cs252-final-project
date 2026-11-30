@@ -1,0 +1,15 @@
+# Optional NVIDIA GPU override. The base docker-compose.yml runs on any machine (CPU);
+# ASR (faster-whisper) and OCR (PaddleOCR) use the GPU when one is visible and fall back
+# to CPU otherwise. On a host with an NVIDIA GPU and the NVIDIA Container Toolkit:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+#
+services:
+  backend:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

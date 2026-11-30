@@ -42,12 +42,16 @@ We decompose the project's configuration space into five functional tiers based 
 * **Tier 4: Pipeline Stage Toggles & Model Hyperparameters**:
   * `USE_REAL_SEGMENTER`, `USE_REAL_ASR`, `USE_REAL_OCR`, `USE_REAL_EMBEDDER`, `USE_REAL_VERIFIER`: Boolean flags (`0` / `1`) controlling mock vs. real engine injection.
   * `SEGMENTER_THRESHOLD`: Scene cut detection sensitivity (default: `8.0`).
-  * `ASR_MODEL`: Faster-Whisper weight variant (default: `small.en`).
-  * `ASR_DEVICE`: ASR inference device (`cpu` or `cuda`, default: `cpu`).
-  * `ASR_LANGUAGE`: Spoken audio transcription language (default: `en`).
-  * `OCR_DEVICE`: OCR compute target (`cpu` or `cuda`, default: `cpu`).
+  * `ASR_MODEL`: Faster-Whisper weight variant (default: `small`, multilingual).
+  * `ASR_DEVICE`: ASR inference device (`cuda` or `cpu`, default: `cuda` with automatic CPU fallback).
+  * `ASR_BEAM_SIZE`, `ASR_VAD_FILTER`, `ASR_LANGUAGE`: decoding settings (defaults `1`, `1`, `en`).
+  * `OCR_DEVICE`: OCR compute target (`cuda` or `cpu`, default: `cuda` with automatic CPU fallback).
   * `OCR_FORMULA_MODEL`: LaTeX formula detection variant (`S` or `L`, default: `S`).
+  * `OCR_REUSE_MAX_HAMMING`, `PADDLE_PDX_CACHE_HOME`, `EMBEDDER_MODEL`, `EMBEDDING_DIM`: see the table below.
   * `FFMPEG`: Optional path override for the FFmpeg binary.
+* **Tier 4b: Retrieval & Verification Tuning**: `RANKER_DENSE_MIN_COSINE`, `SEARCH_VERIFY_BATCH_SIZE`, `SEARCH_MAX_VERIFY_ROUNDS`, `GEMINI_MODELS`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_S`, `GEMINI_LADDER_BUDGET_S`, `GEMINI_BUSY_COOLDOWN_S`.
+* **Tier 4c: API Safety (demo, no user auth)**: `CORS_ORIGINS`, `ENABLE_ADMIN_ENDPOINTS`, `MAX_UPLOAD_BYTES`.
+* **Tier 4d: Frontend (Vite build time)**: `VITE_USE_MOCK`.
 * **Tier 5: External Cloud Credentials & Secrets (SENSITIVE)**:
   * `GEMINI_API_KEY` / `GOOGLE_API_KEY`: API key for Google Gemini Flash multimodal verifier.
 
@@ -91,30 +95,53 @@ We implement the following configuration and secret management architecture:
 | `DATABASE_URL` | Storage | **Safe / Public** | `sqlite:///data/lecture_nav.db` | SQLAlchemy SQLite database URL |
 | `USE_REAL_SEGMENTER` | Pipeline Toggle | **Safe / Public** | `0` | PySceneDetect slide cut segmentation |
 | `USE_REAL_ASR` | Pipeline Toggle | **Safe / Public** | `0` | Faster-Whisper speech-to-text |
-| `USE_REAL_OCR` | Pipeline Toggle | **Safe / Public** | `0` | PP-StructureV3 / RapidOCR + Figure detector |
-| `USE_REAL_EMBEDDER` | Pipeline Toggle | **Safe / Public** | `0` | SentenceTransformer `all-MiniLM-L6-v2` |
+| `USE_REAL_OCR` | Pipeline Toggle | **Safe / Public** | `0` | PP-StructureV3 OCR + formulas + figure detector |
+| `USE_REAL_EMBEDDER` | Pipeline Toggle | **Safe / Public** | `0` | SigLIP 2 multimodal embedder (768-d); also preloads the model at startup |
 | `USE_REAL_VERIFIER` | Pipeline Toggle | **Safe / Public** | `0` | FastVLMVerifier / PerceptualVerifier |
+| `USE_CHART_PROCESSOR` | Pipeline Toggle | **Safe / Public** | `0` | Add the team chart_processor (DocLayNet layout detection) to the figure stage |
+| `CHART_EXTRACTOR_MODEL` | Hyperparameter | **Safe / Public** | `none` | `none` / `qwen2-vl` / `smol-vlm` / `deplot`: read detected charts into searchable text |
+| `CHART_DEVICE` | Hyperparameter | **Safe / Public** | `cpu` | Device for chart_processor models |
+| `CHART_MIN_CONFIDENCE` | Hyperparameter | **Safe / Public** | `0.20` | Minimum layout confidence for a figure region |
+| `CHART_PROCESSOR_SRC` / `CHART_LAYOUT_WEIGHTS` | Paths | **Safe / Public** | repo `chart_processor/src`, `chart_processor/models/yolov8n_doclaynet.pt` | Where the package and its layout weights are |
 | `SEGMENTER_THRESHOLD` | Hyperparameter | **Safe / Public** | `8.0` | PySceneDetect scene change threshold |
-| `ASR_MODEL` | Hyperparameter | **Safe / Public** | `small.en` | Whisper model weights size |
-| `ASR_DEVICE` | Compute Target | **Safe / Public** | `cpu` | Whisper compute device (`cpu` / `cuda`) |
+| `ASR_MODEL` | Hyperparameter | **Safe / Public** | `small` | faster-whisper model (multilingual; `*.en` variants are English-only) |
+| `ASR_DEVICE` | Compute Target | **Safe / Public** | `cuda` | ASR device (`cuda` / `cpu`); falls back to CPU when CUDA is unusable |
+| `ASR_BEAM_SIZE` | Hyperparameter | **Safe / Public** | `1` | Beam size (1 = greedy) |
+| `ASR_VAD_FILTER` | Hyperparameter | **Safe / Public** | `1` | Silero VAD skips silence |
 | `ASR_LANGUAGE` | Hyperparameter | **Safe / Public** | `en` | Spoken audio transcription language |
-| `OCR_DEVICE` | Compute Target | **Safe / Public** | `cpu` | OCR compute device (`cpu` / `cuda`) |
-| `OCR_FORMULA_MODEL` | Hyperparameter | **Safe / Public** | `S` | LaTeX formula model variant (`S` / `L`) |
-| `FFMPEG` | Path Override | **Safe / Public** | `None` (System PATH) | Path to external FFmpeg binary |
+| `OCR_DEVICE` | Compute Target | **Safe / Public** | `cuda` | OCR device (`cuda` / `cpu`); falls back to CPU when Paddle has no CUDA |
+| `OCR_FORMULA_MODEL` | Hyperparameter | **Safe / Public** | `S` | `PP-FormulaNet_plus-S` / `-L` |
+| `OCR_REUSE_MAX_HAMMING` | Hyperparameter | **Safe / Public** | `4` | Max dHash distance for a slide to reuse the previous slide's OCR (negative disables) |
+| `PADDLE_PDX_CACHE_HOME` | Path | **Safe / Public** | PaddleX default (`cache/paddlex` in the template, `/app/cache/paddlex` in Docker) | PaddleOCR/PaddleX model download cache (read by PaddleX) |
+| `EMBEDDER_MODEL` | Hyperparameter | **Safe / Public** | `google/siglip2-base-patch16-224` | SigLIP 2 checkpoint |
+| `EMBEDDING_DIM` | Informational | **Safe / Public** | `768` | Documents the index dimension; not read by the code (the dimension comes from the embedder) |
+| `FFMPEG` | Path Override | **Safe / Public** | `None` (System PATH) | Path to external FFmpeg binary (keyframe grabbing; OpenCV fallback) |
+| `RANKER_DENSE_MIN_COSINE` | Retrieval | **Safe / Public** | `0.60` | Dense cosine that alone passes the relevance gate |
+| `SEARCH_VERIFY_BATCH_SIZE` | Retrieval | **Safe / Public** | `10` | Candidates per verification request (never fewer than `max_results`) |
+| `SEARCH_MAX_VERIFY_ROUNDS` | Retrieval | **Safe / Public** | `2` | Verification rounds when a batch yields no hit |
+| `GEMINI_MODELS` | Verifier | **Safe / Public** | `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash,gemini-3.5-flash` | Model ladder (= `DEFAULT_GEMINI_LADDER`) |
+| `GEMINI_MODEL` | Verifier | **Safe / Public** | unset | First rung when `GEMINI_MODELS` is unset (the default ladder follows it) |
+| `GEMINI_TIMEOUT_S` | Verifier | **Safe / Public** | `20` | Per-request timeout (s) |
+| `GEMINI_LADDER_BUDGET_S` | Verifier | **Safe / Public** | `45` | Time budget for climbing the whole ladder (s) |
+| `GEMINI_BUSY_COOLDOWN_S` | Verifier | **Safe / Public** | `60` | How long a model that answered 503/504 is skipped (s) |
+| `CORS_ORIGINS` | API Safety | **Safe / Public** | `http://localhost:3000,http://localhost:5173` | Allowed browser origins (`*` = any, then without credentials) |
+| `ENABLE_ADMIN_ENDPOINTS` | API Safety | **Safe / Public** | `0` | Enables admin/dev endpoints (metadata import); otherwise they return 403 |
+| `MAX_UPLOAD_BYTES` | API Safety | **Safe / Public** | `1073741824` (1 GiB) | Max upload size; keep nginx `client_max_body_size` (1G) in sync |
+| `VITE_USE_MOCK` | Frontend | **Safe / Public** | `0` | `1` = demo mock data and local fallbacks in the UI (set in `frontend/.env`, build time) |
 | `GEMINI_API_KEY` | External Secret | **SENSITIVE / SECRET** | Empty (`""`) | Google Gemini API key for VLM verifier |
 | `GOOGLE_API_KEY` | External Secret | **SENSITIVE / SECRET** | Empty (`""`) | Alias for `GEMINI_API_KEY` |
 
 ### 2. Public Repository Artifacts
-* **Root Configuration Template**: [`.env.example`](file:///F:/My%20folder%20(Gold)/Uh%20school%20stuffs/University/2026-2027/CS252/cs252-final-project/.env.example) is committed to Git containing full comments, default safe values, and empty placeholders for secrets.
-* **Backend Subdirectory Template**: [`backend/.env.example`](file:///F:/My%20folder%20(Gold)/Uh%20school%20stuffs/University/2026-2027/CS252/cs252-final-project/backend/.env.example) is committed for developers running directly from the `backend/` working directory.
+* **Root Configuration Template**: [`.env.example`](../.env.example) is committed to Git containing full comments, default safe values, and empty placeholders for secrets.
+* **Backend Subdirectory Template**: [`backend/.env.example`](../backend/.env.example) is committed for developers running directly from the `backend/` working directory.
 * **Git Exclusion**: `.gitignore` strictly blocks `.env` and `.env.*`, while explicitly unignoring `!.env.example`.
 
 ### 3. Automatic Environment Loading
-* Integrated `python-dotenv>=1.0.0` into [`backend/requirements.txt`](file:///F:/My%20folder%20(Gold)/Uh%20school%20stuffs/University/2026-2027/CS252/cs252-final-project/backend/requirements.txt).
-* Initialized `load_dotenv()` in [`backend/app/core/database.py`](file:///F:/My%20folder%20(Gold)/Uh%20school%20stuffs/University/2026-2027/CS252/cs252-final-project/backend/app/core/database.py) and [`backend/main.py`](file:///F:/My%20folder%20(Gold)/Uh%20school%20stuffs/University/2026-2027/CS252/cs252-final-project/backend/main.py) to resolve `.env` from local or parent directory before component initialization.
+* Integrated `python-dotenv>=1.0.0` into [`backend/requirements-base.txt`](../backend/requirements-base.txt).
+* Initialized `load_dotenv()` in [`backend/app/core/database.py`](../backend/app/core/database.py) and [`backend/main.py`](../backend/main.py) to resolve `.env` from local or parent directory before component initialization.
 
 ### 4. Container Parameterization
-* Updated [`docker-compose.yml`](file:///F:/My%20folder%20(Gold)/Uh%20school%20stuffs/University/2026-2027/CS252/cs252-final-project/docker-compose.yml) to map safe environment flags with fallback expansion syntax (e.g. `LOG_LEVEL=${LOG_LEVEL:-INFO}`, `USE_REAL_SEGMENTER=${USE_REAL_SEGMENTER:-0}`), enabling dynamic override at container start.
+* Updated [`docker-compose.yml`](../docker-compose.yml) to map safe environment flags with fallback expansion syntax (e.g. `LOG_LEVEL=${LOG_LEVEL:-INFO}`, `USE_REAL_SEGMENTER=${USE_REAL_SEGMENTER:-0}`), enabling dynamic override at container start.
 
 ---
 
@@ -124,9 +151,9 @@ We implement the following configuration and secret management architecture:
 1. **Zero-Friction Developer Onboarding**: A new team member can clone the repository, run `cp .env.example .env`, and immediately have a functional, configured system.
 2. **Leak Prevention**: Codified separation guarantees that developers and CI workflows never accidentally commit private API keys (`GEMINI_API_KEY`) to Git.
 3. **Reproducible Automated Testing**: Automated test suites and CI runners automatically default to mock engines (`USE_REAL_*=0`) without needing proprietary API keys or heavyweight GPU downloads.
-4. **Transparent Documentation**: All 24 environment flags, their semantics, and default values are documented in both the ADR and committed `.env.example` templates.
+4. **Transparent Documentation**: All environment flags, their semantics, and default values are documented in this ADR and the committed `.env.example` templates (tuning knobs commented out with their code defaults).
 5. **Flexible Deployments**: Production, staging, Docker, and local development configurations can be customized purely through environment flags without modifying application code.
 
 ### Negative / Trade-offs
 1. **Manual Secret Provisioning**: Developers testing real cloud visual verification must manually obtain a Google Gemini API key and add it to their local, uncommitted `.env`.
-2. **Template Synchronization**: When adding new pipeline stages or hyperparameters in future versions, developers must update `.env.example` alongside the ADR and code fallbacks.
+2. **Template Synchronization**: When adding new pipeline stages or hyperparameters in future versions, developers must update both `.env.example` files, `docker-compose.yml` and this ADR alongside the code fallbacks (see `AGENT.md` §4.1).

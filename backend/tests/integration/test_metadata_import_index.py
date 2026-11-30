@@ -1,7 +1,14 @@
 """Metadata import must rebuild the search index the way ingestion does (H5 in the audit)."""
 import json
 
+import pytest
+
 from app.core.database import INDICES_DIR
+
+
+@pytest.fixture(autouse=True)
+def _admin_endpoints(monkeypatch):
+    monkeypatch.setenv("ENABLE_ADMIN_ENDPOINTS", "1")  # metadata import is admin-only
 
 
 def _upload(client, title):

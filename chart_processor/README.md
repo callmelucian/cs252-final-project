@@ -231,6 +231,15 @@ else:
     print("Non-chart slide: Early exit triggered (0 VLM visual tokens used).")
 ```
 
+### 4.4 Backend Integration (`USE_CHART_PROCESSOR=1`)
+
+The lecture-navigation backend uses this package in its figure stage
+(`backend/app/pipeline/ingestion/chart_figures.py`): layout detection with
+`models/yolov8n_doclaynet.pt`, plus optional chart reading (`CHART_EXTRACTOR_MODEL`). Read charts
+become searchable text on their slide. The backend never indexes the extractors' deterministic
+fallback answers (used when model weights are missing). See
+`docs/pipeline-models-and-hyperparameters.md` (Module 4 extension) for settings.
+
 ---
 
 ## 5. Architecture & Pipeline Stages

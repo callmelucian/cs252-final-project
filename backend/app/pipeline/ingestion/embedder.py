@@ -9,7 +9,7 @@ import os
 import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
@@ -41,8 +41,54 @@ class BaseDenseEmbedder(BasePipelineStage, ABC):
     ) -> DenseEmbeddingRecord:
         pass
 
+    def fuse_components(
+        self,
+        image_vec: Optional[Sequence[float]],
+        text_vec: Optional[Sequence[float]],
+    ) -> Optional[np.ndarray]:
+        """
+        Combine a slide's separately computed image vector (process(image=...)) and text
+        vector (process(text=..., ocr_text=..., asr_text=...)) into the vector a single
+        process(text, image, ...) call would return. Progressive indexing encodes the
+        image once and re-encodes only the text as OCR/ASR results arrive.
 
-class DefaultDenseEmbedder(BaseDenseEmbedder):
+        Default: SigLIP2's balanced fusion, normalize((v_img + v_txt) / 2).
+        """
+        return fuse_unit_vectors(image_vec, text_vec)
+
+
+def _unit(vec: Sequence[float]) -> np.ndarray:
+    arr = np.asarray(vec, dtype=np.float32)
+    norm = float(np.linalg.norm(arr))
+    return arr / norm if norm > 0 else arr
+
+
+def fuse_unit_vectors(
+    image_vec: Optional[Sequence[float]],
+    text_vec: Optional[Sequence[float]],
+) -> Optional[np.ndarray]:
+    """normalize((img + txt) / 2) when both exist, else whichever exists (normalized), else None."""
+    if image_vec is not None and text_vec is not None:
+        return _unit((np.asarray(image_vec, dtype=np.float32) + np.asarray(text_vec, dtype=np.float32)) / 2.0)
+    if image_vec is not None:
+        return _unit(image_vec)
+    if text_vec is not None:
+        return _unit(text_vec)
+    return None
+
+
+class _TextFirstFusion:
+    """Fusion for embedders whose combined call ignores the image when text is given."""
+
+    def fuse_components(self, image_vec, text_vec):
+        if text_vec is not None:
+            return _unit(text_vec)
+        if image_vec is not None:
+            return _unit(image_vec)
+        return None
+
+
+class DefaultDenseEmbedder(_TextFirstFusion, BaseDenseEmbedder):
     """
     Default deterministic dense embedder.
     Computes L2-normalized semantic vectors (default 768-d).
@@ -112,7 +158,7 @@ def get_sentence_transformer(model_name: str = "all-MiniLM-L6-v2") -> Any:
     return _SENTENCE_TRANSFORMER_CACHE[model_name]
 
 
-class SentenceTransformerEmbedder(BaseDenseEmbedder):
+class SentenceTransformerEmbedder(_TextFirstFusion, BaseDenseEmbedder):
     """
     Dense Embedder using HuggingFace sentence-transformers.
     Default model: 'all-MiniLM-L6-v2' (384-dimensional, L2-normalized).

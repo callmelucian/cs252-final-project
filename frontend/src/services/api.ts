@@ -8,7 +8,30 @@ export const apiClient = axios.create({
   timeout: 30000,
 });
 
-export interface BackendVideoListItem {
+export interface BackendCorpusItem {
+  corpus_id: string;
+  name: string;
+  description?: string;
+  video_count: number;
+  created_at: string;
+}
+
+export interface BackendCorpusListResponse {
+  total: number;
+  items: BackendCorpusItem[];
+}
+
+export type BackendModality = 'visual' | 'asr' | 'ocr';
+
+/** Progressive indexing state, on video list items, video details and job status. */
+export interface BackendIndexState {
+  searchable: boolean;
+  indexed_modalities: BackendModality[];
+  ocr_slides_indexed: number;
+  active_job_id?: string | null;
+}
+
+export interface BackendVideoListItem extends BackendIndexState {
   video_id: string;
   title: string;
   duration: number;
@@ -17,6 +40,12 @@ export interface BackendVideoListItem {
   corpus_id?: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface BackendMoveVideosResponse {
+  corpus_id: string | null;
+  moved: number;
+  not_found: string[];
 }
 
 export interface BackendVideoListResponse {
@@ -33,7 +62,7 @@ export interface BackendSegmentSummary {
   has_figures: boolean;
 }
 
-export interface BackendVideoDetailResponse {
+export interface BackendVideoDetailResponse extends BackendIndexState {
   video_id: string;
   title: string;
   duration: number;
@@ -50,20 +79,113 @@ export interface BackendUploadResponse {
   video_id: string;
   title: string;
   job_id: string;
-  mode: 'basic' | 'deep';
   status: string;
   message: string;
 }
 
-export interface BackendJobStatusResponse {
+export interface BackendReprocessResponse {
+  video_id: string;
+  job_id: string;
+  status: string;
+  message: string;
+  effort?: EffortLevel | null;
+}
+
+export interface BackendReindexResponse {
+  video_id: string;
+  segments_indexed: number;
+  previous_embedding_dim?: number | null;
+  embedding_dim: number;
+}
+
+export interface BackendJobStage {
+  stage: string;
+  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+  done: number;
+  total?: number | null;
+  unit?: string | null;
+  progress_percent: number;
+  message?: string | null;
+  error?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export type BackendJobStatus =
+  | 'queued'
+  | 'segmenting'
+  | 'visual_indexing'
+  | 'transcribing'
+  | 'ocr'
+  | 'figure_detection'
+  | 'indexing'
+  | 'finalizing'
+  | 'completed'
+  | 'completed_with_errors'
+  | 'failed';
+
+export const TERMINAL_JOB_STATUSES: BackendJobStatus[] = ['completed', 'completed_with_errors', 'failed'];
+
+export type EffortLevel = 'low' | 'balanced' | 'high' | 'max';
+
+/** CPU threads an ingestion job may use per engine. */
+export interface BackendThreadBudget {
+  total: number;
+  asr: number;
+  ocr: number;
+  embed: number;
+  video: number;
+}
+
+export interface BackendEffortLevelInfo {
+  level: EffortLevel;
+  label: string;
+  description: string;
+  cpu_share: number;
+  cpu_threads: BackendThreadBudget;
+}
+
+export interface BackendHardwareInfo {
+  cpu_count: number;
+  default_effort: EffortLevel;
+  effort_levels: BackendEffortLevelInfo[];
+}
+
+export interface BackendPipelineStageInfo {
+  stage: 'segmenter' | 'asr' | 'ocr' | 'figures' | 'embedder' | 'verifier' | string;
+  label: string;
+  engine: string;
+  real: boolean;
+  detail?: string | null;
+}
+
+export interface BackendSystemInfo {
+  cpu_count: number;
+  default_effort: EffortLevel;
+  max_upload_bytes: number;
+  allowed_extensions: string[];
+  pipeline: BackendPipelineStageInfo[];
+  storage: {
+    videos: number;
+    used_bytes: number;
+    disk_free_bytes?: number | null;
+    disk_total_bytes?: number | null;
+  };
+}
+
+export interface BackendJobStatusResponse extends BackendIndexState {
   job_id: string;
   video_id: string;
-  status: 'queued' | 'segmenting' | 'transcribing' | 'ocr' | 'figure_detection' | 'indexing' | 'completed' | 'failed';
+  status: BackendJobStatus;
   progress_percent: number;
   detail_message?: string;
   error?: string;
   started_at: string;
   finished_at?: string;
+  stages: BackendJobStage[];
+  slide_count: number;
+  effort?: EffortLevel | null;
+  cpu_threads?: BackendThreadBudget;
 }
 
 export interface BackendSearchHit {
@@ -79,6 +201,8 @@ export interface BackendSearchHit {
   keyframe_thumbnail_url: string;
   slide_snippet?: string;
   speech_snippet?: string;
+  partial_index?: boolean;
+  indexed_modalities?: BackendModality[];
 }
 
 export interface BackendQuerySchema {
@@ -98,12 +222,76 @@ export interface BackendSearchResponse {
   parsed_schema: BackendQuerySchema;
   results_count: number;
   hits: BackendSearchHit[];
+  warnings?: string[];
 }
 
+export type BackendSearchTarget =
+  | { type: 'video'; id: string }
+  | { type: 'videos'; ids: string[] }
+  | { type: 'corpus'; id: string };
+
 export const videoApi = {
+  // List all corpora / folders
+  async listCorpora(): Promise<BackendCorpusListResponse> {
+    const res = await apiClient.get<BackendCorpusListResponse>('/corpora');
+    return res.data;
+  },
+
+  // Create a new corpus folder
+  async createCorpus(name: string, description?: string): Promise<BackendCorpusItem> {
+    const res = await apiClient.post<BackendCorpusItem>('/corpora', {
+      name,
+      description,
+    });
+    return res.data;
+  },
+
+  // Rename a corpus folder and/or change its description
+  async updateCorpus(
+    corpusId: string,
+    patch: { name?: string; description?: string | null }
+  ): Promise<BackendCorpusItem> {
+    const res = await apiClient.patch<BackendCorpusItem>(`/corpora/${encodeURIComponent(corpusId)}`, patch);
+    return res.data;
+  },
+
+  // Delete a corpus folder (its videos become uncategorized)
+  async deleteCorpus(corpusId: string): Promise<void> {
+    await apiClient.delete(`/corpora/${encodeURIComponent(corpusId)}`);
+  },
+
+  // Move every video of a corpus into another one, then delete the source corpus
+  async mergeCorpus(sourceCorpusId: string, targetCorpusId: string): Promise<BackendCorpusItem> {
+    const res = await apiClient.post<BackendCorpusItem>(
+      `/corpora/${encodeURIComponent(sourceCorpusId)}/merge`,
+      { target_corpus_id: targetCorpusId }
+    );
+    return res.data;
+  },
+
+  // Rename a video and/or move it to a corpus (corpusId null = uncategorized)
+  async updateVideo(
+    videoId: string,
+    patch: { title?: string; corpus_id?: string | null }
+  ): Promise<BackendVideoListItem> {
+    const res = await apiClient.patch<BackendVideoListItem>(`/videos/${encodeURIComponent(videoId)}`, patch);
+    return res.data;
+  },
+
+  // Move several videos to one corpus (null = uncategorized)
+  async moveVideos(videoIds: string[], corpusId: string | null): Promise<BackendMoveVideosResponse> {
+    const res = await apiClient.post<BackendMoveVideosResponse>('/videos/move', {
+      video_ids: videoIds,
+      corpus_id: corpusId,
+    });
+    return res.data;
+  },
+
   // List all uploaded videos
   async listVideos(): Promise<BackendVideoListResponse> {
-    const res = await apiClient.get<BackendVideoListResponse>('/videos');
+    const res = await apiClient.get<BackendVideoListResponse>('/videos', {
+      params: { limit: 100 },
+    });
     return res.data;
   },
 
@@ -113,12 +301,30 @@ export const videoApi = {
     return res.data;
   },
 
-  // Upload video file
-  async uploadVideo(file: File, title?: string, mode: 'basic' | 'deep' = 'basic'): Promise<BackendUploadResponse> {
+  // Engines behind each pipeline stage, upload limits and storage used on the server
+  async getSystemInfo(): Promise<BackendSystemInfo> {
+    const res = await apiClient.get<BackendSystemInfo>('/system/info');
+    return res.data;
+  },
+
+  // Hardware effort levels the user can choose, with this server's thread counts
+  async getHardware(): Promise<BackendHardwareInfo> {
+    const res = await apiClient.get<BackendHardwareInfo>('/system/hardware');
+    return res.data;
+  },
+
+  // Upload video file (optionally assigned to a corpus folder, at a hardware effort level)
+  async uploadVideo(
+    file: File,
+    title?: string,
+    corpusId?: string,
+    effort?: EffortLevel
+  ): Promise<BackendUploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
     if (title) formData.append('title', title);
-    formData.append('mode', mode);
+    if (corpusId) formData.append('corpus_id', corpusId);
+    if (effort) formData.append('effort', effort);
 
     const res = await apiClient.post<BackendUploadResponse>('/videos/upload', formData, {
       headers: {
@@ -128,6 +334,25 @@ export const videoApi = {
       // (the shared 30 s client timeout would abort it).
       timeout: 0,
     });
+    return res.data;
+  },
+
+  // Re-run the whole ingestion pipeline on a stored video (409 while a job is running)
+  async reprocessVideo(videoId: string, effort?: EffortLevel): Promise<BackendReprocessResponse> {
+    const res = await apiClient.post<BackendReprocessResponse>(
+      `/videos/${encodeURIComponent(videoId)}/reprocess`,
+      effort ? { effort } : {}
+    );
+    return res.data;
+  },
+
+  // Re-embed a video's stored segments and rebuild its search index (no OCR/ASR re-run)
+  async reindexVideo(videoId: string): Promise<BackendReindexResponse> {
+    const res = await apiClient.post<BackendReindexResponse>(
+      `/videos/${encodeURIComponent(videoId)}/reindex`,
+      undefined,
+      { timeout: 300000 }
+    );
     return res.data;
   },
 
@@ -142,27 +367,28 @@ export const videoApi = {
     return res.data;
   },
 
-  // Execute natural language multimodal search
+  // Execute natural language multimodal search across a video, multiple videos, or a corpus
   async search(
     query: string,
-    targetId: string,
-    targetType: 'video' | 'corpus' = 'video',
+    target: BackendSearchTarget,
     maxResults: number = 5,
-    minConfidence: number = 0.4
+    minConfidence: number = 0.4,
+    enableVerification: boolean = true
   ): Promise<BackendSearchResponse> {
-    const res = await apiClient.post<BackendSearchResponse>('/search', {
-      query,
-      target: {
-        type: targetType,
-        id: targetId,
+    const res = await apiClient.post<BackendSearchResponse>(
+      '/search',
+      {
+        query,
+        target,
+        max_results: maxResults,
+        min_confidence: minConfidence,
+        enable_vlm_verification: enableVerification,
       },
-      max_results: maxResults,
-      min_confidence: minConfidence,
-      enable_vlm_verification: true,
-    }, {
-      // AI verification may climb the Gemini model ladder (busy/out-of-quota models): allow up to 90s.
-      timeout: 90000,
-    });
+      {
+        // AI verification may climb the Gemini model ladder (busy/out-of-quota models): allow up to 90s.
+        timeout: 90000,
+      }
+    );
     return res.data;
   },
 
@@ -176,3 +402,74 @@ export const videoApi = {
     return `/api/v1/media/keyframes/${encodeURIComponent(videoId)}/${encodeURIComponent(segmentId)}.jpg`;
   },
 };
+
+/**
+ * Follow a job's live progress. Uses the Server-Sent Events stream
+ * (GET /jobs/{id}/events) and falls back to polling GET /jobs/{id} every 2 s when
+ * EventSource is unavailable or the stream breaks. Calls onUpdate for every change;
+ * stops by itself once the job completes or fails, or when the job is deleted (onGone).
+ * Returns a function that stops watching.
+ */
+export function watchJob(
+  jobId: string,
+  onUpdate: (status: BackendJobStatusResponse) => void,
+  onGone?: () => void
+): () => void {
+  let stopped = false;
+  let source: EventSource | null = null;
+  let pollTimer: number | undefined;
+
+  const stop = () => {
+    stopped = true;
+    source?.close();
+    source = null;
+    if (pollTimer !== undefined) window.clearTimeout(pollTimer);
+  };
+
+  const handle = (status: BackendJobStatusResponse) => {
+    if (stopped) return;
+    onUpdate(status);
+    if (TERMINAL_JOB_STATUSES.includes(status.status)) stop();
+  };
+
+  const poll = async () => {
+    if (stopped) return;
+    try {
+      handle(await videoApi.getJobStatus(jobId));
+    } catch (err) {
+      const httpStatus = (err as { response?: { status?: number } })?.response?.status;
+      if (httpStatus === 404) {
+        stop();
+        onGone?.();
+        return;
+      }
+    }
+    if (!stopped) pollTimer = window.setTimeout(poll, 2000);
+  };
+
+  if (typeof EventSource === 'undefined') {
+    poll();
+    return stop;
+  }
+
+  source = new EventSource(`/api/v1/jobs/${encodeURIComponent(jobId)}/events`);
+  source.addEventListener('progress', (e) => {
+    try {
+      handle(JSON.parse((e as MessageEvent).data) as BackendJobStatusResponse);
+    } catch (err) {
+      console.warn('Malformed job progress event:', err);
+    }
+  });
+  source.addEventListener('gone', () => {
+    stop();
+    onGone?.();
+  });
+  source.onerror = () => {
+    // Stream broke (proxy, network, server restart): fall back to polling.
+    if (stopped) return;
+    source?.close();
+    source = null;
+    poll();
+  };
+  return stop;
+}

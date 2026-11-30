@@ -11,7 +11,7 @@ router = APIRouter(prefix="/search", tags=["Search"])
     response_model=SearchResponse,
     status_code=status.HTTP_200_OK,
     summary="Execute Search Query",
-    description="Query a single video or an entire corpus using natural language.",
+    description="Query one video, several videos (target.type \"videos\") or a corpus using natural language.",
 )
-def execute_search(req: SearchRequest, db: Session = Depends(get_db)):
-    return SearchService.execute_search(db=db, req=req)
+async def execute_search(req: SearchRequest, db: Session = Depends(get_db)):
+    return await SearchService.execute_search(db=db, req=req)

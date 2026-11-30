@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import METADATA_DIR, KEYFRAMES_DIR
+from app.core.paths import resolve_stored_path, to_stored_path
 from app.models.db_models import VideoModel, SegmentModel, generate_id
 from app.schemas.common import VideoStatus, FigureType
 from app.schemas.metadata import (
@@ -306,7 +307,15 @@ class MetadataService:
             asr_words_json = json.dumps([w.model_dump() for w in seg_data.asr_words])
             has_figures = len(seg_data.figures) > 0
 
-            kf_path = seg_data.keyframe or str(keyframe_dir / f"{seg_id}.jpg")
+            # Keyframe paths are stored relative to KEYFRAMES_DIR ("<video_id>/<file>.jpg").
+            if seg_data.keyframe:
+                raw_kf = seg_data.keyframe.replace("\\", "/")
+                if "/" not in raw_kf:  # bare file name: it lives in this video's folder
+                    raw_kf = f"{video_id}/{raw_kf}"
+                resolved_kf = resolve_stored_path(raw_kf, KEYFRAMES_DIR)
+                kf_path = to_stored_path(resolved_kf, KEYFRAMES_DIR) if resolved_kf else raw_kf
+            else:
+                kf_path = to_stored_path(keyframe_dir / f"{seg_id}.jpg", KEYFRAMES_DIR)
 
             seg = SegmentModel(
                 id=seg_id,

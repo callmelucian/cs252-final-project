@@ -145,8 +145,8 @@ flowchart LR
     S1 --> S2["Slide Transition\nDetector"]
     S2 --> KF["Keyframe\nExtraction & Hash"]
 
-    S2 --> S3a["ASR\n(Whisper / Vosk)"]
-    KF --> S3b["OCR\n(EasyOCR / Tesseract)"]
+    S2 --> S3a["ASR\n(faster-whisper)"]
+    KF --> S3b["OCR + formulas\n(PP-StructureV3)"]
     KF --> S3c["Figure Detector\n(chart, diagram,\ntable, equation, code)"]
 
     S3a --> SEG["Segment Record\n{video_id, start, end,\nkeyframe_hash, ocr_text,\nfigures[], asr_words[]}"]
@@ -188,8 +188,8 @@ flowchart LR
 | Interaction | Client Trigger | Execution Mode | Endpoints |
 |---|---|---|---|
 | **Video Ingestion** | Upload lecture video | Async background job | `POST /api/v1/videos/upload`<br>`GET /api/v1/jobs/{id}` |
-| **Deep Reprocessing** | Upgrade basic $\rightarrow$ deep | Async background job | `POST /api/v1/videos/{id}/reprocess` |
-| **Search & Retrieval** | Submit natural-language prompt | Synchronous HTTP | `POST /api/v1/search` |
+| **Reindex** | Rebuild a video's indices with the current embedder (no re-ingestion) | Synchronous HTTP | `POST /api/v1/videos/{id}/reindex` |
+| **Search & Retrieval** | Submit natural-language prompt over the checked videos | Async route, single HTTP request | `POST /api/v1/search` |
 | **Video Scrubbing** | Click timestamp hit | HTTP Byte-Range (`206 Partial Content`) | `GET /api/v1/media/videos/{id}` |
 | **Keyframe Preview** | Hover / hit thumbnail display | Static asset delivery | `GET /api/v1/media/keyframes/{vid}/{seg}.jpg` |
 

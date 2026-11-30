@@ -10,9 +10,9 @@ from app.pipeline.orchestrator import INTERRUPTED_REASON, default_orchestrator, 
 
 
 def test_failed_ingestion_marks_video_and_job_failed():
-    failing_asr = AsyncMock()
-    failing_asr.process.side_effect = RuntimeError("Ensure file is valid video")
-    default_orchestrator.asr = failing_asr  # conftest restores the mock stages after each test
+    failing_segmenter = AsyncMock()
+    failing_segmenter.process.side_effect = RuntimeError("Ensure file is valid video")
+    default_orchestrator.segmenter = failing_segmenter  # conftest restores the mock stages after each test
 
     client = TestClient(app, raise_server_exceptions=False)
     res = client.post(

@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 from pathlib import Path
 from typing import List, Tuple, Optional
 import numpy as np
@@ -9,6 +10,8 @@ from app.core.database import INDICES_DIR
 from app.core.text_tokenizer import tokenize
 
 logger = logging.getLogger("app.core.search_index")
+
+LEGACY_FAISS_FILE = "dense.faiss"
 
 class SearchIndexManager:
     """
@@ -24,8 +27,11 @@ class SearchIndexManager:
         self.index_dir = INDICES_DIR / index_name
         self.index_dir.mkdir(parents=True, exist_ok=True)
         
-        self.faiss_path = self.index_dir / "dense.faiss"
+        # metadata.json names the FAISS file of the current version (dense.v{n}.faiss).
+        # Indices written before versioning use dense.faiss.
+        self.faiss_path = self.index_dir / LEGACY_FAISS_FILE
         self.metadata_path = self.index_dir / "metadata.json"
+        self.version = 0
         
         self.segment_ids: List[str] = []
         self.corpus_texts: List[str] = []
@@ -122,31 +128,69 @@ class SearchIndexManager:
             self.bm25 = None
 
     def save(self):
-        """Persist FAISS index and metadata mappings to disk."""
-        faiss.write_index(self.faiss_index, str(self.faiss_path))
-        with open(self.metadata_path, "w", encoding="utf-8") as f:
+        """
+        Persist the FAISS index and metadata as a new version, atomically for readers.
+
+        Progressive ingestion republishes an index while searches read it, so a reader
+        must never pair a new dense file with old metadata (or the reverse). The dense
+        vectors go to a new file dense.v{n}.faiss first; then metadata.json, which names
+        that file, is replaced in one os.replace. Readers open metadata.json first and
+        then the file it names. The previous version is kept for readers that already
+        read the old metadata; older ones are removed.
+        """
+        self.version += 1
+        faiss_file = f"dense.v{self.version}.faiss"
+        tmp_faiss = self.index_dir / f".{faiss_file}.tmp"
+        faiss.write_index(self.faiss_index, str(tmp_faiss))
+        os.replace(tmp_faiss, self.index_dir / faiss_file)
+
+        tmp_meta = self.index_dir / ".metadata.json.tmp"
+        with open(tmp_meta, "w", encoding="utf-8") as f:
             json.dump({
+                "version": self.version,
+                "faiss_file": faiss_file,
                 "segment_ids": self.segment_ids,
                 "corpus_texts": self.corpus_texts,
                 "embedding_dim": self.embedding_dim,
             }, f, indent=2)
+        os.replace(tmp_meta, self.metadata_path)
+        self.faiss_path = self.index_dir / faiss_file
+        self._remove_old_versions(keep={faiss_file, f"dense.v{self.version - 1}.faiss"})
+
+    def _remove_old_versions(self, keep: set):
+        for old in list(self.index_dir.glob("dense.v*.faiss")) + [self.index_dir / LEGACY_FAISS_FILE]:
+            if old.name not in keep and old.exists():
+                try:
+                    old.unlink()
+                except OSError:
+                    pass  # e.g. still open on Windows; removed on a later save
 
     def load(self):
-        """Load FAISS index and metadata from disk if available."""
-        if self.faiss_path.exists() and self.metadata_path.exists():
-            self.faiss_index = faiss.read_index(str(self.faiss_path))
+        """Load FAISS index and metadata from disk if available (metadata first, then the file it names)."""
+        if not self.metadata_path.exists():
+            return
+        try:
             with open(self.metadata_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                self.segment_ids = data.get("segment_ids", [])
-                self.corpus_texts = data.get("corpus_texts", [])
-                self.embedding_dim = data.get("embedding_dim", self.stored_dim)
-            if self.corpus_texts:
-                self.tokenized_corpus = [tokenize(t) for t in self.corpus_texts]
-                self._fit_bm25()
-            if self.has_dimension_mismatch:
-                logger.warning(
-                    f"[Index Dimension Mismatch] Video/index '{self.index_name}' has a {self.stored_dim}-d dense "
-                    f"index but the current embedder produces {self.expected_dim}-d vectors; vector search is "
-                    f"disabled for it until re-embedded. Run `python backend/scripts/reindex.py {self.index_name}` "
-                    f"or POST /api/v1/videos/{self.index_name}/reindex."
-                )
+        except (OSError, ValueError) as exc:
+            logger.warning(f"[Index Load] Could not read metadata of '{self.index_name}': {exc}")
+            return
+        faiss_path = self.index_dir / data.get("faiss_file", LEGACY_FAISS_FILE)
+        if not faiss_path.exists():
+            return
+        self.faiss_index = faiss.read_index(str(faiss_path))
+        self.faiss_path = faiss_path
+        self.version = int(data.get("version", 0))
+        self.segment_ids = data.get("segment_ids", [])
+        self.corpus_texts = data.get("corpus_texts", [])
+        self.embedding_dim = data.get("embedding_dim", self.stored_dim)
+        if self.corpus_texts:
+            self.tokenized_corpus = [tokenize(t) for t in self.corpus_texts]
+            self._fit_bm25()
+        if self.has_dimension_mismatch:
+            logger.warning(
+                f"[Index Dimension Mismatch] Video/index '{self.index_name}' has a {self.stored_dim}-d dense "
+                f"index but the current embedder produces {self.expected_dim}-d vectors; vector search is "
+                f"disabled for it until re-embedded. Run `python backend/scripts/reindex.py {self.index_name}` "
+                f"or POST /api/v1/videos/{self.index_name}/reindex."
+            )

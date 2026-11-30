@@ -1,10 +1,11 @@
 import mimetypes
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
-from app.core.database import KEYFRAMES_DIR, get_db
+from app.core.database import KEYFRAMES_DIR, UPLOADS_DIR, get_db
+from app.core.paths import is_within, resolve_stored_path
 from app.models.db_models import SegmentModel, VideoModel
 
 router = APIRouter(prefix="/media", tags=["Media"])
@@ -12,35 +13,34 @@ router = APIRouter(prefix="/media", tags=["Media"])
 CHUNK_SIZE = 1024 * 1024  # 1MB chunks
 
 
-def _inside_keyframes_dir(path: Path) -> bool:
+def _parse_range(header: str, file_size: int):
+    """Parse a single ``bytes=`` range (RFC 9110).
+
+    Returns (start, end) inclusive, ``"unsatisfiable"`` (-> 416), or None when the header
+    is malformed or asks for several ranges (it is then ignored and the whole file sent).
+    """
+    unit, _, spec = header.partition("=")
+    if unit.strip().lower() != "bytes" or not spec or "," in spec:
+        return None
+    first, sep, last = spec.strip().partition("-")
+    if not sep:
+        return None
     try:
-        path.resolve().relative_to(KEYFRAMES_DIR.resolve())
-        return True
-    except (ValueError, OSError):
-        return False
+        if first == "":  # suffix range: the last N bytes
+            suffix = int(last)
+            if suffix <= 0 or file_size == 0:
+                return "unsatisfiable"
+            return max(0, file_size - suffix), file_size - 1
+        start = int(first)
+        end = int(last) if last else file_size - 1
+    except ValueError:
+        return None
+    if start < 0 or end < 0:
+        return None
+    if start >= file_size or start > end:
+        return "unsatisfiable"
+    return start, min(end, file_size - 1)
 
-
-def _resolve_keyframe_path(db: Session, video_id: str, segment_id: str) -> Optional[Path]:
-    """
-    Keyframe file for a segment. Segmenters write keyframes by slide index
-    (keyframes/<video>/seg_001.jpg) while URLs use the database segment id, so the
-    segment row's stored keyframe_path is used first. A file named <segment_id>.jpg
-    in the video's keyframe folder is the fallback. Only files under KEYFRAMES_DIR
-    are served (imported metadata can set keyframe_path to any string).
-    """
-    seg = (
-        db.query(SegmentModel.keyframe_path)
-        .filter(SegmentModel.id == segment_id, SegmentModel.video_id == video_id)
-        .first()
-    )
-    candidates = []
-    if seg and seg.keyframe_path:
-        candidates.append(Path(seg.keyframe_path))
-    candidates.append(KEYFRAMES_DIR / video_id / f"{segment_id}.jpg")
-    for path in candidates:
-        if path.is_file() and _inside_keyframes_dir(path):
-            return path
-    return None
 
 @router.get(
     "/keyframes/{video_id}/{segment_id}.jpg",
@@ -52,7 +52,7 @@ def _resolve_keyframe_path(db: Session, video_id: str, segment_id: str) -> Optio
     },
 )
 def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends(get_db)):
-    file_path = _resolve_keyframe_path(db, video_id, segment_id)
+    file_path = _keyframe_file(db, video_id, segment_id)
     if file_path is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -67,39 +67,25 @@ def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends
         headers={"Cache-Control": "public, max-age=86400"},
     )
 
-class RangeNotSatisfiable(Exception):
-    """The Range header is valid but no byte of it lies inside the file."""
 
+def _keyframe_file(db: Session, video_id: str, segment_id: str) -> Optional[Path]:
+    """The segment's stored keyframe (e.g. seg_001.jpg), else <video_id>/<segment_id>.jpg.
 
-def parse_byte_range(header: str, file_size: int) -> Optional[Tuple[int, int]]:
+    Only files inside KEYFRAMES_DIR are ever served.
     """
-    Parse a single-range `Range: bytes=...` header into an inclusive (start, end).
-
-    Returns None when the header should be ignored and the whole file sent with 200
-    (not a bytes range, malformed, start > end, or several ranges, which this server
-    does not support). Raises RangeNotSatisfiable when the range starts past the end
-    of the file or is an empty suffix (RFC 9110 section 14.1.2).
-    """
-    unit, _, spec = header.strip().partition("=")
-    if unit.strip().lower() != "bytes" or not spec or "," in spec:
-        return None
-    first, sep, last = spec.strip().partition("-")
-    first, last = first.strip(), last.strip()
-    if not sep or not (first.isdigit() or (not first and last.isdigit())) or (last and not last.isdigit()):
-        return None
-    if not first:  # suffix range: the last N bytes
-        suffix = int(last)
-        if suffix == 0 or file_size == 0:
-            raise RangeNotSatisfiable()
-        return max(0, file_size - suffix), file_size - 1
-    start = int(first)
-    if last and int(last) < start:
-        return None
-    if start >= file_size:
-        raise RangeNotSatisfiable()
-    end = min(int(last), file_size - 1) if last else file_size - 1
-    return start, end
-
+    seg = (
+        db.query(SegmentModel.keyframe_path)
+        .filter(SegmentModel.id == segment_id, SegmentModel.video_id == video_id)
+        .first()
+    )
+    candidates = []
+    if seg is not None and seg.keyframe_path:
+        candidates.append(resolve_stored_path(seg.keyframe_path, KEYFRAMES_DIR))
+    candidates.append((KEYFRAMES_DIR / video_id / f"{segment_id}.jpg").resolve())
+    for candidate in candidates:
+        if candidate is not None and candidate.is_file() and is_within(candidate, KEYFRAMES_DIR):
+            return candidate
+    return None
 
 @router.get("/videos/{video_id}", summary="Stream Video")
 async def stream_video(video_id: str, request: Request, db: Session = Depends(get_db)):
@@ -110,8 +96,8 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
             detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
         )
 
-    file_path = Path(video.file_path)
-    if not file_path.is_file():
+    file_path = resolve_stored_path(video.file_path, UPLOADS_DIR)
+    if file_path is None or not file_path.is_file():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "FILE_NOT_FOUND", "message": f"Video file for '{video_id}' not found on disk."},
@@ -122,16 +108,15 @@ async def stream_video(video_id: str, request: Request, db: Session = Depends(ge
 
     media_type = mimetypes.guess_type(str(file_path))[0] or "video/mp4"
 
-    try:
-        byte_range = parse_byte_range(range_header, file_size) if range_header else None
-    except RangeNotSatisfiable:
+    byte_range = _parse_range(range_header, file_size) if range_header else None
+    if byte_range == "unsatisfiable":
         raise HTTPException(
             status_code=416,  # Range Not Satisfiable
-            detail={"code": "RANGE_NOT_SATISFIABLE", "message": f"Range '{range_header}' is outside the file."},
-            headers={"Content-Range": f"bytes */{file_size}"},
+            detail={"code": "RANGE_NOT_SATISFIABLE", "message": f"Requested range cannot be served from a {file_size}-byte file."},
+            headers={"Content-Range": f"bytes */{file_size}", "Accept-Ranges": "bytes"},
         )
 
-    if byte_range is not None:
+    if isinstance(byte_range, tuple):
         start, end = byte_range
         content_length = (end - start) + 1
 

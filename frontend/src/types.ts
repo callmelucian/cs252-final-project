@@ -13,6 +13,36 @@ export interface TimestampEntry {
   evidence?: ChatEvidence;
 }
 
+export interface CorpusFolder {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt?: string;
+}
+
+export type IndexedModality = 'visual' | 'asr' | 'ocr';
+
+export interface StageProgress {
+  stage: string; // segmenting | visual_indexing | transcribing | ocr | finalizing
+  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+  percent: number;
+  done: number;
+  total?: number;
+  unit?: string;
+  message?: string;
+  error?: string;
+}
+
+export interface IndexingProgress {
+  jobStatus: string;
+  percent: number;
+  detail?: string;
+  stages: StageProgress[];
+  /** Hardware effort level of the job and the CPU threads it may use. */
+  effort?: string;
+  cpuThreads?: number;
+}
+
 export interface VideoItem {
   id: string;
   title: string;
@@ -20,9 +50,38 @@ export interface VideoItem {
   durationSecs?: number;
   file?: File;
   selected?: boolean;
+  isLocalOnly?: boolean;
   status?: VideoProcessingStatus;
   jobId?: string;
+  corpusId?: string;
+  sizeBytes?: number;
+  progressPercent?: number;
+  statusDetail?: string;
+  slideCount?: number;
   entries?: TimestampEntry[];
+  /** Progressive indexing: a processing video can already be searched (with partial results). */
+  searchable?: boolean;
+  indexedModalities?: IndexedModality[];
+  ocrSlidesIndexed?: number;
+  /** Live per-stage progress while a job runs. */
+  progress?: IndexingProgress;
+}
+
+export type UploadQueueStatus = 'pending' | 'uploading' | 'processing' | 'completed' | 'failed';
+
+export interface UploadQueueItem {
+  id: string;
+  file: File;
+  title: string;
+  sizeBytes: number;
+  corpusId?: string;
+  status: UploadQueueStatus;
+  progressPercent: number;
+  detailMessage: string;
+  stageLabel: string;
+  videoId?: string;
+  jobId?: string;
+  error?: string;
 }
 
 export interface ChatEvidence {
@@ -42,7 +101,12 @@ export interface SearchHitItem {
   matchedModalities: ('ocr' | 'asr' | 'visual')[];
   keyframeThumbnailUrl?: string;
   evidence?: ChatEvidence;
+  /** The video was still being indexed: the hit came from a partial index. */
+  partialIndex?: boolean;
+  indexedModalities?: IndexedModality[];
 }
+
+export type SearchSortMode = 'confidence_desc' | 'confidence_asc' | 'timestamp_asc';
 
 export interface ChatMessage {
   id: string;
@@ -52,3 +116,23 @@ export interface ChatMessage {
 }
 
 export type ActiveScreen = 'input' | 'preview';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  initials: string;
+}
+
+/** Per-browser search preferences (Settings modal). The upload effort level is stored separately. */
+export interface PipelinePreferences {
+  /** Send ranked candidates to the AI verifier (Gemini, or the local text check without a key). */
+  enableVerification: boolean;
+  /** Maximum number of matching moments per search (backend limit: 20). */
+  maxResults: 5 | 10 | 20;
+}
+
+/** Ready videos, and processing videos whose partial index can already be searched. */
+export function isSearchable(video: VideoItem): boolean {
+  return video.status === 'ready' || (video.status === 'processing' && !!video.searchable);
+}

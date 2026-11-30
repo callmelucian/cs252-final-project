@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { VideoItem } from '../types';
+import { PanelRightOpen, PanelRightClose, Maximize, Minimize, FastForward, Gauge } from 'lucide-react';
+import type { VideoItem, TimestampEntry } from '../types';
 import arrowLeftSvg from '../assets/arrow-left.svg';
 import playBadgeSvg from '../assets/play-badge.svg';
 import playControlSvg from '../assets/play-control.svg';
@@ -8,10 +9,27 @@ import volumeSvg from '../assets/volume.svg';
 import volumeMutedSvg from '../assets/volume-muted.svg';
 
 export interface VideoPreviewProps {
+  /** The open video; `video.entries` holds all of its extracted slide segments. */
   video: VideoItem;
+  /** Search hits in this video when opened from a search result, else null/undefined. */
+  matchedEntries?: TimestampEntry[] | null;
   initialSeekSeconds?: number;
   onBack: () => void;
   onToast: (msg: string) => void;
+}
+
+type EntriesView = 'matched' | 'all';
+
+// Proportional time mapping (segment timeline squeezed onto a shorter media file) is a
+// demo aid for mock segments over a short test clip. With the real backend, segment
+// times come from the media itself, so a mismatch is a bug to surface, not to hide.
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
+const DURATION_MISMATCH_TOLERANCE_S = 5;
+
+/** Id of the entry whose [start, end) window contains `secs`, or null. */
+function entryIdAt(list: TimestampEntry[], secs: number): string | null {
+  const found = list.find((e) => secs >= e.seconds && secs < (e.endSeconds ?? e.seconds + 60));
+  return found ? found.id : null;
 }
 
 function formatTime(secs: number): string {
@@ -23,15 +41,28 @@ function formatTime(secs: number): string {
 
 export const VideoPreview: React.FC<VideoPreviewProps> = ({
   video,
+  matchedEntries,
   initialSeekSeconds = 0,
   onBack,
   onToast,
 }) => {
-  const entries = video?.entries || [];
-  const maxEntrySeconds = entries.reduce((max, e) => Math.max(max, e.seconds), 0);
+  const allEntries = video?.entries || [];
+  const hasMatches = !!matchedEntries && matchedEntries.length > 0;
+  const [view, setView] = useState<EntriesView>(hasMatches ? 'matched' : 'all');
+  const showingMatches = view === 'matched' && hasMatches;
+  const entries: TimestampEntry[] = showingMatches ? matchedEntries! : allEntries;
+
+  // Opening another video or a new search result starts on the matched moments again.
+  useEffect(() => {
+    setView(matchedEntries && matchedEntries.length > 0 ? 'matched' : 'all');
+  }, [matchedEntries, video?.id]);
+
+  const timelineEnd = (list: TimestampEntry[]) =>
+    list.reduce((max, e) => Math.max(max, e.endSeconds ?? e.seconds), 0);
   const computedDuration = Math.max(
     video?.durationSecs || 0,
-    maxEntrySeconds > 0 ? maxEntrySeconds + 60 : 0
+    timelineEnd(allEntries),
+    timelineEnd(matchedEntries || [])
   );
 
   const [totalSeconds, setTotalSeconds] = useState<number>(computedDuration);
@@ -39,29 +70,236 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [isAdjustingVolume, setIsAdjustingVolume] = useState<boolean>(false);
   const prevVolumeRef = useRef<number>(1);
-  const [activeCardIndex, setActiveCardIndex] = useState<number | null>(null);
+  const volumeTimerRef = useRef<number | null>(null);
+  const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
+  const [isContentOpen, setIsContentOpen] = useState<boolean>(false);
+  const [areControlsVisible, setAreControlsVisible] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isDraggingScrubber, setIsDraggingScrubber] = useState<boolean>(false);
+  const [isCanvasPressed, setIsCanvasPressed] = useState<boolean>(false);
+  const [isSpeedDragging, setIsSpeedDragging] = useState<boolean>(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [isAdjustingSpeed, setIsAdjustingSpeed] = useState<boolean>(false);
+  const prevSpeedRef = useRef<number>(1.5);
+  const baseSpeedBeforeDragRef = useRef<number>(1);
+  const speedTimerRef = useRef<number | null>(null);
+
+  // Scrubber hover frame preview state
+  const [hoverState, setHoverState] = useState<{
+    visible: boolean;
+    pct: number;
+    seconds: number;
+    fallbackThumb?: string;
+    label?: string;
+  }>({ visible: false, pct: 0, seconds: 0 });
+  const [hasCapturedFrame, setHasCapturedFrame] = useState<boolean>(false);
 
   const pendingSeekRef = useRef<number | null>(initialSeekSeconds || 0);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
+  const videoCanvasRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const previewVideoRef = useRef<HTMLVideoElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const lastPreviewSeekAtRef = useRef<number>(0);
+  const isPreviewSeekingRef = useRef<boolean>(false);
+  const hideControlsTimeoutRef = useRef<number | null>(null);
   const progressTrackRef = useRef<HTMLDivElement>(null);
+  const canvasStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const canvasLastYRef = useRef<number>(0);
+  const didSpeedDragRef = useRef<boolean>(false);
+  const speedHoldTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const active = document.fullscreenElement === playerContainerRef.current;
+      setIsFullscreen(active);
+      if (active) {
+        setIsContentOpen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && playerContainerRef.current) {
+        await playerContainerRef.current.requestFullscreen();
+      } else if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.warn('Fullscreen toggle failed:', err);
+    }
+  };
+
+  const revealControls = () => {
+    setAreControlsVisible(true);
+    if (hideControlsTimeoutRef.current !== null) {
+      window.clearTimeout(hideControlsTimeoutRef.current);
+    }
+    hideControlsTimeoutRef.current = window.setTimeout(() => {
+      setAreControlsVisible(false);
+    }, 5000);
+  };
+
+  const handlePlayerMouseLeave = () => {
+    if (hideControlsTimeoutRef.current !== null) {
+      window.clearTimeout(hideControlsTimeoutRef.current);
+      hideControlsTimeoutRef.current = null;
+    }
+    setAreControlsVisible(false);
+    setHoverState((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hideControlsTimeoutRef.current !== null) {
+        window.clearTimeout(hideControlsTimeoutRef.current);
+      }
+      if (volumeTimerRef.current !== null) {
+        window.clearTimeout(volumeTimerRef.current);
+      }
+      if (speedHoldTimerRef.current !== null) {
+        window.clearTimeout(speedHoldTimerRef.current);
+      }
+      if (speedTimerRef.current !== null) {
+        window.clearTimeout(speedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const applyPlaybackSpeed = (speed: number) => {
+    setPlaybackSpeed(speed);
+    if (videoRef.current) {
+      videoRef.current.playbackRate = speed;
+    }
+  };
+
+  const showSpeedLevelBriefly = () => {
+    setIsAdjustingSpeed(true);
+    if (speedTimerRef.current !== null) {
+      window.clearTimeout(speedTimerRef.current);
+    }
+    speedTimerRef.current = window.setTimeout(() => {
+      setIsAdjustingSpeed(false);
+    }, 1200);
+  };
+
+  const handleSpeedToggle = () => {
+    if (playbackSpeed !== 1) {
+      prevSpeedRef.current = playbackSpeed;
+      applyPlaybackSpeed(1);
+      showSpeedLevelBriefly();
+      onToast('Speed: 1.00x');
+    } else {
+      const targetSpeed = prevSpeedRef.current !== 1 ? prevSpeedRef.current : 1.5;
+      applyPlaybackSpeed(targetSpeed);
+      showSpeedLevelBriefly();
+      onToast(`Speed: ${targetSpeed.toFixed(2)}x`);
+    }
+  };
+
+  const handleSpeedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newSpeed = parseFloat(e.target.value);
+    applyPlaybackSpeed(newSpeed);
+    if (newSpeed !== 1) {
+      prevSpeedRef.current = newSpeed;
+    }
+    showSpeedLevelBriefly();
+    revealControls();
+  };
+
+  const computeSpeedFromClientY = (clientY: number) => {
+    if (!videoCanvasRef.current) return 1;
+    const rect = videoCanvasRef.current.getBoundingClientRect();
+    // Apply 150px comfort margin from both top (0.25x) and bottom (2.00x), clamped on tiny viewports.
+    const margin = Math.min(150, Math.floor(rect.height * 0.35));
+    const targetTop = rect.top + margin;
+    const targetBottom = rect.bottom - margin;
+    const effectiveHeight = targetBottom - targetTop;
+    if (effectiveHeight <= 0) return 1;
+    const minSpeed = 0.25;
+    const maxSpeed = 2.0;
+    const distFromTargetBottom = Math.max(0, Math.min(effectiveHeight, targetBottom - clientY));
+    const ratioFromTop = 1 - distFromTargetBottom / effectiveHeight;
+    const rawSpeed = minSpeed + ratioFromTop * (maxSpeed - minSpeed);
+    return Math.round(rawSpeed * 20) / 20;
+  };
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    didSpeedDragRef.current = false;
+    baseSpeedBeforeDragRef.current = playbackSpeed;
+    canvasStartPosRef.current = { x: e.clientX, y: e.clientY };
+    canvasLastYRef.current = e.clientY;
+    setIsCanvasPressed(true);
+  };
+
+  const handleCanvasClick = () => {
+    if (didSpeedDragRef.current) {
+      didSpeedDragRef.current = false;
+      return;
+    }
+    togglePlayback();
+  };
+
+  useEffect(() => {
+    if (!isCanvasPressed) return;
+
+    const handleWindowMouseMove = (ev: MouseEvent) => {
+      canvasLastYRef.current = ev.clientY;
+      if (!didSpeedDragRef.current && canvasStartPosRef.current) {
+        const dx = Math.abs(ev.clientX - canvasStartPosRef.current.x);
+        if (dx >= 5) {
+          didSpeedDragRef.current = true;
+          setIsSpeedDragging(true);
+        }
+      }
+      if (didSpeedDragRef.current) {
+        applyPlaybackSpeed(computeSpeedFromClientY(ev.clientY));
+      }
+    };
+
+    const handleWindowMouseUp = () => {
+      setIsCanvasPressed(false);
+      setIsSpeedDragging(false);
+      if (didSpeedDragRef.current) {
+        applyPlaybackSpeed(baseSpeedBeforeDragRef.current);
+      }
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+    };
+  }, [isCanvasPressed]);
 
   // Stable video stream generation: local Blob URL or backend HTTP byte-range stream
   useEffect(() => {
+    setHasCapturedFrame(false);
+    isPreviewSeekingRef.current = false;
     if (video && video.file) {
       const url = URL.createObjectURL(video.file);
       setVideoSrc(url);
       return () => {
         URL.revokeObjectURL(url);
       };
-    } else if (video?.id && video?.status === 'ready') {
+    } else if (video?.id && (video?.status === 'ready' || video?.searchable)) {
+      // Ready, or still indexing but already searchable (the uploaded file streams fine).
       // Connect to backend byte-range video streaming endpoint (Touchpoint D)
       setVideoSrc(`/api/v1/media/videos/${encodeURIComponent(video.id)}`);
     } else {
       setVideoSrc('');
     }
-  }, [video?.file, video?.id, video?.status]);
+  }, [video?.file, video?.id, video?.status, video?.searchable]);
 
   // Keep volume and mute state synchronized with the HTML5 video element
   useEffect(() => {
@@ -76,9 +314,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     try {
       const vidDur = videoRef.current.duration;
       if (!isNaN(vidDur) && vidDur > 0) {
-        // If physical video is shorter than the lecture timeline (e.g. test clip with mock segments),
-        // map proportionally so the video element does not seek past EOF and reset
-        if (vidDur < totalSeconds - 5) {
+        if (USE_MOCK && vidDur < totalSeconds - DURATION_MISMATCH_TOLERANCE_S) {
           const ratio = Math.max(0, Math.min(1, secs / totalSeconds));
           videoRef.current.currentTime = Math.min(Math.max(0, vidDur - 0.1), ratio * vidDur);
         } else {
@@ -94,27 +330,20 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
   // Synchronize state when switching video or seek point
   useEffect(() => {
-    const maxSecs = (video?.entries || []).reduce((max, e) => Math.max(max, e.seconds), 0);
-    const dur = Math.max(video?.durationSecs || 0, maxSecs > 0 ? maxSecs + 60 : 0);
-    setTotalSeconds(dur);
+    setTotalSeconds(computedDuration);
 
     const targetSeek = initialSeekSeconds || 0;
     setCurrentSeconds(targetSeek);
     setIsPlaying(false);
     pendingSeekRef.current = targetSeek;
 
-    const initialIndex = (video?.entries || []).findIndex((e) => {
-      const start = e.seconds;
-      const end = e.endSeconds ?? (start + 60);
-      return targetSeek >= start && targetSeek < end;
-    });
-    setActiveCardIndex(initialIndex !== -1 ? initialIndex : null);
+    setActiveEntryId(entryIdAt(entries, targetSeek));
 
     if (videoRef.current && videoRef.current.readyState >= 1) {
       applyVideoSeek(targetSeek);
       pendingSeekRef.current = null;
     }
-  }, [video, initialSeekSeconds]);
+  }, [video, matchedEntries, initialSeekSeconds]);
 
   // Simulation timer (used if no real video stream exists)
   useEffect(() => {
@@ -165,25 +394,141 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     setCurrentSeconds(clamped);
     applyVideoSeek(clamped);
 
-    const matchedIdx = (video?.entries || []).findIndex((e) => {
-      const start = e.seconds;
-      const end = e.endSeconds ?? (start + 60);
-      return clamped >= start && clamped < end;
+    setActiveEntryId(entryIdAt(entries, clamped));
+  };
+
+  const getTrackPositionFromClientX = (clientX: number) => {
+    if (!progressTrackRef.current || totalSeconds <= 0) return null;
+    const rect = progressTrackRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    return {
+      ratio,
+      seconds: Math.floor(ratio * totalSeconds),
+    };
+  };
+
+  const updateHoverPreviewAtClientX = (clientX: number) => {
+    const pos = getTrackPositionFromClientX(clientX);
+    if (!pos) return;
+    const { ratio, seconds: hoverSecs } = pos;
+
+    const matchedEntry = entries.find((entry) => {
+      const start = entry.seconds;
+      const end = entry.endSeconds ?? start + 60;
+      return hoverSecs >= start && hoverSecs < end;
     });
-    setActiveCardIndex(matchedIdx !== -1 ? matchedIdx : null);
+
+    setHoverState({
+      visible: true,
+      pct: ratio * 100,
+      seconds: hoverSecs,
+      fallbackThumb: matchedEntry?.thumbnailUrl,
+      label: matchedEntry?.text,
+    });
+
+    const pv = previewVideoRef.current;
+    if (pv && videoSrc && pv.readyState >= 1) {
+      const now = Date.now();
+      if (!isPreviewSeekingRef.current && now - lastPreviewSeekAtRef.current >= 90) {
+        const pvDur = pv.duration;
+        if (!isNaN(pvDur) && pvDur > 0) {
+          const targetTime =
+            pvDur < totalSeconds - 5
+              ? Math.min(Math.max(0, pvDur - 0.1), ratio * pvDur)
+              : Math.min(pvDur, Math.max(0, hoverSecs));
+          if (Math.abs(pv.currentTime - targetTime) >= 0.25) {
+            isPreviewSeekingRef.current = true;
+            lastPreviewSeekAtRef.current = now;
+            pv.currentTime = targetTime;
+          }
+        }
+      }
+    }
   };
 
   const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!progressTrackRef.current) return;
-    const rect = progressTrackRef.current.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-    seekTo(Math.floor(ratio * totalSeconds));
+    e.stopPropagation();
+    const pos = getTrackPositionFromClientX(e.clientX);
+    if (!pos) return;
+    seekTo(pos.seconds);
   };
 
-  const handleCardClick = (idx: number, secs: number, ts: string) => {
+  const handleScrubberMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingScrubber(true);
+    revealControls();
+    const pos = getTrackPositionFromClientX(e.clientX);
+    if (pos) {
+      seekTo(pos.seconds);
+      updateHoverPreviewAtClientX(e.clientX);
+    }
+  };
+
+  const handleScrubberMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    updateHoverPreviewAtClientX(e.clientX);
+  };
+
+  const handleScrubberMouseLeave = () => {
+    if (!isDraggingScrubber) {
+      setHoverState((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+    }
+  };
+
+  useEffect(() => {
+    if (!isDraggingScrubber) return;
+
+    const handleWindowMouseMove = (ev: MouseEvent) => {
+      revealControls();
+      const pos = getTrackPositionFromClientX(ev.clientX);
+      if (pos) {
+        seekTo(pos.seconds);
+        updateHoverPreviewAtClientX(ev.clientX);
+      }
+    };
+
+    const handleWindowMouseUp = () => {
+      setIsDraggingScrubber(false);
+      if (!progressTrackRef.current?.matches(':hover')) {
+        setHoverState((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      }
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+    };
+  }, [isDraggingScrubber, totalSeconds, videoSrc, entries]);
+
+  const handlePreviewVideoSeeked = () => {
+    isPreviewSeekingRef.current = false;
+    const pv = previewVideoRef.current;
+    const canvas = previewCanvasRef.current;
+    if (!pv || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    try {
+      const vw = pv.videoWidth || canvas.width;
+      const vh = pv.videoHeight || canvas.height;
+      const scale = Math.min(canvas.width / vw, canvas.height / vh);
+      const drawW = vw * scale;
+      const drawH = vh * scale;
+      const offsetX = (canvas.width - drawW) / 2;
+      const offsetY = (canvas.height - drawH) / 2;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(pv, offsetX, offsetY, drawW, drawH);
+      setHasCapturedFrame(true);
+    } catch (err) {
+      // Ignore cross-origin or transient decode errors
+    }
+  };
+
+  const handleCardClick = (entryId: string, secs: number, ts: string) => {
     seekTo(secs);
-    setActiveCardIndex(idx);
+    setActiveEntryId(entryId);
     if (videoRef.current && videoSrc) {
       videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
     } else {
@@ -216,9 +561,20 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     }
   };
 
+  const showVolumeLevelBriefly = () => {
+    setIsAdjustingVolume(true);
+    if (volumeTimerRef.current !== null) {
+      window.clearTimeout(volumeTimerRef.current);
+    }
+    volumeTimerRef.current = window.setTimeout(() => {
+      setIsAdjustingVolume(false);
+    }, 1200);
+  };
+
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
     setVolume(newVol);
+    showVolumeLevelBriefly();
     if (videoRef.current) {
       videoRef.current.volume = newVol;
     }
@@ -242,8 +598,8 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     if (videoRef.current) {
       const vidDur = videoRef.current.duration;
       let sec = 0;
-      if (!isNaN(vidDur) && vidDur > 0 && vidDur < totalSeconds - 5) {
-        // Short test clip: map proportional video time back to lecture timeline
+      if (USE_MOCK && !isNaN(vidDur) && vidDur > 0 && vidDur < totalSeconds - DURATION_MISMATCH_TOLERANCE_S) {
+        // Mock demo only: map proportional video time back to the segment timeline
         const ratio = videoRef.current.currentTime / vidDur;
         sec = Math.floor(ratio * totalSeconds);
       } else {
@@ -251,13 +607,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
       }
       setCurrentSeconds(sec);
 
-      const matchedIdx = (video?.entries || []).findIndex((e) => {
-        const start = e.seconds;
-        const end = e.endSeconds ?? (start + 60);
-        return sec >= start && sec < end;
-      });
-      if (matchedIdx !== -1) {
-        setActiveCardIndex(matchedIdx);
+      const currentId = entryIdAt(entries, sec);
+      if (currentId !== null) {
+        setActiveEntryId(currentId);
       }
     }
   };
@@ -266,6 +618,16 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     if (videoRef.current && videoRef.current.duration && !isNaN(videoRef.current.duration)) {
       const vidDur = Math.floor(videoRef.current.duration);
       if (vidDur > totalSeconds) {
+        setTotalSeconds(vidDur);
+      } else if (!USE_MOCK && vidDur < totalSeconds - DURATION_MISMATCH_TOLERANCE_S) {
+        // The media is the source of truth for playback; report the mismatch instead of
+        // silently rescaling every seek.
+        console.warn(
+          `Segment timeline (${formatTime(totalSeconds)}) is longer than the video (${formatTime(vidDur)}) for "${video?.title}".`
+        );
+        onToast(
+          `⚠️ Slide timeline (${formatTime(totalSeconds)}) is longer than the video (${formatTime(vidDur)}); later segments may be unreachable.`
+        );
         setTotalSeconds(vidDur);
       }
     }
@@ -322,48 +684,76 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             <h2 className="video-header-title" data-node-id="35:15">
               {video?.title || 'Lecture Video'}
             </h2>
-            <p className="video-header-subtitle" data-node-id="35:16">
-              Preview playback • {formatTime(totalSeconds)} total duration
-            </p>
           </div>
 
           {/* Video Player Container (Node 35:20) */}
-          <div className="video-player-container" data-node-id="35:20">
-            {/* Canvas - Click to Play / Pause */}
+          <div
+            ref={playerContainerRef}
+            className="video-player-container"
+            data-node-id="35:20"
+            onMouseEnter={revealControls}
+            onMouseMove={revealControls}
+            onMouseLeave={handlePlayerMouseLeave}
+          >
+            {/* Canvas - Click to Play / Pause, Horizontal Drag to Adjust Speed */}
             <div
-              className="video-canvas"
+              ref={videoCanvasRef}
+              className={`video-canvas ${isSpeedDragging ? 'is-speed-dragging' : ''}`}
               data-node-id="35:21"
-              title="Click video to Play / Pause"
-              onClick={togglePlayback}
+              title="Click to Play / Pause, or drag horizontally to adjust speed (0.25x–2x)"
+              onMouseDown={handleCanvasMouseDown}
+              onClick={handleCanvasClick}
             >
               {videoSrc && (
-                <video
-                  ref={videoRef}
-                  src={videoSrc}
-                  playsInline
-                  onTimeUpdate={handleTimeUpdate}
-                  onLoadedMetadata={handleLoadedMetadata}
-                  onCanPlay={() => {
-                    if (pendingSeekRef.current !== null) {
-                      applyVideoSeek(pendingSeekRef.current);
-                      pendingSeekRef.current = null;
-                    }
-                  }}
-                  onPlay={() => setIsPlaying(true)}
-                  onPause={() => setIsPlaying(false)}
-                  onEnded={() => {
-                    setIsPlaying(false);
-                  }}
-                  onError={() => {
-                    // Fall back cleanly to simulated playback if media file not on server disk
-                    console.warn('Video stream binary unavailable, falling back to simulated preview.');
-                    setVideoSrc('');
-                  }}
-                />
+                <>
+                  <video
+                    ref={videoRef}
+                    src={videoSrc}
+                    playsInline
+                    onTimeUpdate={handleTimeUpdate}
+                    onLoadedMetadata={handleLoadedMetadata}
+                    onCanPlay={() => {
+                      if (pendingSeekRef.current !== null) {
+                        applyVideoSeek(pendingSeekRef.current);
+                        pendingSeekRef.current = null;
+                      }
+                    }}
+                    onPlay={() => setIsPlaying(true)}
+                    onPause={() => setIsPlaying(false)}
+                    onEnded={() => {
+                      setIsPlaying(false);
+                    }}
+                    onError={() => {
+                      // Fall back cleanly to simulated playback if media file not on server disk
+                      console.warn('Video stream binary unavailable, falling back to simulated preview.');
+                      setVideoSrc('');
+                    }}
+                  />
+                  {/* Hidden preview decoder for YouTube-style timeline frame hover */}
+                  <video
+                    ref={previewVideoRef}
+                    src={videoSrc}
+                    preload="metadata"
+                    playsInline
+                    muted
+                    crossOrigin="anonymous"
+                    onSeeked={handlePreviewVideoSeeked}
+                    style={{ display: 'none' }}
+                  />
+                </>
               )}
 
-              {/* Play Badge Center (shown when paused) */}
-              {!isPlaying && (
+              {/* Dynamic Drag-to-Adjust-Speed Indicator */}
+              {isSpeedDragging && (
+                <div className="speed-drag-indicator" style={{ pointerEvents: 'none' }}>
+                  <FastForward size={16} />
+                  <span className="speed-drag-value">{playbackSpeed.toFixed(2)}x</span>
+                  <span className="speed-drag-hint">Higher = 0.25x • Lower = 2.00x</span>
+                </div>
+              )}
+
+              {/* Play Badge Center (shown when paused and not speed-dragging) */}
+              {!isPlaying && !isSpeedDragging && (
                 <div
                   className="play-badge-center"
                   data-node-id="35:22"
@@ -378,19 +768,73 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             </div>
 
             {/* Playback Controls Bar (Node 35:25) */}
-            <div className="playback-controls-bar" data-node-id="35:25">
+            <div
+              className={`playback-controls-bar ${areControlsVisible && !isSpeedDragging ? 'is-visible' : ''}`}
+              data-node-id="35:25"
+            >
               {/* Progress Scrubber */}
               <div className="progress-row">
+                {/* Floating YouTube-style Frame Preview Tooltip */}
+                {hoverState.visible && (
+                  <div
+                    className="scrubber-hover-preview"
+                    style={{
+                      left: `clamp(88px, ${hoverState.pct}%, calc(100% - 88px))`,
+                    }}
+                  >
+                    <div className="scrubber-preview-frame">
+                      <canvas
+                        ref={previewCanvasRef}
+                        width={160}
+                        height={90}
+                        className="scrubber-preview-canvas"
+                        style={{ display: videoSrc && hasCapturedFrame ? 'block' : 'none' }}
+                      />
+                      {(!videoSrc || !hasCapturedFrame) && hoverState.fallbackThumb && (
+                        <img
+                          src={hoverState.fallbackThumb}
+                          alt="Frame preview"
+                          className="scrubber-preview-img"
+                        />
+                      )}
+                      {(!videoSrc || !hasCapturedFrame) && !hoverState.fallbackThumb && (
+                        <div className="scrubber-preview-placeholder">
+                          {formatTime(hoverState.seconds)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="scrubber-preview-meta">
+                      <span className="scrubber-preview-time">{formatTime(hoverState.seconds)}</span>
+                      {hoverState.label && (
+                        <span className="scrubber-preview-label">{hoverState.label}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div
                   ref={progressTrackRef}
-                  className="progress-track"
+                  className={`progress-track ${isDraggingScrubber ? 'is-dragging' : ''}`}
                   data-node-id="35:27"
                   onClick={handleScrubberClick}
+                  onMouseDown={handleScrubberMouseDown}
+                  onMouseMove={handleScrubberMouseMove}
+                  onMouseLeave={handleScrubberMouseLeave}
                 >
+                  {hoverState.visible && (
+                    <div
+                      className="progress-hover-fill"
+                      style={{ width: `${hoverState.pct}%` }}
+                    />
+                  )}
                   <div
                     className="progress-fill"
                     data-node-id="35:28"
                     style={{ width: `${progressPct}%` }}
+                  />
+                  <div
+                    className="progress-thumb"
+                    style={{ left: `${progressPct}%` }}
                   />
                 </div>
                 <div className="progress-timestamps" data-node-id="35:29">
@@ -461,17 +905,88 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                         onClick={(e) => e.stopPropagation()}
                       />
                     </div>
+                    <span className={`volume-level-label ${isAdjustingVolume ? 'is-visible' : ''}`}>
+                      {Math.round((isEffectivelyMuted ? 0 : volume) * 100)}%
+                    </span>
                   </div>
                 </div>
 
-                {/* Right Meta */}
-                <div className="playback-meta-right" data-node-id="35:42">
-                  <p className="playback-meta-time" data-node-id="35:43">
-                    {formatTime(currentSeconds)}
-                  </p>
-                  <p className="playback-meta-status" data-node-id="35:44">
-                    {isPlaying ? 'Preview playing' : 'Preview paused'}
-                  </p>
+                {/* Right Controls: Speed Control + Timestamped Content Toggle + Fullscreen */}
+                <div className="playback-actions-right">
+                  {/* Speed Control Group (reuses volume control design) */}
+                  <div className="volume-control-group speed-control-group">
+                    <span
+                      className={`volume-level-label speed-level-label ${
+                        isAdjustingSpeed || playbackSpeed !== 1 ? 'is-visible' : ''
+                      }`}
+                    >
+                      {playbackSpeed.toFixed(2)}x
+                    </span>
+                    <div className="volume-slider-wrapper">
+                      <input
+                        type="range"
+                        min="0.25"
+                        max="2"
+                        step="0.05"
+                        value={playbackSpeed}
+                        onChange={handleSpeedChange}
+                        className="volume-slider"
+                        aria-label="Playback speed slider"
+                        title={`Playback speed: ${playbackSpeed.toFixed(2)}x`}
+                        style={{
+                          background: `linear-gradient(to right, #ffffff 0%, #ffffff ${
+                            ((playbackSpeed - 0.25) / 1.75) * 100
+                          }%, rgba(255, 255, 255, 0.2) ${
+                            ((playbackSpeed - 0.25) / 1.75) * 100
+                          }%, rgba(255, 255, 255, 0.2) 100%)`,
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className={`playback-action-btn speed-toggle-btn ${playbackSpeed !== 1 ? 'is-active' : ''}`}
+                      title={playbackSpeed !== 1 ? `Reset speed to 1.00x (currently ${playbackSpeed.toFixed(2)}x)` : 'Toggle playback speed'}
+                      aria-label="Playback speed"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSpeedToggle();
+                      }}
+                    >
+                      <Gauge size={18} />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`playback-action-btn moments-panel-toggle-btn ${isContentOpen ? 'is-active' : ''}`}
+                    title={isContentOpen ? 'Hide timestamped content' : 'Show timestamped content'}
+                    aria-label={isContentOpen ? 'Hide timestamped content' : 'Show timestamped content'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (document.fullscreenElement) {
+                        document.exitFullscreen().catch(() => {});
+                        setIsContentOpen(true);
+                      } else {
+                        setIsContentOpen((prev) => !prev);
+                      }
+                    }}
+                  >
+                    {isContentOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="playback-action-btn fullscreen-toggle-btn"
+                    title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                    aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFullscreen();
+                    }}
+                  >
+                    {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+                  </button>
                 </div>
               </div>
             </div>
@@ -479,24 +994,38 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
         </div>
 
         {/* Right Panel: Timestamped Content Panel (Node 35:45) */}
-        <div className="timestamped-content-panel" data-node-id="35:45">
+        <div
+          className={`timestamped-content-panel ${isContentOpen ? '' : 'is-collapsed'}`}
+          data-node-id="35:45"
+        >
           {/* Header */}
           <div className="content-header" data-node-id="35:46">
             <div className="content-title-block" data-node-id="35:47">
               <h2 className="content-main-title" data-node-id="35:48">
-                {entries.length > 0 ? 'Matched Moments' : 'Timestamped Content'}
+                {showingMatches ? 'Matched Moments' : 'Slide Segments'}
               </h2>
-              <p className="content-sub-title" data-node-id="35:49">
-                {video?.title || 'Lecture Video'}
-              </p>
             </div>
             <div className="content-meta-block" data-node-id="35:50">
               <p className="content-meta-entries" data-node-id="35:51">
-                {entries.length} {entries.length === 1 ? 'moment' : 'moments'}
+                {entries.length}{' '}
+                {showingMatches
+                  ? entries.length === 1 ? 'moment' : 'moments'
+                  : entries.length === 1 ? 'segment' : 'segments'}
               </p>
-              <p className="content-meta-status" data-node-id="35:52">
-                {entries.length > 0 ? 'Query matches' : 'No active query'}
-              </p>
+              {hasMatches ? (
+                <button
+                  type="button"
+                  className="content-view-toggle"
+                  onClick={() => setView(showingMatches ? 'all' : 'matched')}
+                  title={showingMatches ? 'Show every extracted slide segment' : 'Show only the search matches'}
+                >
+                  {showingMatches ? `View all segments (${allEntries.length})` : `View matched moments (${matchedEntries!.length})`}
+                </button>
+              ) : (
+                <p className="content-meta-status" data-node-id="35:52">
+                  All extracted slides
+                </p>
+              )}
             </div>
           </div>
 
@@ -504,18 +1033,18 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
           <div className="content-cards-list" data-node-id="35:53">
             {entries.length === 0 ? (
               <div className="empty-entries-state">
-                <p className="empty-entries-title">No search query active</p>
+                <p className="empty-entries-title">No slide segments</p>
                 <p className="empty-entries-desc">
-                  Search for a topic, equation, or spoken keyword in the Search screen to view matched moments for this lecture.
+                  No slide segments were extracted for this lecture (or they could not be loaded).
                 </p>
               </div>
             ) : (
               entries.map((entry, idx) => (
                 <div
                   key={entry.id}
-                  className={`content-card ${activeCardIndex === idx ? 'active-card' : ''}`}
+                  className={`content-card ${activeEntryId === entry.id ? 'active-card' : ''}`}
                   data-node-id={`content-card-${idx + 1}`}
-                  onClick={() => handleCardClick(idx, entry.seconds, entry.timestamp)}
+                  onClick={() => handleCardClick(entry.id, entry.seconds, entry.timestamp)}
                 >
                   <div className="card-header-row">
                     <span className="card-timestamp">
@@ -535,7 +1064,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                         marginTop: '8px',
                         paddingTop: '8px',
                         borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                        fontSize: '12px',
+                        fontSize: '14px',
                         color: '#9ca3af',
                       }}
                     >

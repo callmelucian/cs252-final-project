@@ -50,12 +50,3 @@ async def test_apostrophes_are_not_quotes():
 async def test_double_quotes_mark_on_screen_text(prompt, quote):
     assert (await _parse(prompt)).on_screen_text == quote
 
-
-@pytest.mark.anyio
-async def test_colors_and_temporal_match_whole_words():
-    schema = await _parse("the required predicted output, restarted later")
-    assert schema.visual_attrs.colors == []
-    assert schema.temporal == "second half"
-    schema = await _parse("the red and blue curves at the start")
-    assert schema.visual_attrs.colors == ["red", "blue"]
-    assert schema.temporal == "first half"

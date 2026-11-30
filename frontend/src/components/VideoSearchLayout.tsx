@@ -1,35 +1,57 @@
-import React, { useState, useEffect, useRef } from 'react';
-import type { SearchHitItem } from '../types';
-import searchIconSvg from '../assets/search-icon.svg';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import type { CorpusFolder, SearchHitItem, SearchSortMode, VideoItem } from '../types';
+import sortChevronSvg from '../assets/figma/sort-chevron.svg';
+import arrowRightSvg from '../assets/figma/arrow-right.svg';
+import promptSearchSvg from '../assets/figma/prompt-search.svg';
+
+export interface ScopeChip {
+  key: string;
+  label: string;
+  count: number;
+}
 
 export interface VideoSearchLayoutProps {
-  isSidebarCollapsed: boolean;
   results: SearchHitItem[];
+  videos: VideoItem[];
+  folders: CorpusFolder[];
+  scopeChips: ScopeChip[];
   query: string;
-  /** Set when the last search request failed; shown instead of the "no matches" state. */
   errorMessage?: string | null;
+  /** Backend warnings, e.g. a searched video is still being indexed. */
+  warnings?: string[];
   isSearching?: boolean;
   onSearch: (query: string) => void;
   onSelectResult: (hit: SearchHitItem) => void;
 }
 
-// Shown in turn while a search runs; the last one stays until the response arrives.
 const SEARCH_STAGES: { after: number; text: string }[] = [
   { after: 0, text: 'Finding candidate moments in slides and speech…' },
   { after: 2, text: 'Checking candidate slides with the AI verifier…' },
   { after: 10, text: 'Still verifying — the AI model is busy, trying a backup model…' },
 ];
 
+const SORT_LABELS: Record<SearchSortMode, string> = {
+  confidence_desc: 'Sort: High confidence',
+  confidence_asc: 'Sort: Low confidence',
+  timestamp_asc: 'Sort: Earliest moment',
+};
+
+const SORT_ORDER: SearchSortMode[] = ['confidence_desc', 'confidence_asc', 'timestamp_asc'];
+
 const SearchWaiting: React.FC<{ query: string }> = ({ query }) => {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
     const started = Date.now();
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    const timer = window.setInterval(
+      () => setElapsed(Math.floor((Date.now() - started) / 1000)),
+      500
+    );
     return () => window.clearInterval(timer);
   }, []);
 
-  const stage = [...SEARCH_STAGES].reverse().find((s) => elapsed >= s.after) ?? SEARCH_STAGES[0];
+  const stage =
+    [...SEARCH_STAGES].reverse().find((s) => elapsed >= s.after) ?? SEARCH_STAGES[0];
 
   return (
     <div className="search-waiting-state" role="status" aria-live="polite">
@@ -42,28 +64,39 @@ const SearchWaiting: React.FC<{ query: string }> = ({ query }) => {
 };
 
 function formatDuration(secs: number): string {
+  if (isNaN(secs) || secs < 0) return '00:00';
   const m = Math.floor(secs / 60);
   const s = Math.floor(secs % 60);
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
+function formatModalityLabel(modality: 'ocr' | 'asr' | 'visual'): string {
+  if (modality === 'visual') return 'Visual';
+  if (modality === 'ocr') return 'OCR';
+  return 'Audio';
+}
+
 export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
-  isSidebarCollapsed,
   results,
+  videos,
+  folders,
+  scopeChips,
   query,
   errorMessage,
+  warnings = [],
   isSearching = false,
   onSearch,
   onSelectResult,
 }) => {
   const [inputValue, setInputValue] = useState(query || '');
+  const [sortMode, setSortMode] = useState<SearchSortMode>('confidence_desc');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const adjustTextareaHeight = () => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       const scrollHeight = textareaRef.current.scrollHeight;
-      const newHeight = Math.min(Math.max(scrollHeight, 24), 100);
+      const newHeight = Math.min(Math.max(scrollHeight, 24), 96);
       textareaRef.current.style.height = `${newHeight}px`;
     }
   };
@@ -72,6 +105,39 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
     setInputValue(query || '');
     adjustTextareaHeight();
   }, [query]);
+
+  const videoLookup = useMemo(() => {
+    const map = new Map<string, VideoItem>();
+    for (const v of videos) {
+      map.set(v.id, v);
+    }
+    return map;
+  }, [videos]);
+
+  const folderLookup = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const f of folders) {
+      map.set(f.id, f.name);
+    }
+    return map;
+  }, [folders]);
+
+  const sortedResults = useMemo(() => {
+    const list = [...results];
+    if (sortMode === 'confidence_desc') {
+      list.sort((a, b) => b.confidence - a.confidence);
+    } else if (sortMode === 'confidence_asc') {
+      list.sort((a, b) => a.confidence - b.confidence);
+    } else {
+      list.sort((a, b) => a.timestamp - b.timestamp);
+    }
+    return list;
+  }, [results, sortMode]);
+
+  const cycleSortMode = () => {
+    const idx = SORT_ORDER.indexOf(sortMode);
+    setSortMode(SORT_ORDER[(idx + 1) % SORT_ORDER.length]);
+  };
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -94,224 +160,244 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   };
 
   return (
-    <div
-      className={`video-search-layout ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}
-      data-node-id="7:8"
-      data-name="Video Search Layout"
+    <main
+      className="search-discovery-canvas"
+      data-node-id="176:816"
+      data-name="MainSearchDiscoveryCanvas"
     >
-      <div className="search-content-column">
-        {/* Search Heading */}
-        <div className="search-heading" data-node-id="91:226">
-          <div className="search-heading-text">
-            <h2 className="search-title" data-node-id="91:227">
+      {/* Top Canvas Controls & Scope Bar */}
+      <div className="canvas-top-bar" data-node-id="176:817">
+        <div className="canvas-heading-row" data-node-id="176:818">
+          <div className="canvas-heading-left">
+            <h2 className="canvas-title" data-node-id="176:820">
               Search your videos
             </h2>
-            <p className="search-subtitle" data-node-id="91:228">
-              Find the exact moment across your uploaded lectures.
+            <span className="canvas-heading-dot">•</span>
+            <p className="canvas-subtitle" data-node-id="176:824">
+              Query semantic moments, spoken explanations, and board notes.
             </p>
           </div>
-          <span className="search-preview-badge" data-node-id="91:229">
-            RESULTS PREVIEW
+          <span className="canvas-results-count" data-node-id="176:826">
+            {isSearching
+              ? 'SEARCHING…'
+              : `${sortedResults.length} ${sortedResults.length === 1 ? 'RESULT' : 'RESULTS'}`}
           </span>
         </div>
 
-        {/* Results Container */}
-        <div className="ranked-video-results" data-node-id="91:230">
-          {/* Result Count & Sorting (Only visible when results exist or after a search) */}
-          {isSearching ? (
-            <div className="results-meta-row">
-              <span className="results-count">Searching…</span>
-            </div>
-          ) : results.length > 0 ? (
-            <div className="results-meta-row" data-node-id="91:231">
-              <span className="results-count" data-node-id="91:232">
-                {results.length} matching {results.length === 1 ? 'moment' : 'moments'}
-              </span>
-              <span className="results-sorting" data-node-id="91:233">
-                Confidence: high to low ↓
-              </span>
-            </div>
-          ) : query && !errorMessage ? (
-            <div className="results-meta-row" data-node-id="91:231">
-              <span className="results-count" data-node-id="91:232">
-                0 matching moments
-              </span>
-            </div>
-          ) : null}
-
-          {/* Cards List */}
-          <div className="search-cards-list">
-            {isSearching ? (
-              <SearchWaiting query={query} />
-            ) : results.length === 0 ? (
-              errorMessage ? (
-                <div className="empty-search-state" role="alert">
-                  <p className="empty-search-title">Search failed</p>
-                  <p className="empty-search-desc">
-                    Could not search for "{query}": {errorMessage}. Check that the backend is running and try again.
-                  </p>
-                </div>
-              ) : query ? (
-                <div className="empty-search-state">
-                  <p className="empty-search-title">No matching moments found</p>
-                  <p className="empty-search-desc">
-                    No lecture segments matched "{query}". Try searching with different keywords.
-                  </p>
-                </div>
-              ) : (
-                <div className="empty-search-state">
-                  <p className="empty-search-title">Search across your lectures</p>
-                  <p className="empty-search-desc">
-                    Find exact moments by concept, slide title, equation, or spoken topic.
-                  </p>
-                </div>
-              )
+        <div className="canvas-scope-row" data-node-id="176:828">
+          <div className="canvas-scope-chips">
+            <span className="scope-label">Scope:</span>
+            {scopeChips.length === 0 ? (
+              <span className="scope-chip scope-chip-muted">No lectures selected</span>
             ) : (
-              results.map((hit, idx) => {
-                const rankNum = (idx + 1).toString().padStart(2, '0');
-                const matchedTime = formatDuration(hit.timestamp);
-                const matchedEndTime = hit.endTimestamp ? formatDuration(hit.endTimestamp) : null;
-
-                return (
-                  <div
-                    key={`${hit.videoId}-${hit.segmentId}-${idx}`}
-                    className="search-result-card"
-                    data-node-id={idx === 0 ? '91:234' : idx === 1 ? '91:255' : '91:274'}
-                    onClick={() => onSelectResult(hit)}
-                  >
-                    {/* Thumbnail Frame */}
-                    <div className="result-thumbnail-box" data-node-id="91:235">
-                      {hit.keyframeThumbnailUrl ? (
-                        <>
-                          <img
-                            src={hit.keyframeThumbnailUrl}
-                            className="result-thumbnail-img"
-                            alt={hit.videoTitle}
-                            onError={(e) => {
-                              // No keyframe for this segment: show the title placeholder rather
-                              // than guessing another file (a guess can show the wrong slide).
-                              const img = e.currentTarget;
-                              img.style.display = 'none';
-                              const fallback = img.parentElement?.querySelector('.result-thumbnail-fallback');
-                              if (fallback) {
-                                (fallback as HTMLElement).style.display = 'flex';
-                              }
-                            }}
-                          />
-                          <div className="result-thumbnail-fallback" style={{ display: 'none' }}>
-                            <span>{hit.videoTitle}</span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="result-thumbnail-fallback">
-                          <span>{hit.videoTitle}</span>
-                        </div>
-                      )}
-
-                      {/* Index Badge */}
-                      <span className="thumbnail-index-badge">{rankNum}</span>
-
-                      {/* Matched Frame Timestamp Badge */}
-                      <span className="thumbnail-timestamp-badge">
-                        {matchedTime}{matchedEndTime ? ` – ${matchedEndTime}` : ''}
-                      </span>
-                    </div>
-
-                    {/* Card Information */}
-                    <div className="result-info-box">
-                      {/* Title & Confidence Row */}
-                      <div className="result-title-row">
-                        <h3 className="result-video-title">{hit.videoTitle}</h3>
-                        <div className="confidence-pill">
-                          {Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100)}% confidence
-                        </div>
-                      </div>
-
-                      {/* Meta duration & match time */}
-                      <p className="result-time-meta">
-                        {hit.endTimestamp
-                          ? `${formatDuration(hit.endTimestamp - hit.timestamp)} segment`
-                          : 'Segment'}{' '}
-                        · Matched {matchedTime}{matchedEndTime ? ` – ${matchedEndTime}` : ''}
-                      </p>
-
-                      {/* Reason Description */}
-                      <p className="result-reason-text">{hit.reason}</p>
-
-                      {/* Evidence Snippets (OCR / ASR) */}
-                      {(hit.evidence?.slideSnippet || hit.evidence?.speechSnippet) && (
-                        <div
-                          className="evidence-snippets"
-                          style={{
-                            margin: '8px 0',
-                            padding: '6px 10px',
-                            background: 'rgba(255, 255, 255, 0.04)',
-                            borderRadius: '6px',
-                            borderLeft: '2px solid rgba(255, 255, 255, 0.2)',
-                            fontSize: '12px',
-                            color: '#9ca3af',
-                          }}
-                        >
-                          {hit.evidence.speechSnippet && (
-                            <p style={{ margin: '2px 0', display: 'flex', gap: '6px' }}>
-                              <span>🎙️</span>
-                              <em style={{ color: '#d1d5db', fontStyle: 'italic' }}>{hit.evidence.speechSnippet}</em>
-                            </p>
-                          )}
-                          {hit.evidence.slideSnippet && (
-                            <p style={{ margin: '2px 0', display: 'flex', gap: '6px' }}>
-                              <span>📝</span>
-                              <em style={{ color: '#d1d5db', fontStyle: 'italic' }}>{hit.evidence.slideSnippet}</em>
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Evidence Tags */}
-                      <div className="evidence-tags-row">
-                        {hit.matchedModalities?.map((modality) => {
-                          const label =
-                            modality === 'visual'
-                              ? 'Visual'
-                              : modality === 'ocr'
-                              ? 'OCR'
-                              : 'Audio';
-                          return (
-                            <span key={modality} className="evidence-pill">
-                              {label}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              scopeChips.map((chip) => (
+                <span key={chip.key} className="scope-chip">
+                  {chip.label} ({chip.count})
+                </span>
+              ))
             )}
           </div>
-        </div>
 
-        {/* Video Search Bar */}
-        <form
-          className="video-search-bar"
-          data-node-id="7:9"
-          onSubmit={handleSubmit}
-        >
-          <img src={searchIconSvg} className="search-bar-icon" alt="" />
+          <button
+            type="button"
+            className="sort-dropdown-btn"
+            data-node-id="176:838"
+            onClick={cycleSortMode}
+            title="Change result sort order"
+          >
+            <span>{SORT_LABELS[sortMode]}</span>
+            <img src={sortChevronSvg} width={12} height={12} alt="" />
+          </button>
+        </div>
+      </div>
+
+      {/* Results Card List Area */}
+      <div className="results-list-area" data-node-id="176:845">
+        {!isSearching && warnings.length > 0 && (
+          <ul className="search-warnings" role="status">
+            {warnings.map((w) => (
+              <li key={w}>⚠️ {w}</li>
+            ))}
+          </ul>
+        )}
+        {isSearching ? (
+          <SearchWaiting query={query} />
+        ) : sortedResults.length === 0 ? (
+          errorMessage ? (
+            <div className="empty-search-state" role="alert">
+              <p className="empty-search-title">Search failed</p>
+              <p className="empty-search-desc">
+                Could not search for “{query}”: {errorMessage}. Check that the backend is running and try again.
+              </p>
+            </div>
+          ) : query ? (
+            <div className="empty-search-state">
+              <p className="empty-search-title">No matching moments found</p>
+              <p className="empty-search-desc">
+                No lecture segments matched “{query}”. Try searching with different keywords or expanding your selected scope.
+              </p>
+            </div>
+          ) : (
+            <div className="empty-search-state">
+              <p className="empty-search-title">Search across your lectures</p>
+              <p className="empty-search-desc">
+                Ask a question below to find exact moments by concept, slide text, equation, or spoken explanation.
+              </p>
+            </div>
+          )
+        ) : (
+          sortedResults.map((hit, idx) => {
+            const matchedTime = formatDuration(hit.timestamp);
+            const confPct = Math.round(hit.confidence > 1 ? hit.confidence : hit.confidence * 100);
+            const videoMeta = videoLookup.get(hit.videoId);
+            const folderName =
+              (videoMeta?.corpusId && folderLookup.get(videoMeta.corpusId)) || 'Uncategorized';
+            const shortFolder = folderName.split(' - ')[0] || folderName;
+            const videoDurLabel = videoMeta?.duration || formatDuration(hit.endTimestamp || hit.timestamp);
+            const evidenceList =
+              hit.matchedModalities && hit.matchedModalities.length > 0
+                ? hit.matchedModalities.map(formatModalityLabel).join(', ')
+                : 'Visual, Audio';
+
+            return (
+              <article
+                key={`${hit.videoId}-${hit.segmentId}-${idx}`}
+                className="discovery-result-card"
+                onClick={() => onSelectResult(hit)}
+              >
+                {/* Thumbnail */}
+                <div className="discovery-card-thumb">
+                  {hit.keyframeThumbnailUrl ? (
+                    <>
+                      <img
+                        src={hit.keyframeThumbnailUrl}
+                        className="discovery-thumb-img"
+                        alt={hit.videoTitle}
+                        onError={(e) => {
+                          // No keyframe for this segment: show the title placeholder rather
+                          // than guessing another file (a guess can show the wrong slide).
+                          const img = e.currentTarget;
+                          img.style.display = 'none';
+                          const fallback = img.parentElement?.querySelector('.discovery-thumb-fallback');
+                          if (fallback) {
+                            (fallback as HTMLElement).style.display = 'flex';
+                          }
+                        }}
+                      />
+                      <div className="discovery-thumb-fallback" style={{ display: 'none' }}>
+                        <span>{hit.videoTitle}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="discovery-thumb-fallback">
+                      <span>{hit.videoTitle}</span>
+                    </div>
+                  )}
+
+                  <span className="discovery-thumb-timestamp">{matchedTime}</span>
+                </div>
+
+                {/* Body */}
+                <div className="discovery-card-body">
+                  <div className="discovery-card-top">
+                    <div className="discovery-card-header-row">
+                      <div className="discovery-card-title-group">
+                        <h3 className="discovery-card-title">{hit.videoTitle}</h3>
+                        <p className="discovery-card-meta">
+                          <span>{shortFolder}</span>
+                          <span>•</span>
+                          <span>{videoDurLabel} duration</span>
+                        </p>
+                      </div>
+
+                      <div className="discovery-card-badges">
+                        {hit.partialIndex && (
+                          <span
+                            className="partial-pill"
+                            title="This lecture is still being indexed; this match may change once indexing finishes."
+                          >
+                            Partial index
+                          </span>
+                        )}
+                        <div className="discovery-confidence-badge">
+                          <span className="confidence-dot" />
+                          <span>{confPct}%</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="discovery-card-reason">{hit.reason}</p>
+
+                    {(hit.evidence?.speechSnippet || hit.evidence?.slideSnippet) && (
+                      <div className="discovery-evidence-snippets">
+                        {hit.evidence.speechSnippet && (
+                          <p className="discovery-snippet-line">
+                            <span className="snippet-tag">ASR</span>
+                            <span>{hit.evidence.speechSnippet}</span>
+                          </p>
+                        )}
+                        {hit.evidence.slideSnippet && (
+                          <p className="discovery-snippet-line">
+                            <span className="snippet-tag">OCR</span>
+                            <span>{hit.evidence.slideSnippet}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="discovery-card-footer">
+                    <div className="discovery-evidence-row">
+                      <span className="evidence-prefix">Evidence:</span>
+                      <span className="evidence-values">{evidenceList}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="discovery-jump-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectResult(hit);
+                      }}
+                    >
+                      <span>Jump to {matchedTime}</span>
+                      <img src={arrowRightSvg} width={12} height={12} alt="" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      {/* Floating Bottom Prompt / Search AI Bar */}
+      <div className="prompt-bar-container" data-node-id="176:957">
+        <form className="prompt-bar-shell" data-node-id="176:958" onSubmit={handleSubmit}>
+          <div className="prompt-bar-icon-wrap">
+            <img src={promptSearchSvg} width={20} height={20} alt="" />
+          </div>
+
           <textarea
             ref={textareaRef}
             rows={1}
-            className="search-bar-input"
-            placeholder="Search by topic, equation, or spoken keyword..."
+            className="prompt-bar-textarea"
+            placeholder="How do I prove a statement?"
             value={inputValue}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
           />
-          <button type="submit" className="search-bar-button" disabled={isSearching}>
+
+          <button
+            type="submit"
+            className="prompt-bar-submit"
+            data-node-id="176:967"
+            disabled={isSearching || !inputValue.trim()}
+          >
             {isSearching ? 'Searching…' : 'Search'}
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 };

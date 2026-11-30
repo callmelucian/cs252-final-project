@@ -121,18 +121,47 @@ def test_cancelled_job_row_that_survives_is_marked_with_reason():
 
 
 @pytest.mark.integration
-def test_ordinary_stage_errors_still_fail_the_job():
+def test_ocr_error_keeps_the_video_searchable_with_what_was_indexed():
+    """Progressive indexing: a failing later stage ends the job as completed_with_errors."""
     video_id, job_id = _make_video_and_job()
 
     class _BrokenOCR(DefaultOCREngine):
         async def process(self, keyframe_image, slide_index=1):
             raise ValueError("ocr exploded")
 
-    with pytest.raises(ValueError):
-        asyncio.run(PipelineOrchestrator(ocr=_BrokenOCR()).run_ingestion_pipeline(video_id=video_id, job_id=job_id))
+    asyncio.run(PipelineOrchestrator(ocr=_BrokenOCR()).run_ingestion_pipeline(video_id=video_id, job_id=job_id))
     db = SessionLocal()
     try:
         job = db.query(JobModel).filter(JobModel.id == job_id).first()
-        assert job.status == "failed" and "ocr exploded" in job.error
+        assert job.status == "completed_with_errors" and "ocr exploded" in job.error
+        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+        assert video.status == "ready"
+        assert "ocr" not in video.indexed_modalities and "asr" in video.indexed_modalities
+        stages = {st.stage: st for st in job.stages}
+        assert stages["ocr"].status == "failed" and "ocr exploded" in stages["ocr"].error
+        assert stages["transcribing"].status == "done"
+    finally:
+        db.close()
+
+
+@pytest.mark.integration
+def test_segmentation_errors_still_fail_the_job():
+    """Nothing is searchable before segments exist, so a segmenter error fails the job."""
+    from app.pipeline.ingestion.segmenter import DefaultVisualSegmenter
+
+    video_id, job_id = _make_video_and_job()
+
+    class _BrokenSegmenter(DefaultVisualSegmenter):
+        async def process(self, *args, **kwargs):
+            raise ValueError("segmenter exploded")
+
+    with pytest.raises(ValueError):
+        asyncio.run(PipelineOrchestrator(segmenter=_BrokenSegmenter()).run_ingestion_pipeline(video_id=video_id, job_id=job_id))
+    db = SessionLocal()
+    try:
+        job = db.query(JobModel).filter(JobModel.id == job_id).first()
+        assert job.status == "failed" and "segmenter exploded" in job.error
+        stages = {st.stage: st for st in job.stages}
+        assert stages["segmenting"].status == "failed"
     finally:
         db.close()
