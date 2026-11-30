@@ -257,9 +257,20 @@ def fail_interrupted_jobs(db_factory: Callable[[], Session] = SessionLocal) -> i
             if job.video and job.video.status == "processing":
                 job.video.status = "failed"
                 job.video.updated_at = now
+
+        # No job runs at startup, so a video still "processing" is stale (e.g. left by an
+        # older version that failed the job but not the video): take the latest job's outcome.
+        stale = db.query(VideoModel).filter(VideoModel.status == "processing").all()
+        for video in stale:
+            latest = max(video.jobs, key=lambda j: j.started_at or now, default=None)
+            video.status = "ready" if latest is not None and latest.status == "completed" else "failed"
+            video.updated_at = now
         db.commit()
-        if jobs:
-            logger.warning(f"[Startup] Marked {len(jobs)} interrupted job(s) as failed.")
+        if jobs or stale:
+            logger.warning(
+                f"[Startup] Marked {len(jobs)} interrupted job(s) as failed; "
+                f"resolved {len(stale)} video(s) stuck in 'processing'."
+            )
         return len(jobs)
     finally:
         db.close()

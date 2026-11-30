@@ -58,3 +58,22 @@ def test_fail_interrupted_jobs_on_startup(client):
     assert client.get(f"/api/v1/videos/{video_id}").json()["status"] == "failed"
     # Finished jobs are left alone.
     assert client.get(f"/api/v1/jobs/{done_job_id}").json()["status"] == "completed"
+
+
+def test_startup_resolves_video_stuck_after_failed_job(client):
+    """Data left by older versions: the job failed but the video stayed 'processing'."""
+    video_id = client.post(
+        "/api/v1/videos/upload",
+        files={"file": ("stale.mp4", b"dummy", "video/mp4")},
+    ).json()["video_id"]
+
+    db = SessionLocal()
+    try:
+        db.query(JobModel).filter(JobModel.video_id == video_id).update({"status": "failed"})
+        db.query(VideoModel).filter(VideoModel.id == video_id).update({"status": "processing"})
+        db.commit()
+    finally:
+        db.close()
+
+    fail_interrupted_jobs()
+    assert client.get(f"/api/v1/videos/{video_id}").json()["status"] == "failed"
