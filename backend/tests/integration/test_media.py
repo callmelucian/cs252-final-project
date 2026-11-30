@@ -183,3 +183,14 @@ def test_keyframe_outside_keyframes_dir_is_not_served(client, tmp_path):
 
     res = client.get("/api/v1/media/keyframes/vid_kf_escape/seg_kf_escape.jpg")
     assert res.status_code == 404
+
+
+def test_blocking_media_routes_do_not_run_on_the_event_loop():
+    """Routes that only do blocking work (SQLite, file stat) must be plain functions, so
+    FastAPI runs them in its threadpool instead of on the event loop."""
+    import inspect
+
+    from app.routers import media
+
+    assert not inspect.iscoroutinefunction(media.stream_video)
+    assert not inspect.iscoroutinefunction(media.get_keyframe_thumbnail)

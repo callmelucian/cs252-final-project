@@ -88,7 +88,9 @@ def _keyframe_file(db: Session, video_id: str, segment_id: str) -> Optional[Path
     return None
 
 @router.get("/videos/{video_id}", summary="Stream Video")
-async def stream_video(video_id: str, request: Request, db: Session = Depends(get_db)):
+def stream_video(video_id: str, request: Request, db: Session = Depends(get_db)):
+    # Plain def: the DB lookup and file stat run in a worker thread, not on the event loop
+    # (the browser sends many range requests while a lecture plays).
     video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
     if not video or not video.file_path:
         raise HTTPException(
