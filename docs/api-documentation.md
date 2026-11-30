@@ -703,7 +703,7 @@ Retrieve a segment's slide keyframe image for search hit cards.
 - **Method**: `GET`
 - **Path**: `/media/keyframes/{video_id}/{segment_id}.jpg`
 
-Serves the segment's stored keyframe file (e.g. `KEYFRAMES_DIR/vid_9f8a2c1b/seg_003.jpg`), falling back
+Serves the segment's stored keyframe file (e.g. `KEYFRAMES_DIR/vid_9f8a2c1b/job_4c2e91aa/seg_003.jpg`), falling back
 to `KEYFRAMES_DIR/{video_id}/{segment_id}.jpg`. Only files inside `KEYFRAMES_DIR` are served.
 
 #### Response (`200 OK`)

@@ -60,7 +60,7 @@ def _assert_ingested_in_isolation(video_id: str, job_id: str, check_ocr_source: 
         assert segs, f"video {video_id} has no segments"
         for s in segs:
             # Keyframes must live under this video's own directory.
-            assert Path(s.keyframe_path).parent.name == video_id
+            assert video_id in Path(s.keyframe_path).parts
             # OCR text must come from this video's own keyframe.
             assert not check_ocr_source or video_id in (s.ocr_text or ""), (
                 f"segment {s.segment_index} of {video_id} got OCR text from another video: {s.ocr_text!r}"
@@ -94,7 +94,7 @@ class _FakePaddleEngine:
         try:
             self.calls += 1
             time.sleep(self.delay)  # inference
-            video_id = Path(image).parent.name
+            video_id = next(p for p in Path(image).parts if p.startswith("vid_"))  # keyframes: <video_id>/<job_id>/seg_NNN.jpg
             return [SimpleNamespace(markdown=f"{video_id} slide {Path(image).stem}", json={})]
         finally:
             self.in_use.release()

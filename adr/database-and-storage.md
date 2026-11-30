@@ -73,7 +73,7 @@ Since your system performs semantic and visual search:
 4. **Algorithm Design (Storage & Retrieval Architecture)**:
    - *Ingestion Storage Workflow*:
      1. Video uploaded $\rightarrow$ streamed to `./backend/uploads/{video_id}{.mp4|.mkv|.mov|.webm}`; `videos.file_path` stores the path relative to `UPLOADS_DIR`.
-     2. Preprocessing pipeline extracts keyframe JPEGs $\rightarrow$ saved to `./backend/keyframes/{video_id}/seg_NNN.jpg`; `segments.keyframe_path` stores `{video_id}/seg_NNN.jpg` (relative to `KEYFRAMES_DIR`, so one database works on a Windows host and in Docker).
+     2. Preprocessing pipeline extracts keyframe JPEGs $\rightarrow$ saved to `./backend/keyframes/{video_id}/{job_id}/seg_NNN.jpg` (one folder per run; a reprocess removes the previous run's folder once its segments are replaced); `segments.keyframe_path` stores `{video_id}/{job_id}/seg_NNN.jpg` (relative to `KEYFRAMES_DIR`, so one database works on a Windows host and in Docker).
      3. Metadata, segment timestamps, OCR strings, and ASR transcripts $\rightarrow$ inserted into SQLite (`lecture_nav.db`) via SQLAlchemy.
      4. Vectors normalized and indexed via FAISS $\rightarrow$ written to `./backend/indices/{video_id}/dense.faiss`.
      5. Tokenized text indexed via BM25Plus $\rightarrow$ metadata serialized to `./backend/indices/{video_id}/metadata.json`.

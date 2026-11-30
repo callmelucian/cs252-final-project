@@ -119,7 +119,7 @@ The `docker-compose.yml` mounts host folders under `backend/` to persist files a
 | :--- | :--- | :--- |
 | `backend/data/` | `/app/data` | SQLite database (`lecture_nav.db`), canonical `metadata/` JSON, `logs/` |
 | `backend/uploads/` | `/app/uploads` | Uploaded raw video files |
-| `backend/keyframes/` | `/app/keyframes` | Extracted slide keyframes (`<video_id>/seg_NNN.jpg`) |
+| `backend/keyframes/` | `/app/keyframes` | Extracted slide keyframes (`<video_id>/<job_id>/seg_NNN.jpg`; one folder per ingestion run) |
 | `backend/indices/` | `/app/indices` | Per-video FAISS + BM25 indices |
 | `backend/cache/` | `/app/cache` | PaddleOCR/PaddleX model cache (`PADDLE_PDX_CACHE_HOME=/app/cache/paddlex`), so models are downloaded once |
 | `backend/media/` | `/app/media` | Reserved; not used by the current code |

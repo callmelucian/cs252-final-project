@@ -20,7 +20,7 @@ point to it; the frontend shows it on result cards (`VideoSearchLayout.tsx`).
 - **URL Parameters:**
   - `video_id` (string): e.g. `vid_9f8a2c1b`.
   - `segment_id` (string): the segment's database id, e.g. `seg_4c1d9e2a` (as returned in the API).
-- **Lookup:** the route reads the segment's stored `keyframe_path` (e.g. `vid_9f8a2c1b/seg_003.jpg`,
+- **Lookup:** the route reads the segment's stored `keyframe_path` (e.g. `vid_9f8a2c1b/job_4c2e91aa/seg_003.jpg`,
   relative to `KEYFRAMES_DIR`) and serves that file. If the segment has no stored path it falls back to
   `KEYFRAMES_DIR/<video_id>/<segment_id>.jpg`. Only files inside `KEYFRAMES_DIR` are ever served.
 - **Response Headers:** `Content-Type: image/jpeg`, `Cache-Control: public, max-age=86400`.
@@ -57,7 +57,7 @@ With `USE_REAL_SEGMENTER=1`, `PySceneDetectVisualSegmenter` detects slide bounda
 frame per segment **1 s before the segment end** (so slide animations have settled):
 
 ```bash
-ffmpeg -y -loglevel error -ss <kf_time> -i <video> -frames:v 1 -q:v 2 <KEYFRAMES_DIR>/<video_id>/seg_NNN.jpg
+ffmpeg -y -loglevel error -ss <kf_time> -i <video> -frames:v 1 -q:v 2 <KEYFRAMES_DIR>/<video_id>/<job_id>/seg_NNN.jpg
 ```
 
 Frames are kept at the **source resolution** (no scaling) because OCR and SigLIP2 run on the same

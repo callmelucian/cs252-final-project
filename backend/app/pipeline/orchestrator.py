@@ -387,6 +387,24 @@ def _note_waiting_for_slot(db_factory: Callable[[], Session], job_id: str) -> No
         db.close()
 
 
+def _remove_other_keyframes(keyframe_root: Path, keep: Path) -> None:
+    """Delete a video's keyframes from earlier runs once this job's segments replaced them."""
+    try:
+        entries = list(keyframe_root.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if entry == keep:
+            continue
+        try:
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink()
+        except OSError as exc:
+            logger.warning(f"[Keyframes] Could not remove old keyframe '{entry}': {exc}")
+
+
 class ReindexInProgress(Exception):
     """Another reindex of the same video is still running."""
 
@@ -521,6 +539,11 @@ class PipelineOrchestrator:
         db = db_factory()
         job: Optional[JobModel] = None
         tracker: Optional[StageTracker] = None
+        keyframe_root = KEYFRAMES_DIR / video_id
+        # Each job writes its keyframes to its own folder. On a reprocess the previous run's
+        # segments stay searchable with their own images until this job replaces them.
+        keyframe_dir = keyframe_root / job_id
+        segments_saved = False
         try:
             job = db.query(JobModel).filter(JobModel.id == job_id).first()
             video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
@@ -529,7 +552,6 @@ class PipelineOrchestrator:
                 return
 
             video_path = resolve_stored_path(video.file_path, UPLOADS_DIR) or Path(video.file_path)
-            keyframe_dir = KEYFRAMES_DIR / video_id
             embed_dim = getattr(self.embedder, "dimension", 768)
             logger.info(
                 f"[Ingestion Start] Video: '{video_id}' ({video.title}), Job: '{job_id}', Source: '{video_path.name}'"
@@ -587,6 +609,8 @@ class PipelineOrchestrator:
             video.indexed_modalities = "[]"
             video.ocr_slides_indexed = 0
             db.commit()
+            segments_saved = True
+            _remove_other_keyframes(keyframe_root, keep=keyframe_dir)
             tracker.flush(force=True)
 
             # Stage 2: image vectors -> first searchable index (visual only).
@@ -694,6 +718,9 @@ class PipelineOrchestrator:
 
         except Exception as exc:
             db.rollback()
+            if not segments_saved:
+                # The previous segments (if any) are still in place and use their own images.
+                shutil.rmtree(keyframe_dir, ignore_errors=True)
             if isinstance(exc, IngestionCancelled) or not self._video_exists_safe(db_factory, video_id):
                 # Deleted mid-run (an OCR FileNotFoundError, FK error or stale-row error
                 # after the delete all land here): end quietly instead of crashing.
