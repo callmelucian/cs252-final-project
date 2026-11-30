@@ -20,14 +20,16 @@ class DePlotExtractor(BaseExtractor):
         self,
         model_id: str = "google/deplot",
         device: str = "cuda",
+        offline_mode: bool = False,
     ):
         self.model_id = model_id
         self.device = device
+        self.offline_mode = offline_mode
         self._model = None
         self._processor = None
 
     def _load_engine(self):
-        if self._model is not None:
+        if self._model is not None or self.offline_mode:
             return
 
         try:
@@ -58,6 +60,7 @@ class DePlotExtractor(BaseExtractor):
         if self._model is not None and self._processor is not None:
             md_table = self._generate_table(crop_image)
         else:
+            self.require_mock_allowed(self.model_id)
             md_table = "| Model | Accuracy (%) |\n|---|---|\n| Model A | 75.0 |\n| Model B | 88.5 |\n| Model C | 92.3 |"
 
         clear_cuda_cache()

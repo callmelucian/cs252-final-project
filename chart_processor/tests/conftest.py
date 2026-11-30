@@ -2,6 +2,11 @@
 
 import os
 from pathlib import Path
+
+# The suite runs without VLM weights: let extractors return their built-in sample
+# output (outside tests a missing model raises ExtractionError instead).
+os.environ.setdefault("CHART_PROCESSOR_ALLOW_MOCK", "1")
+
 from typing import List
 import cv2
 import numpy as np

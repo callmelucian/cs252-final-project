@@ -67,6 +67,7 @@ class SmolVLMExtractor(BaseExtractor):
         if self._model is not None and self._processor is not None:
             raw_output = self._generate_response(crop_image)
         else:
+            self.require_mock_allowed(self.model_id)
             raw_output = """
             {
               "figure_type": "diagram",
