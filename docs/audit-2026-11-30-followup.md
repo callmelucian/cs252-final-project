@@ -38,6 +38,36 @@ real data or GPU calibration first.
 | 20 | P3 | ops | Builds are not reproducible: `uv:latest`, unpinned `torch`/`transformers`. | Partly |
 | 21 | P3 | ops | Jobs interrupted at startup are failed globally. This is unsafe with more than one worker or instance. | Doc only |
 
+## Fix status (branch `ccr-38510c97-nr4pgu`)
+
+Each fix is its own commit, and each code fix has a regression test that fails without it.
+After all fixes: backend 271 passed, 15 skipped; `npx tsc --noEmit` and `npm run build` pass.
+Findings 2, 5 and the login note were also checked in Chromium against a running backend.
+
+| # | Status | Commit | What changed |
+|---|---|---|---|
+| 1 | Fixed | `bae6564` | Ingestion has its own thread pool. `INGESTION_MAX_CONCURRENT_JOBS` (default 1) sets how many jobs run at once; the rest wait as `queued`. |
+| 2 | Fixed | `9616d7d` | Opening a lecture loads its segments. Search hits are passed as `matchedEntries`. |
+| 3 | Fixed | `3f7bfbd` | Reindex runs in a worker thread. It returns 409 `JOB_IN_PROGRESS` or `REINDEX_IN_PROGRESS`, and metadata import also refuses to run during a job. |
+| 4 | Partly | `4c24202`, `7e63a00` | The API is published on `127.0.0.1` only, and the login page says sign-in is a demo. **Open:** real authentication (team decision, Part A). |
+| 5 | Fixed | `3f76304` | Failed-upload rows are removed locally, and their reprocess button is disabled. |
+| 6 | Fixed (not browser-tested) | `ac7f788` | At most 3 live job streams; further jobs are polled. Uploads go 2 at a time. |
+| 7 | Fixed | `4dea8af` | One cached index load per video, reloaded when a new version is published. Readers no longer create index folders. |
+| 8 | Fixed | `70dc205` | Keyframes go to `<video_id>/<job_id>/`. Old runs are removed once replaced; a failed run removes its own folder. |
+| 9 | Fixed | `98e6f1a` | `FigureDetail` keeps `subtype`, `title`, `description` and `table_data`. |
+| 10 | Open | – | Needs a team decision and calibration on real models. |
+| 11 | Fixed | `ce56a5b` | The mock verifier names the words it matched instead of describing the image. |
+| 12 | Partly | `fb1d207`, `3f7bfbd` | The stream and reindex routes run in the threadpool. **Open:** the DB work inside search and `StageTracker.flush` still runs on the event loop. |
+| 13 | Fixed | `d26a2d0` | `data` and `*.db` are in `backend/.dockerignore`. |
+| 14 | Fixed | `9616d7d` | Search results are matched to lectures by id only. |
+| 15 | Fixed | `5c200ac` | `listVideos` reads every page. |
+| 16 | Fixed | `5166537` | `onerror` revokes the probe's blob URL. |
+| 17 | Fixed | `1190631` | The keyframe bonus requires an existing file. |
+| 18 | Fixed | `9d3b761` | With a real segmenter, an undecodable upload gets 400 `VIDEO_UNREADABLE`. The mock segmenter still accepts any bytes. |
+| 19 | Open | – | Needs the eval set. |
+| 20 | Partly | `4c24202` | uv is pinned to 0.13.5. **Open:** pinning the ML packages needs a GPU test run. |
+| 21 | Documented | `4c24202` | The Dockerfile and `docs/docker-guide.md` explain why the backend runs a single worker. |
+
 ---
 
 ## P1
