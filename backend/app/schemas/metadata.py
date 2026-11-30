@@ -90,6 +90,9 @@ class CanonicalSegmentSchema(BaseModel):
     end: float
     keyframe: str = ""
     keyframe_hash: str = ""
+    # Full slide text as stored at ingestion. Optional so older exports still import;
+    # when missing, it is rebuilt from the non-formula OCR blocks.
+    ocr_text: Optional[str] = None
     ocr: List[OCRBlockDetail] = Field(default_factory=list)
     figures: List[FigureDetail] = Field(default_factory=list)
     asr_transcript: str = ""
