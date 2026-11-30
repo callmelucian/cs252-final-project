@@ -177,6 +177,8 @@ export const App: React.FC = () => {
     videos.length > 0 ? videos[0] : null
   );
   const [initialSeekSeconds, setInitialSeekSeconds] = useState<number>(0);
+  // Search hits of the open video (shown as "matched moments"); null when opened from the sidebar.
+  const [matchedEntries, setMatchedEntries] = useState<TimestampEntry[] | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Sidebar & Search States
@@ -463,27 +465,29 @@ export const App: React.FC = () => {
       return;
     }
 
-    let targetVideo: VideoItem = {
-      ...video,
-      entries: [],
-    };
+    let targetVideo: VideoItem = video;
 
-    if (!video.durationSecs && !video.isLocalOnly) {
+    if (!video.isLocalOnly) {
+      // Always load the slide segments: the list only holds summaries without them.
       try {
         const details = await videoApi.getVideoDetails(video.id);
         targetVideo = {
-          ...targetVideo,
+          ...video,
+          entries: mapBackendSegmentsToEntries(details.segments || []),
           duration: formatSecondsToTimeString(details.duration),
           durationSecs: details.duration,
           slideCount: details.slide_count,
         };
-        setVideos((prev) => prev.map((v) => (v.id === video.id ? targetVideo : v)));
+        const loaded = targetVideo;
+        setVideos((prev) => prev.map((v) => (v.id === video.id ? { ...v, ...loaded, selected: v.selected } : v)));
       } catch (err) {
         console.warn('Could not fetch video details from backend:', err);
+        showToast(`Could not load the slides of "${video.title}": ${describeApiError(err)}`);
       }
     }
 
     setSelectedVideo(targetVideo);
+    setMatchedEntries(null);
     setInitialSeekSeconds(0);
     setActiveScreen('preview');
     showToast(`Opening preview: ${targetVideo.title}`);
@@ -1002,10 +1006,11 @@ export const App: React.FC = () => {
   };
 
   const handleSelectSearchResult = async (hit: SearchHitItem) => {
-    const target = videos.find((v) => v.id === hit.videoId || v.title === hit.videoTitle);
+    // Match by id only: two lectures can share a title.
+    const target = videos.find((v) => v.id === hit.videoId);
 
     const matchingHitsForThisVideo = searchResults
-      .filter((h) => h.videoId === hit.videoId || h.videoTitle === hit.videoTitle)
+      .filter((h) => h.videoId === hit.videoId)
       .sort((a, b) => a.timestamp - b.timestamp);
 
     const entries: TimestampEntry[] = matchingHitsForThisVideo.map((h) => {
@@ -1029,9 +1034,12 @@ export const App: React.FC = () => {
 
     let durationSecs = target?.durationSecs;
     let durationStr = target?.duration;
-    if (!durationSecs && target) {
+    // All slide segments of the video, for "View all segments" (the hits are passed separately).
+    let allSegments: TimestampEntry[] = target?.entries || [];
+    if (!target?.isLocalOnly && (!durationSecs || allSegments.length === 0)) {
       try {
-        const details = await videoApi.getVideoDetails(target.id);
+        const details = await videoApi.getVideoDetails(hit.videoId);
+        allSegments = mapBackendSegmentsToEntries(details.segments || []);
         if (details.duration) {
           durationSecs = Math.floor(details.duration);
           durationStr = formatSecondsToTimeString(durationSecs);
@@ -1046,14 +1054,14 @@ export const App: React.FC = () => {
     const finalDurationStr = durationStr || formatSecondsToTimeString(finalDurationSecs);
 
     const updatedTarget: VideoItem = target
-      ? { ...target, duration: finalDurationStr, durationSecs: finalDurationSecs, entries }
+      ? { ...target, duration: finalDurationStr, durationSecs: finalDurationSecs, entries: allSegments }
       : {
           id: hit.videoId,
           title: hit.videoTitle,
           duration: finalDurationStr,
           durationSecs: finalDurationSecs,
           selected: true,
-          entries,
+          entries: allSegments,
         };
 
     setVideos((prev) => {
@@ -1064,6 +1072,7 @@ export const App: React.FC = () => {
     });
 
     setSelectedVideo(updatedTarget);
+    setMatchedEntries(entries);
     setInitialSeekSeconds(hit.timestamp);
     setActiveScreen('preview');
     showToast(`Jumped to [${formatSecondsToTimeString(hit.timestamp)}]: ${hit.videoTitle}`);
@@ -1249,6 +1258,7 @@ export const App: React.FC = () => {
       ) : (
         <VideoPreview
           video={selectedVideo}
+          matchedEntries={matchedEntries}
           initialSeekSeconds={initialSeekSeconds}
           onBack={() => setActiveScreen('input')}
           onToast={showToast}
