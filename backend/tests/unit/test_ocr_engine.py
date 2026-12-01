@@ -19,6 +19,9 @@ from app.pipeline.ingestion.ocr import (
     DefaultOCREngine,
     PPStructureV3OCREngine,
     _PPStructureV3Singleton,
+    _build_ppstructure_kwargs,
+    _parse_ppstructure_result,
+    _prepare_ocr_image,
     resolve_ocr_device,
     split_math_markdown,
 )
@@ -202,3 +205,174 @@ def test_orchestrator_env_flag_toggle():
         wrapped = get_default_figures_stage()
         assert isinstance(wrapped, ChartProcessorFigureDetector)
         assert isinstance(wrapped.base, PPStructureV3FigureDetector)
+
+
+def test_prepare_ocr_image_downscales_large_images(tmp_path):
+    import cv2
+    import numpy as np
+
+    big_img = np.zeros((2160, 3840, 3), dtype=np.uint8)
+    big_path = tmp_path / "4k.jpg"
+    cv2.imwrite(str(big_path), big_img)
+
+    resized, w, h = _prepare_ocr_image(big_path, max_side=1280)
+    assert isinstance(resized, np.ndarray)
+    assert max(w, h) == 1280
+    assert (w, h) == (1280, 720)
+
+    small_arr = np.zeros((480, 640, 3), dtype=np.uint8)
+    kept, kw, kh = _prepare_ocr_image(small_arr, max_side=1280)
+    assert (kw, kh) == (640, 480)
+    assert kept is small_arr
+
+
+def test_build_ppstructure_kwargs_table_and_region_flags(monkeypatch):
+    def strict_ctor(
+        text_detection_model_name=None,
+        text_recognition_model_name=None,
+        formula_recognition_model_name=None,
+        use_doc_orientation_classify=True,
+        use_doc_unwarping=True,
+        use_textline_orientation=True,
+        use_seal_recognition=True,
+        use_chart_recognition=True,
+        use_table_recognition=True,
+        use_region_detection=True,
+        device="cpu",
+    ):
+        pass
+
+    monkeypatch.delenv("OCR_TABLE_RECOGNITION", raising=False)
+    monkeypatch.delenv("OCR_REGION_DETECTION", raising=False)
+    kw = _build_ppstructure_kwargs(strict_ctor, "S", "cpu", target_threads=4)
+    assert kw["use_table_recognition"] is False
+    assert kw["use_region_detection"] is False
+    assert "cpu_threads" not in kw  # filtered out because strict_ctor has no cpu_threads
+
+    monkeypatch.setenv("OCR_TABLE_RECOGNITION", "1")
+    kw2 = _build_ppstructure_kwargs(strict_ctor, "S", "cpu", target_threads=4)
+    assert kw2["use_table_recognition"] is True
+
+
+def test_parse_ppstructure_result_nested_v3_schema():
+    from types import SimpleNamespace
+
+    raw_res = SimpleNamespace(
+        markdown={"markdown_texts": "# Linear Models\n\n$$y = X\\beta$$"},
+        json={
+            "res": {
+                "layout_det_res": {
+                    "boxes": [
+                        {"label": "table", "score": 0.91, "coordinate": [100, 200, 900, 600]},
+                        {"label": "chart", "score": 0.88, "coordinate": [100, 620, 900, 950]},
+                    ]
+                },
+                "parsing_res_list": [
+                    {
+                        "block_label": "paragraph_title",
+                        "block_content": "Linear Models",
+                        "block_bbox": [100, 50, 700, 120],
+                    },
+                    {
+                        "block_label": "display_formula",
+                        "block_content": "$$y = X\\beta$$",
+                        "block_bbox": [100, 130, 500, 190],
+                    },
+                ],
+                "table_res_list": [
+                    {
+                        "pred_html": "<table><tr><td>Model</td><td>Acc</td></tr><tr><td>ResNet</td><td>95%</td></tr></table>",
+                        "bbox": [100, 200, 900, 600],
+                    }
+                ],
+            }
+        },
+    )
+    parsed = _parse_ppstructure_result(raw_res, width=1000, height=1000)
+    assert len(parsed["figures"]) == 2
+    assert parsed["figures"][0].type == FigureType.TABLE
+    assert parsed["figures"][0].table_data == "Model Acc\nResNet 95%"
+    assert parsed["figures"][1].type == FigureType.CHART
+    assert len(parsed["blocks"]) == 2
+    assert parsed["blocks"][0].text == "Linear Models"
+    assert parsed["blocks"][0].bbox == [0.1, 0.05, 0.7, 0.12]
+    assert parsed["blocks"][1].is_formula is True
+    assert parsed["blocks"][1].latex == r"y = X\beta"
+
+
+def test_build_ppstructure_kwargs_cpu_vs_gpu_defaults(monkeypatch):
+    def varkw_ctor(**kwargs):
+        pass
+
+    for key in ("OCR_TEXT_TIER", "OCR_LAYOUT_MODEL", "OCR_REC_BATCH_SIZE", "OCR_DET_LIMIT_SIDE_LEN"):
+        monkeypatch.delenv(key, raising=False)
+
+    cpu_kw = _build_ppstructure_kwargs(varkw_ctor, "S", "cpu", target_threads=5)
+    assert cpu_kw["layout_detection_model_name"] == "PP-DocLayout-S"
+    assert cpu_kw["text_detection_model_name"] == "PP-OCRv6_tiny_det"
+    assert cpu_kw["text_recognition_model_name"] == "PP-OCRv6_tiny_rec"
+    assert cpu_kw["text_recognition_batch_size"] == 6
+    assert cpu_kw["text_det_limit_side_len"] == 736
+
+    gpu_kw = _build_ppstructure_kwargs(varkw_ctor, "S", "gpu", target_threads=None)
+    assert gpu_kw["layout_detection_model_name"] == "PP-DocLayout_plus-L"
+    assert gpu_kw["text_detection_model_name"] == "PP-OCRv6_small_det"
+    assert gpu_kw["text_recognition_model_name"] == "PP-OCRv6_small_rec"
+
+
+def test_incremental_diff_ocr_crops_added_bullet_and_rejects_erasure(tmp_path, monkeypatch):
+    import asyncio
+    import cv2
+    import numpy as np
+    from types import SimpleNamespace
+
+    img1_path = tmp_path / "seg_001.jpg"
+    img2_path = tmp_path / "seg_002.jpg"
+    img3_path = tmp_path / "seg_003.jpg"
+
+    base = np.full((720, 1280, 3), 255, dtype=np.uint8)
+    cv2.putText(base, "Header Title", (60, 100), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 0, 0), 4)
+    cv2.imwrite(str(img1_path), base)
+
+    # Slide 2 adds a small bullet at the bottom (~5% pixel change)
+    slide2 = base.copy()
+    cv2.putText(slide2, "New Bullet Point", (60, 620), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (0, 0, 0), 3)
+    cv2.imwrite(str(img2_path), slide2)
+
+    # Slide 3 erases the added bullet (content erased -> should trigger full frame, not incremental)
+    cv2.imwrite(str(img3_path), base)
+
+    seen_shapes = []
+
+    def fake_predict(inp):
+        if isinstance(inp, np.ndarray):
+            seen_shapes.append(inp.shape[:2])
+            return [SimpleNamespace(markdown="New Bullet Point", json={})]
+        seen_shapes.append("full")
+        return [SimpleNamespace(markdown="Header Title", json={})]
+
+    mock_engine = MagicMock()
+    mock_engine.predict.side_effect = fake_predict
+
+    monkeypatch.setenv("OCR_DEVICE", "cpu")
+    monkeypatch.setenv("OCR_FORMULA_MODEL", "S")
+    monkeypatch.setenv("OCR_DIFF_MAX_RATIO", "0.18")
+    _PPStructureV3Singleton._engine = mock_engine
+    _PPStructureV3Singleton._loaded_formula_model = "S"
+    _PPStructureV3Singleton._loaded_device = "cpu"
+    _PPStructureV3Singleton._loaded_text_tier = None
+    _PPStructureV3Singleton._loaded_layout_model = None
+    _PPStructureV3Singleton._cache.clear()
+    _PPStructureV3Singleton._prev_slides.clear()
+
+    ocr = PPStructureV3OCREngine()
+    r1 = asyncio.run(ocr.process(str(img1_path), slide_index=1))
+    r2 = asyncio.run(ocr.process(str(img2_path), slide_index=2))
+    r3 = asyncio.run(ocr.process(str(img3_path), slide_index=3))
+
+    assert "Header Title" in r1.full_text
+    assert "Header Title" in r2.full_text and "New Bullet Point" in r2.full_text
+    assert seen_shapes[0] == "full"
+    assert isinstance(seen_shapes[1], tuple) and seen_shapes[1][0] < 720  # cropped!
+    assert seen_shapes[2] == "full"  # erasure fell back to full-frame OCR
+    assert r3.full_text == "Header Title"
