@@ -96,8 +96,9 @@ def test_plan_reuse_rules(monkeypatch):
     # within 4 bits of the previous one -> reuse (chains back to the slide that was OCR'd)
     assert plan_ocr_reuse([SAME, ONE_BIT_OFF, SAME]) == [None, 0, 0]
     assert plan_ocr_reuse([SAME, FAR, FAR]) == [None, None, 1]
-    # A->B->A: only the previous segment is compared
-    assert plan_ocr_reuse([SAME, FAR, SAME]) == [None, None, None]
+    # A->B->A: non-adjacent identical slides reuse earlier canonical slide
+    assert plan_ocr_reuse([SAME, FAR, SAME]) == [None, None, 0]
+    assert plan_ocr_reuse([SAME, FAR, ONE_BIT_OFF]) == [None, None, 0]
     # mock / missing hashes never match
     assert plan_ocr_reuse(["hash_vid_001", "hash_vid_001", None, None]) == [None, None, None, None]
 

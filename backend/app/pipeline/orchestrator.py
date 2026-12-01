@@ -6,6 +6,7 @@ Conforms to ADR: pipeline-model-io-specification.md.
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import inspect
 from datetime import datetime, timezone
 import json
@@ -15,7 +16,8 @@ from pathlib import Path
 import shutil
 import threading
 import time
-from typing import List, Optional, Callable, Dict, Any, Set
+from typing import List, Optional, Callable, Dict, Any, Set, Tuple
+import weakref
 import numpy as np
 from sqlalchemy.orm import Session
 
@@ -56,10 +58,14 @@ from app.schemas.common import TERMINAL_JOB_STATUSES
 
 
 def get_default_segmenter_stage() -> BaseVisualSegmenter:
-    """Instantiate Segmenter based on USE_REAL_SEGMENTER env flag."""
+    """Instantiate Segmenter based on USE_REAL_SEGMENTER and SEGMENTER_BACKEND env flags."""
     if os.getenv("USE_REAL_SEGMENTER", "0").lower() in ("1", "true", "yes"):
-        from app.pipeline.ingestion.segmenter import PySceneDetectVisualSegmenter
-        return PySceneDetectVisualSegmenter()
+        backend = os.getenv("SEGMENTER_BACKEND", "fast").strip().lower()
+        if backend == "pyscenedetect":
+            from app.pipeline.ingestion.segmenter import PySceneDetectVisualSegmenter
+            return PySceneDetectVisualSegmenter()
+        from app.pipeline.ingestion.segmenter import FastVisualSegmenter
+        return FastVisualSegmenter()
     return DefaultVisualSegmenter()
 
 
@@ -172,25 +178,70 @@ def _ocr_reuse_max_hamming() -> int:
 
 def plan_ocr_reuse(keyframe_hashes: List[Optional[str]], max_bits: Optional[int] = None) -> List[Optional[int]]:
     """
-    For each segment, the index of an earlier segment whose OCR/figure results can be
-    reused (the previous segment, when the two keyframe hashes are within max_bits),
-    else None. Hashes that are not hex dHashes (e.g. mock "hash_vid_001") never match.
+    For each segment, the index of an earlier canonical segment whose OCR/figure results
+    can be reused (closest earlier slide within max_bits Hamming distance, breaking ties
+    toward the most recent), else None. Non-hex hashes (e.g. mock "hash_vid_001") never match.
     """
     limit = _ocr_reuse_max_hamming() if max_bits is None else max_bits
     plan: List[Optional[int]] = [None] * len(keyframe_hashes)
     if limit < 0:
         return plan
-    for i in range(1, len(keyframe_hashes)):
-        prev, cur = keyframe_hashes[i - 1], keyframe_hashes[i]
-        if not prev or not cur:
+    canonical: List[Tuple[int, str]] = []
+    for i, cur in enumerate(keyframe_hashes):
+        if not cur:
             continue
-        try:
-            close = _hamming(prev, cur) <= limit
-        except (ValueError, TypeError):
-            continue
-        if close:
-            plan[i] = plan[i - 1] if plan[i - 1] is not None else i - 1
+        best_idx: Optional[int] = None
+        best_dist = limit + 1
+        for src_idx, prev in reversed(canonical):
+            try:
+                dist = _hamming(prev, cur)
+            except (ValueError, TypeError):
+                continue
+            if dist <= limit and dist < best_dist:
+                best_dist = dist
+                best_idx = src_idx
+                if dist == 0:
+                    break
+        if best_idx is not None:
+            plan[i] = best_idx
+        else:
+            # Verify cur is valid hex before registering as a canonical hash.
+            try:
+                int(cur, 16)
+                canonical.append((i, cur))
+            except (ValueError, TypeError):
+                pass
     return plan
+
+
+_INGESTION_SEMAPHORES: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Tuple[int, asyncio.Semaphore]]" = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _ingestion_max_concurrent() -> int:
+    try:
+        return int(os.getenv("INGESTION_MAX_CONCURRENT", "1"))
+    except ValueError:
+        return 1
+
+
+@asynccontextmanager
+async def _ingestion_slot():
+    """Serialize heavy CPU ingestion jobs when INGESTION_MAX_CONCURRENT > 0 (prevents RAM/CPU thrashing)."""
+    limit = _ingestion_max_concurrent()
+    if limit <= 0:
+        yield
+        return
+    loop = asyncio.get_running_loop()
+    entry = _INGESTION_SEMAPHORES.get(loop)
+    if entry is None or entry[0] != limit:
+        sem = asyncio.Semaphore(limit)
+        _INGESTION_SEMAPHORES[loop] = (limit, sem)
+    else:
+        sem = entry[1]
+    async with sem:
+        yield
 
 
 def segment_formulas(ocr_blocks: Any) -> List[str]:
@@ -397,6 +448,20 @@ class PipelineOrchestrator:
     # -----------------------------------------------------------------------
 
     async def run_ingestion_pipeline(
+        self,
+        video_id: str,
+        job_id: str,
+        db_factory: Callable[[], Session] = SessionLocal,
+    ) -> None:
+        """
+        Progressive ingestion (serialized by INGESTION_MAX_CONCURRENT to prevent CPU/RAM
+        thrashing when multiple uploads arrive at once): the video becomes searchable after
+        each stage, with whatever is indexed so far, and every stage reports live progress.
+        """
+        async with _ingestion_slot():
+            await self._run_ingestion_locked(video_id=video_id, job_id=job_id, db_factory=db_factory)
+
+    async def _run_ingestion_locked(
         self,
         video_id: str,
         job_id: str,
