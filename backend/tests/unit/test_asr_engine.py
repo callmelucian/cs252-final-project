@@ -99,6 +99,7 @@ def test_faster_whisper_mocked_transcription(tmp_path):
         language="en",
         beam_size=1,
         vad_filter=True,
+        condition_on_previous_text=True,
     )
 
 
@@ -132,3 +133,18 @@ def test_default_asr_model_is_distil_for_english_and_small_otherwise(monkeypatch
 
     monkeypatch.setenv("ASR_MODEL", "base.en")
     assert FasterWhisperASREngine(device="cpu")._model_size == "base.en"
+
+
+def test_distil_models_decode_without_previous_text_prompt(monkeypatch):
+    """Distil-Whisper skips passages when prompted with the previous window's text."""
+    from app.pipeline.ingestion.asr import condition_on_previous_text
+
+    monkeypatch.delenv("ASR_CONDITION_ON_PREVIOUS_TEXT", raising=False)
+    assert condition_on_previous_text("distil-small.en") is False
+    assert condition_on_previous_text("small") is True
+    assert condition_on_previous_text("small.en") is True
+
+    monkeypatch.setenv("ASR_CONDITION_ON_PREVIOUS_TEXT", "1")
+    assert condition_on_previous_text("distil-small.en") is True
+    monkeypatch.setenv("ASR_CONDITION_ON_PREVIOUS_TEXT", "0")
+    assert condition_on_previous_text("small") is False
