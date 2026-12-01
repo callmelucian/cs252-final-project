@@ -6,8 +6,11 @@ services:
       args:
         INSTALL_CHART_PROCESSOR: ${INSTALL_CHART_PROCESSOR:-0}
     container_name: lecture_nav_backend
+    # The API has no authentication, so it is published on this machine only. The frontend
+    # reaches it over the Docker network (nginx proxies /api). To open it to the LAN on
+    # purpose, change this to "8000:8000".
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     # Defaults mirror backend/.env.example; override any of them from a root .env file
     # or the shell. Pipeline stages default to the lightweight mock engines (USE_REAL_*=0)
     # so the stack starts without the ML models; set USE_REAL_*=1 for real ingestion.
@@ -35,6 +38,7 @@ services:
       - EMBEDDING_DIM=${EMBEDDING_DIM:-768}
       - HARDWARE_EFFORT=${HARDWARE_EFFORT:-balanced}
       - HARDWARE_CPU_COUNT=${HARDWARE_CPU_COUNT:-}
+      - INGESTION_MAX_CONCURRENT_JOBS=${INGESTION_MAX_CONCURRENT_JOBS:-1}
       # Hugging Face models (SigLIP2, chart extractors) are cached in the persisted cache volume.
       - HF_HOME=/app/cache/huggingface
       # Team chart_processor (mounted below); needs INSTALL_CHART_PROCESSOR=1 at build time.

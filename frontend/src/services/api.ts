@@ -287,12 +287,20 @@ export const videoApi = {
     return res.data;
   },
 
-  // List all uploaded videos
+  // List all uploaded videos (the server returns at most 100 per page, so read every page)
   async listVideos(): Promise<BackendVideoListResponse> {
-    const res = await apiClient.get<BackendVideoListResponse>('/videos', {
-      params: { limit: 100 },
-    });
-    return res.data;
+    const PAGE = 100;
+    const items: BackendVideoListItem[] = [];
+    let total = 0;
+    do {
+      const res = await apiClient.get<BackendVideoListResponse>('/videos', {
+        params: { limit: PAGE, offset: items.length },
+      });
+      total = res.data.total;
+      items.push(...res.data.items);
+      if (res.data.items.length === 0) break; // list shrank while paging
+    } while (items.length < total);
+    return { total, items };
   },
 
   // Get single video details with segments breakdown
@@ -410,6 +418,12 @@ export const videoApi = {
  * stops by itself once the job completes or fails, or when the job is deleted (onGone).
  * Returns a function that stops watching.
  */
+// Browsers open at most 6 HTTP/1.1 connections per site, and every live event stream keeps
+// one busy for the whole job. Past this many streams, further jobs are polled instead, so
+// search, listing and thumbnails still get connections while many lectures are indexing.
+const MAX_LIVE_JOB_STREAMS = 3;
+let liveJobStreams = 0;
+
 export function watchJob(
   jobId: string,
   onUpdate: (status: BackendJobStatusResponse) => void,
@@ -419,10 +433,16 @@ export function watchJob(
   let source: EventSource | null = null;
   let pollTimer: number | undefined;
 
+  const closeStream = () => {
+    if (!source) return;
+    source.close();
+    source = null;
+    liveJobStreams -= 1;
+  };
+
   const stop = () => {
     stopped = true;
-    source?.close();
-    source = null;
+    closeStream();
     if (pollTimer !== undefined) window.clearTimeout(pollTimer);
   };
 
@@ -447,12 +467,13 @@ export function watchJob(
     if (!stopped) pollTimer = window.setTimeout(poll, 2000);
   };
 
-  if (typeof EventSource === 'undefined') {
+  if (typeof EventSource === 'undefined' || liveJobStreams >= MAX_LIVE_JOB_STREAMS) {
     poll();
     return stop;
   }
 
   source = new EventSource(`/api/v1/jobs/${encodeURIComponent(jobId)}/events`);
+  liveJobStreams += 1;
   source.addEventListener('progress', (e) => {
     try {
       handle(JSON.parse((e as MessageEvent).data) as BackendJobStatusResponse);
@@ -467,8 +488,7 @@ export function watchJob(
   source.onerror = () => {
     // Stream broke (proxy, network, server restart): fall back to polling.
     if (stopped) return;
-    source?.close();
-    source = null;
+    closeStream();
     poll();
   };
   return stop;

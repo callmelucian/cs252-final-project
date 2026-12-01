@@ -27,7 +27,7 @@ from app.schemas.video import (
 from app.schemas.common import JobStage, VideoStatus
 from app.services.mock_pipeline import run_mock_pipeline
 from app.services.metadata_extractor import MetadataExtractor
-from app.services.index_state import index_state
+from app.services.index_state import active_job_id, index_state
 
 logger = logging.getLogger("app.services.video_service")
 
@@ -70,6 +70,14 @@ async def _save_upload(file: UploadFile, dest: Path, limit: int) -> int:
         raise
     return written
 
+def _needs_decodable_video() -> bool:
+    """A real slide segmenter has to decode the file; the mock one accepts any bytes (demos, tests)."""
+    from app.pipeline.ingestion.segmenter import DefaultVisualSegmenter
+    from app.pipeline.orchestrator import default_orchestrator
+
+    return not isinstance(default_orchestrator.segmenter, DefaultVisualSegmenter)
+
+
 class VideoService:
     @staticmethod
     async def upload_video(
@@ -108,6 +116,18 @@ class VideoService:
 
         # Stream the upload to disk without blocking the event loop, enforcing the size cap.
         await _save_upload(file, file_path, max_upload_bytes())
+
+        if _needs_decodable_video() and not await asyncio.to_thread(MetadataExtractor.can_decode, file_path):
+            file_path.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "VIDEO_UNREADABLE",
+                    "message": (
+                        f"'{file.filename}' could not be decoded as a video (corrupt file or unsupported codec)."
+                    ),
+                },
+            )
 
         # OpenCV metadata probing is blocking: run it in a worker thread.
         meta = await asyncio.to_thread(MetadataExtractor.extract_stream_metadata, file_path)
@@ -355,15 +375,39 @@ class VideoService:
         return None
 
     @staticmethod
-    async def reindex_video(db: Session, video_id: str) -> ReindexResponse:
-        """Re-embed a video's stored segments and rebuild its FAISS/BM25 indices (no re-ingestion)."""
-        from app.pipeline.orchestrator import default_orchestrator
+    def reindex_video(db: Session, video_id: str) -> ReindexResponse:
+        """Re-embed a video's stored segments and rebuild its FAISS/BM25 indices (no re-ingestion).
 
+        Synchronous on purpose: the router runs it in a worker thread, so embedding every
+        slide (a SigLIP2 forward pass each) does not block the server's event loop.
+        """
+        from app.pipeline.orchestrator import ReindexInProgress, default_orchestrator
+
+        if not db.query(VideoModel.id).filter(VideoModel.id == video_id).first():
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+            )
+        job_id = active_job_id(db, video_id)
+        if job_id:
+            # The running job publishes this video's index itself; a reindex now would race it.
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "JOB_IN_PROGRESS",
+                    "message": f"Video '{video_id}' is being processed (job '{job_id}'); reindex it when the job ends.",
+                },
+            )
         try:
-            result = await default_orchestrator.reindex_video(db=db, video_id=video_id)
+            result = asyncio.run(default_orchestrator.reindex_video(db=db, video_id=video_id))
         except LookupError:
             raise HTTPException(
                 status_code=404,
                 detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+            )
+        except ReindexInProgress:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "REINDEX_IN_PROGRESS", "message": f"Video '{video_id}' is already being reindexed."},
             )
         return ReindexResponse(**result)

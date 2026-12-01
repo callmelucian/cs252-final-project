@@ -14,7 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy standalone uv binary from official Astral distribution
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+# Pinned for reproducible builds; bump deliberately.
+COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /bin/uv
 
 # Application runtime environment variables
 ENV PYTHONPATH=/app
@@ -41,4 +42,7 @@ COPY . /app
 
 EXPOSE 8000
 
+# Keep a single worker process: ingestion jobs run as in-process background tasks, and at
+# startup fail_interrupted_jobs() marks every unfinished job as failed. With --workers > 1
+# (or two backends sharing one database) a restarting worker would fail the others' jobs.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

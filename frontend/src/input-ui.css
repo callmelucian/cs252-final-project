@@ -2041,6 +2041,17 @@
   line-height: 16px;
 }
 
+.login-demo-note {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  line-height: 16px;
+}
+
 .login-submit-btn {
   width: 100%;
   height: 44px;

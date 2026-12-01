@@ -130,7 +130,7 @@ def test_verifier_inspection():
         )
     )
     assert res.is_verified is True
-    assert "VGG-19" in res.reason
+    assert "vgg" in res.reason  # names the matched words; never describes the image
 
 
 def test_worker_thread_offloading():

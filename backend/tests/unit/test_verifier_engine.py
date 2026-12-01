@@ -23,7 +23,7 @@ async def test_default_verifier_regression():
     )
     assert res.is_verified is True
     assert res.adjusted_confidence == 0.92
-    assert "VGG-19" in res.reason
+    assert "comparison" in res.reason and "table" in res.reason  # the words it matched, nothing invented
 
 
 @pytest.mark.anyio
@@ -352,3 +352,32 @@ def test_orchestrator_verifier_env_flag(monkeypatch):
     monkeypatch.setenv("USE_REAL_VERIFIER", "1")
     stage_real = get_default_verifier_stage()
     assert isinstance(stage_real, FastVLMVerifier)
+
+
+@pytest.mark.anyio
+async def test_mock_verifier_reason_does_not_invent_image_content():
+    """The mock verifier compares words only; its reason must not describe the image.
+
+    It used to answer "Keyframe visually depicts ResNet residual skip connections." for any
+    query mentioning resnet, whatever the slide showed, and the UI displayed that.
+    """
+    res = await DefaultVLMVerifier().process(
+        keyframe_image="",
+        raw_prompt="resnet residual connections",
+        ocr_context="Gradient descent with residual error terms",
+    )
+    assert res.is_verified
+    assert "depicts" not in res.reason.lower() and "skip connections" not in res.reason.lower()
+    assert "residual" in res.reason
+
+
+@pytest.mark.anyio
+async def test_perceptual_verifier_keyframe_bonus_needs_an_existing_file(tmp_path):
+    """The +0.10 keyframe bonus used to apply to any non-empty path, even a missing file."""
+    keyframe = tmp_path / "kf.jpg"
+    keyframe.write_bytes(b"\xff\xd8 fake jpeg")
+    args = dict(raw_prompt="gradient descent", ocr_context="gradient descent step size")
+    verifier = PerceptualVisualVerifier()
+    with_file = await verifier.process(keyframe_image=str(keyframe), **args)
+    missing = await verifier.process(keyframe_image=str(tmp_path / "missing.jpg"), **args)
+    assert round(with_file.adjusted_confidence - missing.adjusted_confidence, 4) == 0.10

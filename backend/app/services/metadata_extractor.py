@@ -11,6 +11,26 @@ class MetadataExtractor:
     """
 
     @staticmethod
+    def can_decode(file_path: Union[str, Path]) -> bool:
+        """True when OpenCV can open the file and decode its first frame.
+
+        extract_stream_metadata falls back to default values for unreadable files, so
+        it cannot tell a broken upload from a real video on its own.
+        """
+        cap = None
+        try:
+            cap = cv2.VideoCapture(str(file_path))
+            if not cap.isOpened():
+                return False
+            ok, frame = cap.read()
+            return bool(ok) and frame is not None
+        except Exception:
+            return False
+        finally:
+            if cap is not None:
+                cap.release()
+
+    @staticmethod
     def extract_stream_metadata(file_path: Union[str, Path]) -> VideoStreamMetadata:
         path = Path(file_path)
         if not path.is_file():

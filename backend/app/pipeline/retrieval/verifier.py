@@ -123,7 +123,8 @@ class DefaultVLMVerifier(BaseVLMVerifier):
     """
     Default (mock) visual verifier used when USE_REAL_VERIFIER=0.
     Applies the same zero-overlap out-of-domain rejection as PerceptualVisualVerifier,
-    then approves remaining candidates with a fixed confidence.
+    then approves remaining candidates with a fixed confidence. Its reason names the
+    shared words; it never claims to have seen the image.
     """
 
     async def process(
@@ -137,13 +138,12 @@ class DefaultVLMVerifier(BaseVLMVerifier):
         if rejection is not None:
             return rejection
 
-        reason = f"Verified visual alignment for query '{raw_prompt[:40]}'."
-        if "vgg" in raw_prompt.lower() or "vgg-19" in raw_prompt.lower():
-            reason = "Keyframe visually depicts VGG-19 architectural comparison table."
-        elif "resnet" in raw_prompt.lower():
-            reason = "Keyframe visually depicts ResNet residual skip connections."
-        elif "alexnet" in raw_prompt.lower():
-            reason = "Keyframe visually depicts AlexNet convolutional layers."
+        # Say only what this check did: it compares words, it does not look at the image.
+        matched_words = _overlap_stats(raw_prompt, ocr_context, asr_context)[0]
+        if matched_words:
+            reason = f"Mock check: the slide's text shares '{', '.join(sorted(matched_words)[:3])}' with the query."
+        else:
+            reason = "Mock check: the slide contains the kind of figure the query asks for."
 
         return VLMVerificationRecord(
             is_verified=True,
@@ -171,8 +171,8 @@ class PerceptualVisualVerifier(BaseVLMVerifier):
         # Check keyframe existence
         has_keyframe = False
         if isinstance(keyframe_image, (str, Path)):
-            p = Path(keyframe_image)
-            has_keyframe = p.exists() or len(str(keyframe_image)) > 0
+            # A non-empty path is not enough: the bonus is for a keyframe that exists.
+            has_keyframe = bool(str(keyframe_image)) and Path(keyframe_image).is_file()
         elif isinstance(keyframe_image, bytes):
             has_keyframe = len(keyframe_image) > 0
 

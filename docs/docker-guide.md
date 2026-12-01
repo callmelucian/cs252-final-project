@@ -47,7 +47,11 @@ docker compose version
   - Automatically reverse-proxies `/api/`, `/docs`, and `/openapi.json` to the backend.
 - **Backend Container (`lecture_nav_backend`)**:
   - Python 3.12-slim base image with `ffmpeg`, `libgl1`, and OpenCV system dependencies.
-  - Exposes port `8000`.
+  - Exposes port `8000`, published on `127.0.0.1` only: the API has no authentication, so other
+    machines on the network cannot reach it directly (the frontend proxies `/api` over the Docker network).
+  - Runs a single uvicorn worker on purpose. Ingestion jobs run inside that process, and at startup
+    every unfinished job is marked failed, so more workers (or two backends on one database) would
+    fail each other's jobs.
   - Persists the SQLite database, uploads, keyframes, vector indices and the model cache via host volume mounts.
   - Media paths in SQLite are stored relative to the uploads/keyframes folders, so the same `backend/` data works both from a Windows host run and inside the container.
 
@@ -119,7 +123,7 @@ The `docker-compose.yml` mounts host folders under `backend/` to persist files a
 | :--- | :--- | :--- |
 | `backend/data/` | `/app/data` | SQLite database (`lecture_nav.db`), canonical `metadata/` JSON, `logs/` |
 | `backend/uploads/` | `/app/uploads` | Uploaded raw video files |
-| `backend/keyframes/` | `/app/keyframes` | Extracted slide keyframes (`<video_id>/seg_NNN.jpg`) |
+| `backend/keyframes/` | `/app/keyframes` | Extracted slide keyframes (`<video_id>/<job_id>/seg_NNN.jpg`; one folder per ingestion run) |
 | `backend/indices/` | `/app/indices` | Per-video FAISS + BM25 indices |
 | `backend/cache/` | `/app/cache` | PaddleOCR/PaddleX model cache (`PADDLE_PDX_CACHE_HOME=/app/cache/paddlex`), so models are downloaded once |
 | `backend/media/` | `/app/media` | Reserved; not used by the current code |

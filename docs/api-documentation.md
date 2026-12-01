@@ -127,6 +127,7 @@ The file is streamed to disk; stream metadata (duration, fps, resolution) is rea
 
 #### Errors
 - `400 VIDEO_UNSUPPORTED_FORMAT` — extension not in the allowed list.
+- `400 VIDEO_UNREADABLE` — with a real segmenter (`USE_REAL_SEGMENTER=1`), the file cannot be decoded as a video.
 - `413 VIDEO_TOO_LARGE` — file larger than `MAX_UPLOAD_BYTES` (nothing is stored). Behind nginx, files above 1 GiB are rejected by nginx with a plain 413 first.
 - `404 CORPUS_NOT_FOUND` — `corpus_id` does not exist.
 
@@ -315,7 +316,7 @@ All four live under `/videos/{video_id}/metadata` and return `404 VIDEO_NOT_FOUN
 | `GET /videos/{video_id}/metadata` | Full technical metadata: stream info plus, per segment, OCR blocks (bboxes, formulas), figures, ASR words with timestamps. | `200` `VideoMetadataDetail` |
 | `POST /videos/{video_id}/metadata/extract` | Re-read stream metadata (duration, fps, resolution, frame count, file size) from the stored file with OpenCV and save it. | `200` `VideoStreamMetadata`; `404 FILE_NOT_FOUND` if the file is missing |
 | `GET /videos/{video_id}/metadata/export` | Export the canonical `metadata.json` (schema `1.0.0`: segments with `start`, `end`, `keyframe`, `keyframe_hash`, `ocr`, `figures`, `asr_transcript`, `asr_words`). Also written to `METADATA_DIR/<video_id>.json` after each ingestion. | `200` `CanonicalVideoMetadata` |
-| `POST /videos/{video_id}/metadata/import` | **Admin/dev only.** Replace the video's segments with a canonical `metadata.json` body and rebuild its indices, bypassing ingestion. | `200` `{status, video_id, slide_count, duration, warning, message}`; `403 ADMIN_ENDPOINTS_DISABLED` unless `ENABLE_ADMIN_ENDPOINTS=1` |
+| `POST /videos/{video_id}/metadata/import` | **Admin/dev only.** Replace the video's segments with a canonical `metadata.json` body and rebuild its indices, bypassing ingestion. | `200` `{status, video_id, slide_count, duration, warning, message}`; `403 ADMIN_ENDPOINTS_DISABLED` unless `ENABLE_ADMIN_ENDPOINTS=1`; `409 JOB_IN_PROGRESS` while a job runs |
 
 `VideoStreamMetadata`:
 ```json
@@ -337,6 +338,9 @@ Stages and their `progress_percent`: `queued` 0 → `segmenting` 20 → `transcr
 and ASR run concurrently) → `ocr` 60 (OCR, formulas and figure detection per slide) → `indexing` 95 →
 `completed` 100, or `failed` with `error` set. (`figure_detection` exists in the enum but is no longer
 reported separately.)
+
+The server runs `INGESTION_MAX_CONCURRENT_JOBS` jobs at a time (default 1). Later jobs stay `queued`
+with `detail_message` "Waiting for another lecture to finish indexing." until a slot is free.
 
 #### Response (`200 OK` - In Progress)
 ```json
@@ -550,7 +554,9 @@ to re-run the whole pipeline instead. `backend/scripts/reindex.py` does the same
 }
 ```
 
-`404 VIDEO_NOT_FOUND` for an unknown video.
+`404 VIDEO_NOT_FOUND` for an unknown video. `409 JOB_IN_PROGRESS` while the video has a queued or
+running job (the job rebuilds the index itself). `409 REINDEX_IN_PROGRESS` while another reindex of the
+same video is running. The re-embedding runs in a worker thread, so other requests are served meanwhile.
 
 ---
 
@@ -698,7 +704,7 @@ Retrieve a segment's slide keyframe image for search hit cards.
 - **Method**: `GET`
 - **Path**: `/media/keyframes/{video_id}/{segment_id}.jpg`
 
-Serves the segment's stored keyframe file (e.g. `KEYFRAMES_DIR/vid_9f8a2c1b/seg_003.jpg`), falling back
+Serves the segment's stored keyframe file (e.g. `KEYFRAMES_DIR/vid_9f8a2c1b/job_4c2e91aa/seg_003.jpg`), falling back
 to `KEYFRAMES_DIR/{video_id}/{segment_id}.jpg`. Only files inside `KEYFRAMES_DIR` are served.
 
 #### Response (`200 OK`)
@@ -727,12 +733,15 @@ When a non-2xx status code is returned by the application, the JSON body contain
 | HTTP Status | Error Code (`detail.code`) | Raised by |
 | :--- | :--- | :--- |
 | `400 Bad Request` | `VIDEO_UNSUPPORTED_FORMAT` | Upload with an extension other than `.mp4`, `.mkv`, `.mov`, `.webm`. |
+| `400 Bad Request` | `VIDEO_UNREADABLE` | Upload OpenCV cannot decode (corrupt file, unsupported codec), when a real segmenter is configured (`USE_REAL_SEGMENTER=1`; the mock segmenter accepts any bytes). |
 | `403 Forbidden` | `ADMIN_ENDPOINTS_DISABLED` | `POST /videos/{id}/metadata/import` while `ENABLE_ADMIN_ENDPOINTS` is not `1`. |
 | `404 Not Found` | `VIDEO_NOT_FOUND` | Unknown `video_id` (video, metadata, reindex, delete, stream routes). |
 | `404 Not Found` | `CORPUS_NOT_FOUND` | Upload with an unknown `corpus_id`. |
 | `404 Not Found` | `JOB_NOT_FOUND` | Unknown `job_id`. |
 | `404 Not Found` | `FILE_NOT_FOUND` | The video's file is missing on disk (stream, metadata extract). |
 | `404 Not Found` | `KEYFRAME_NOT_FOUND` | No keyframe image for the given segment. |
+| `409 Conflict` | `JOB_IN_PROGRESS` | Reprocess, reindex or metadata import while the video has a queued or running job. |
+| `409 Conflict` | `REINDEX_IN_PROGRESS` | Reindex while another reindex of the same video is running. |
 | `413 Content Too Large` | `VIDEO_TOO_LARGE` | Upload larger than `MAX_UPLOAD_BYTES`. |
 | `416 Range Not Satisfiable` | `RANGE_NOT_SATISFIABLE` | Unsatisfiable `Range` header on the stream route. |
 

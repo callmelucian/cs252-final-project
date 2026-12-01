@@ -33,6 +33,12 @@ class FigureDetail(BaseModel):
     bbox: List[float] = Field(default_factory=lambda: [0.0, 0.0, 1.0, 1.0])
     dominant_colors: List[str] = Field(default_factory=list)
     confidence: float = 1.0
+    # Filled by chart_processor; title and description are indexed for search, so an
+    # export/import round trip must keep them.
+    subtype: Optional[str] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    table_data: Optional[str] = None
 
 class TimedWordDetail(BaseModel):
     word: str
