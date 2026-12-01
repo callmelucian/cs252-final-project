@@ -26,7 +26,7 @@ logger = logging.getLogger("app.pipeline.orchestrator")
 
 from app.core.database import SessionLocal, KEYFRAMES_DIR, INDICES_DIR, UPLOADS_DIR
 from app.core.paths import resolve_stored_path, to_stored_path
-from app.core.hardware import ThreadBudget, apply_process_wide, thread_budget
+from app.core.hardware import ThreadBudget, apply_process_wide, default_effort, thread_budget
 from app.core.search_index import SearchIndexManager
 from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
 from app.schemas.search import (
@@ -137,6 +137,53 @@ def preload_models(orchestrator: "PipelineOrchestrator") -> bool:
     orchestrator.embedder.load()
     logger.info(f"[Startup] Preloaded SigLIP2 embedder '{orchestrator.embedder.model_name}' in {time.perf_counter() - t0:.1f}s.")
     return True
+
+
+def preload_ingestion_models(orchestrator: "PipelineOrchestrator") -> List[str]:
+    """
+    Load the OCR (PP-StructureV3) and ASR (faster-whisper) models at server start so the
+    first upload does not wait for them (~15-40 s each on CPU). Runs in the background
+    from the app lifespan; a job that starts meanwhile waits on the engines' load locks
+    instead of loading a second copy.
+
+    Models are loaded with the thread budget of the default effort level, which is what
+    a job at that level asks for, so its first use does not reload them. Only real engines
+    are preloaded (USE_REAL_OCR / USE_REAL_ASR); PRELOAD_INGESTION_MODELS=0 turns it off.
+    Returns the names of the stages that were loaded.
+    """
+    if os.getenv("PRELOAD_INGESTION_MODELS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return []
+    budget = thread_budget(default_effort())
+    loaded: List[str] = []
+
+    from app.pipeline.ingestion.ocr import PPStructureV3OCREngine, _PPStructureV3Singleton
+
+    if isinstance(orchestrator.ocr, PPStructureV3OCREngine):
+        t0 = time.perf_counter()
+        try:
+            _PPStructureV3Singleton.get_engine(
+                formula_model=orchestrator.ocr.formula_model,
+                device=orchestrator.ocr.device,
+                cpu_threads=budget.ocr,
+            )
+            loaded.append("ocr")
+            logger.info(f"[Startup] Preloaded PP-StructureV3 OCR in {time.perf_counter() - t0:.1f}s.")
+        except Exception as exc:  # the first job loads it instead
+            logger.warning(f"[Startup] OCR preload failed, will load on first use: {exc}")
+
+    from app.pipeline.ingestion.asr import FasterWhisperASREngine
+
+    if isinstance(orchestrator.asr, FasterWhisperASREngine):
+        t0 = time.perf_counter()
+        try:
+            orchestrator.asr._ensure_model(budget.asr)
+            loaded.append("asr")
+            logger.info(
+                f"[Startup] Preloaded faster-whisper '{orchestrator.asr._model_size}' in {time.perf_counter() - t0:.1f}s."
+            )
+        except Exception as exc:
+            logger.warning(f"[Startup] ASR preload failed, will load on first use: {exc}")
+    return loaded
 
 
 def get_default_verifier_stage() -> BaseVLMVerifier:
