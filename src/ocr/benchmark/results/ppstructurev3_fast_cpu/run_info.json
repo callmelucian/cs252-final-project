@@ -1,0 +1,15 @@
+{
+  "system": "ppstructurev3_fast_cpu",
+  "device": "cpu",
+  "layout_model": "PP-DocLayout_plus-L",
+  "text_tier": "tiny",
+  "ocr_max_side": 1280,
+  "cpu_threads": 5,
+  "load_seconds": 37.3,
+  "peak_rss_mb": 2064,
+  "peak_gpu_mb": null,
+  "cpu": "Intel64 Family 6 Model 142 Stepping 10, GenuineIntel",
+  "cores": 4,
+  "ram_gb": 15.9,
+  "python": "3.12.15"
+}
