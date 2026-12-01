@@ -84,14 +84,14 @@ flowchart LR
 
 ### Module 3: Optical Character Recognition (OCR) & Formula Engine
 * **Implementation Class**: `PPStructureV3OCREngine` (Fallback: `DefaultOCREngine`)
-* **Underlying Model**: PaddleOCR PP-StructureV3 with `PP-DocLayout-S` (CPU) / `PP-DocLayout_plus-L` (CUDA), `PP-OCRv6_tiny_det/rec` (CPU) / `PP-OCRv6_small_det/rec` (CUDA), and `PP-FormulaNet_plus-S` / `-L` (`OCR_FORMULA_MODEL`).
+* **Underlying Model**: PaddleOCR PP-StructureV3 with `PP-DocLayout_plus-L` (`OCR_LAYOUT_MODEL`), `PP-OCRv6_tiny_det/rec` (CPU) / `PP-OCRv6_small_det/rec` (CUDA), and `PP-FormulaNet_plus-S` / `-L` (`OCR_FORMULA_MODEL`).
 * **Input Contract**: `keyframe_image: Union[str, Path, np.ndarray]`
 * **Output Contract**: `OCRResultRecord` (`full_text: str`, `blocks: List[OCRBlockRecord]`); formula blocks carry `is_formula=True` and `latex`.
 
 #### Configuration (set in `_PPStructureV3Singleton`)
 | Parameter | Value | Note |
 | :--- | :--- | :--- |
-| `layout_detection_model_name` | `OCR_LAYOUT_MODEL` (`"PP-DocLayout-S"` on CPU, `"PP-DocLayout_plus-L"` on CUDA) | Lightweight layout model on CPU. |
+| `layout_detection_model_name` | `OCR_LAYOUT_MODEL` (`"PP-DocLayout_plus-L"`) | Accurate layout detection across slides, tables, and formulas (`-M`/`-S` available via env). |
 | `text_detection_model_name` / `text_recognition_model_name` | `PP-OCRv6_{OCR_TEXT_TIER}_{det,rec}` (`tiny` on CPU, `small` on CUDA) | `tiny` is ~4× faster on CPU. |
 | `formula_recognition_model_name` | `"PP-FormulaNet_plus-S"` | `OCR_FORMULA_MODEL=L` selects the large model. |
 | `OCR_MAX_SIDE` / `text_det_limit_side_len` | `1280` / `736` (CPU) | Downscales keyframes in memory before OCR. |
@@ -277,7 +277,7 @@ Candidates below `min_confidence` are dropped. After verification the final conf
 | **M2 ASR** | `beam_size` | `1` | Greedy decoding (`1`) delivers $2.5\times - 3.5\times$ speedup; increase to `5` for beam search decoding. |
 | **M2 ASR** | `vad_filter` | `True` | Silero VAD skips silence and blackboard pauses, accelerating transcription by 25–40%. |
 | **M2 ASR** | `compute_type` | `"float16"` (CUDA) | Half-precision on CUDA ($\sim 1$ GB VRAM); uses `"int8"` quantization when running on CPU. |
-| **M3 OCR** | `OCR_TEXT_TIER` / `OCR_LAYOUT_MODEL` | `"tiny"` / `"PP-DocLayout-S"` (CPU) | Use `"small"` / `"PP-DocLayout_plus-L"` on CUDA GPU. |
+| **M3 OCR** | `OCR_TEXT_TIER` / `OCR_LAYOUT_MODEL` | `"tiny"` / `"PP-DocLayout_plus-L"` (CPU) | Use `"small"` / `"PP-DocLayout_plus-L"` on CUDA GPU. |
 | **M3 OCR** | `OCR_FORMULA_MODEL` | `"S"` | `"L"` for harder formulas (slower). Models: `PP-FormulaNet_plus-S/L`. |
 | **M3 OCR** | `OCR_REUSE_MAX_HAMMING` / `OCR_DIFF_MAX_RATIO` | `4` / `0.18` | Global `dHash64` reuse bits / incremental crop OCR ratio; `0` or negative disables. |
 | **M5 Embedder** | `model_name` | `"google/siglip2-base-patch16-224"` | SigLIP 2, 768-d text + image. Changing the model/dimension requires `/reindex`. |

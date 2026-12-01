@@ -230,6 +230,24 @@ def _norm_bbox(coord: Any, width: int, height: int) -> List[float]:
     return [0.0, 0.0, 1.0, 1.0]
 
 
+def _pixel_rect(coord: Any) -> Optional[Tuple[float, float, float, float]]:
+    """Convert [x1, y1, x2, y2] or 4-point polygon coordinates into (x1, y1, x2, y2)."""
+    if isinstance(coord, (list, tuple)) and len(coord) == 4:
+        if all(isinstance(p, (list, tuple)) and len(p) >= 2 for p in coord):
+            xs = [float(p[0]) for p in coord]
+            ys = [float(p[1]) for p in coord]
+            return (min(xs), min(ys), max(xs), max(ys))
+        x1, y1, x2, y2 = (float(coord[0]), float(coord[1]), float(coord[2]), float(coord[3]))
+        return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
+    return None
+
+
+def _center_in_rect(inner: Tuple[float, float, float, float], outer: Tuple[float, float, float, float]) -> bool:
+    cx = 0.5 * (inner[0] + inner[2])
+    cy = 0.5 * (inner[1] + inner[3])
+    return outer[0] <= cx <= outer[2] and outer[1] <= cy <= outer[3]
+
+
 def _html_table_to_text(html: str) -> str:
     """Flatten HTML table markup into readable row-separated plain text."""
     if not html:
@@ -266,7 +284,8 @@ def _ocr_layout_model(target_device: str) -> str:
     raw = os.getenv("OCR_LAYOUT_MODEL")
     if raw and raw.strip():
         return raw.strip()
-    return "PP-DocLayout-S" if target_device == "cpu" else "PP-DocLayout_plus-L"
+    # Smaller layout models (-S/-M) miss slide body boxes and merge formulas; keep _plus-L on CPU too.
+    return "PP-DocLayout_plus-L"
 
 
 def _ocr_rec_batch_size() -> int:
@@ -395,6 +414,7 @@ def _parse_ppstructure_result(raw_res: Any, width: int, height: int) -> Dict[str
         # 2. PaddleOCR 3.x layout_det_res -> figures
         layout_det = layout_data.get("layout_det_res")
         det_boxes = layout_det.get("boxes") if isinstance(layout_det, dict) else layout_det
+        table_rects: List[Tuple[FigureRecord, Tuple[float, float, float, float]]] = []
         if isinstance(det_boxes, list):
             for item in det_boxes:
                 if not isinstance(item, dict):
@@ -402,18 +422,23 @@ def _parse_ppstructure_result(raw_res: Any, width: int, height: int) -> Dict[str
                 label = str(item.get("label") or "").lower()
                 if label in _FIGURE_LABELS:
                     score = max(0.0, min(1.0, float(item.get("score") or 1.0)))
-                    norm_bbox = _norm_bbox(item.get("coordinate") or item.get("bbox"), width, height)
-                    figures.append(
-                        FigureRecord(
-                            type=LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER),
-                            bbox=norm_bbox,
-                            confidence=score,
-                            dominant_colors=[],
-                            table_data=None,
-                        )
+                    raw_coord = item.get("coordinate") or item.get("bbox")
+                    norm_bbox = _norm_bbox(raw_coord, width, height)
+                    fig = FigureRecord(
+                        type=LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER),
+                        bbox=norm_bbox,
+                        confidence=score,
+                        dominant_colors=[],
+                        table_data=None,
                     )
+                    figures.append(fig)
+                    if label == "table":
+                        rect = _pixel_rect(raw_coord)
+                        if rect is not None:
+                            table_rects.append((fig, rect))
 
         # 3. PaddleOCR 3.x parsing_res_list -> text / formula blocks (and figures if layout_det_res absent)
+        seen_formula_blocks = {b.latex for b in blocks if b.is_formula and b.latex}
         parsing_list = layout_data.get("parsing_res_list")
         if isinstance(parsing_list, list):
             for item in parsing_list:
@@ -421,33 +446,68 @@ def _parse_ppstructure_result(raw_res: Any, width: int, height: int) -> Dict[str
                     continue
                 label = str(item.get("block_label") or item.get("label") or "text").lower()
                 score = max(0.0, min(1.0, float(item.get("score") or 1.0)))
-                norm_bbox = _norm_bbox(item.get("block_bbox") or item.get("coordinate") or item.get("bbox"), width, height)
+                raw_coord = item.get("block_bbox") or item.get("coordinate") or item.get("bbox")
+                norm_bbox = _norm_bbox(raw_coord, width, height)
                 content = str(item.get("block_content") or item.get("text") or "").strip()
 
                 if label in _FIGURE_LABELS and not det_boxes:
-                    figures.append(
-                        FigureRecord(
-                            type=LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER),
-                            bbox=norm_bbox,
-                            confidence=score,
-                            dominant_colors=[],
-                            table_data=_html_table_to_text(content) if label == "table" and "<" in content else (content or None),
-                        )
+                    fig = FigureRecord(
+                        type=LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER),
+                        bbox=norm_bbox,
+                        confidence=score,
+                        dominant_colors=[],
+                        table_data=_html_table_to_text(content) if label == "table" and "<" in content else (content or None),
                     )
+                    figures.append(fig)
+                    if label == "table" and fig.table_data is None:
+                        rect = _pixel_rect(raw_coord)
+                        if rect is not None:
+                            table_rects.append((fig, rect))
                 elif content:
                     is_formula = label in _FORMULA_LABELS
-                    cleaned = _strip_math_delimiters(content) if is_formula else content
-                    if is_formula and cleaned and cleaned not in formulas:
-                        formulas.append(cleaned)
-                    blocks.append(
-                        OCRBlockRecord(
-                            text=cleaned,
-                            bbox=norm_bbox,
-                            confidence=score,
-                            is_formula=is_formula,
-                            latex=cleaned if is_formula else None,
-                        )
-                    )
+                    if is_formula:
+                        cleaned = _strip_math_delimiters(content)
+                        if cleaned:
+                            if cleaned not in formulas:
+                                formulas.append(cleaned)
+                            if cleaned not in seen_formula_blocks:
+                                seen_formula_blocks.add(cleaned)
+                                blocks.append(
+                                    OCRBlockRecord(
+                                        text=cleaned,
+                                        bbox=norm_bbox,
+                                        confidence=score,
+                                        is_formula=True,
+                                        latex=cleaned,
+                                    )
+                                )
+                    else:
+                        # PaddleOCR 3.x often keeps inline/display $...$ inside text blocks; extract both.
+                        plain_content, inline_fms = split_math_markdown(content)
+                        if plain_content:
+                            blocks.append(
+                                OCRBlockRecord(
+                                    text=plain_content,
+                                    bbox=norm_bbox,
+                                    confidence=score,
+                                    is_formula=False,
+                                    latex=None,
+                                )
+                            )
+                        for fm in inline_fms:
+                            if fm not in formulas:
+                                formulas.append(fm)
+                            if fm not in seen_formula_blocks:
+                                seen_formula_blocks.add(fm)
+                                blocks.append(
+                                    OCRBlockRecord(
+                                        text=fm,
+                                        bbox=norm_bbox,
+                                        confidence=score,
+                                        is_formula=True,
+                                        latex=fm,
+                                    )
+                                )
 
         # 4. PaddleOCR 3.x table_res_list (populated when OCR_TABLE_RECOGNITION=1)
         table_list = layout_data.get("table_res_list")
@@ -480,8 +540,49 @@ def _parse_ppstructure_result(raw_res: Any, width: int, height: int) -> Dict[str
                 if missing:
                     full_text = "\n".join(p for p in (full_text, *missing) if p).strip()
 
-        # 5. Fallback to overall_ocr_res (line-level boxes + text) if no blocks extracted yet
+        # 4b. When OCR_TABLE_RECOGNITION=0, harvest already-computed overall_ocr_res lines inside table boxes.
         overall = layout_data.get("overall_ocr_res")
+        if table_rects and not table_list and isinstance(overall, dict):
+            rec_texts = overall.get("rec_texts") or []
+            rec_boxes = overall.get("rec_boxes") or overall.get("dt_polys") or []
+            rec_scores = overall.get("rec_scores") or []
+            matched_by_fig: List[List[Tuple[Tuple[float, float, float, float], str, float]]] = [[] for _ in table_rects]
+            for idx, txt in enumerate(rec_texts):
+                txt_str = str(txt or "").strip()
+                if not txt_str or idx >= len(rec_boxes):
+                    continue
+                line_rect = _pixel_rect(rec_boxes[idx])
+                if line_rect is None:
+                    continue
+                score = max(0.0, min(1.0, float(rec_scores[idx]) if idx < len(rec_scores) else 1.0))
+                for fig_idx, (_, tbl_rect) in enumerate(table_rects):
+                    if _center_in_rect(line_rect, tbl_rect):
+                        matched_by_fig[fig_idx].append((line_rect, txt_str, score))
+                        break
+            added_table_lines: List[str] = []
+            for fig_idx, matches in enumerate(matched_by_fig):
+                if not matches:
+                    continue
+                matches.sort(key=lambda item: (0.5 * (item[0][1] + item[0][3]), item[0][0]))
+                fig_lines = [m[1] for m in matches]
+                fig_obj = table_rects[fig_idx][0]
+                if fig_obj.table_data is None:
+                    fig_obj.table_data = "\n".join(fig_lines)
+                for line_rect, txt_str, score in matches:
+                    if txt_str not in full_text:
+                        added_table_lines.append(txt_str)
+                    blocks.append(
+                        OCRBlockRecord(
+                            text=txt_str,
+                            bbox=_norm_bbox(list(line_rect), width, height),
+                            confidence=score,
+                            is_formula=False,
+                        )
+                    )
+            if added_table_lines:
+                full_text = "\n".join(p for p in (full_text, *added_table_lines) if p).strip()
+
+        # 5. Fallback to overall_ocr_res (line-level boxes + text) if no blocks extracted yet
         if not blocks and isinstance(overall, dict):
             rec_texts = overall.get("rec_texts") or []
             rec_boxes = overall.get("rec_boxes") or overall.get("dt_polys") or []
@@ -509,18 +610,11 @@ def _parse_ppstructure_result(raw_res: Any, width: int, height: int) -> Dict[str
     if not full_text and blocks:
         full_text = "\n".join(b.text for b in blocks if not b.is_formula and b.text).strip()
 
-    # Fallback to page-level blocks if per-line layout boxes were absent
-    if not blocks:
-        if full_text:
-            blocks.append(
-                OCRBlockRecord(
-                    text=full_text,
-                    bbox=[0.0, 0.0, 1.0, 1.0],
-                    confidence=1.0,
-                    is_formula=False,
-                )
-            )
-        for f in formulas:
+    # Preserve formulas extracted from markdown even if layout blocks omitted or inline-wrapped them
+    existing_fms = {b.latex for b in blocks if b.is_formula and b.latex}
+    for f in formulas:
+        if f and f not in existing_fms:
+            existing_fms.add(f)
             blocks.append(
                 OCRBlockRecord(
                     text=f,
@@ -530,6 +624,18 @@ def _parse_ppstructure_result(raw_res: Any, width: int, height: int) -> Dict[str
                     latex=f,
                 )
             )
+
+    # Fallback to page-level blocks if per-line layout boxes were absent
+    if not any(not b.is_formula for b in blocks) and full_text:
+        blocks.insert(
+            0,
+            OCRBlockRecord(
+                text=full_text,
+                bbox=[0.0, 0.0, 1.0, 1.0],
+                confidence=1.0,
+                is_formula=False,
+            ),
+        )
 
     return {
         "full_text": full_text,

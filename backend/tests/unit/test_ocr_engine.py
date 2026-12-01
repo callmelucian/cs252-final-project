@@ -308,7 +308,7 @@ def test_build_ppstructure_kwargs_cpu_vs_gpu_defaults(monkeypatch):
         monkeypatch.delenv(key, raising=False)
 
     cpu_kw = _build_ppstructure_kwargs(varkw_ctor, "S", "cpu", target_threads=5)
-    assert cpu_kw["layout_detection_model_name"] == "PP-DocLayout-S"
+    assert cpu_kw["layout_detection_model_name"] == "PP-DocLayout_plus-L"
     assert cpu_kw["text_detection_model_name"] == "PP-OCRv6_tiny_det"
     assert cpu_kw["text_recognition_model_name"] == "PP-OCRv6_tiny_rec"
     assert cpu_kw["text_recognition_batch_size"] == 6
@@ -376,3 +376,62 @@ def test_incremental_diff_ocr_crops_added_bullet_and_rejects_erasure(tmp_path, m
     assert isinstance(seen_shapes[1], tuple) and seen_shapes[1][0] < 720  # cropped!
     assert seen_shapes[2] == "full"  # erasure fell back to full-frame OCR
     assert r3.full_text == "Header Title"
+
+
+def test_parse_ppstructure_result_extracts_inline_formulas_from_text_blocks():
+    from types import SimpleNamespace
+
+    raw_res = SimpleNamespace(
+        markdown={"markdown_texts": "Example: $C(x,y)=x^4+y^3$"},
+        json={
+            "res": {
+                "parsing_res_list": [
+                    {
+                        "block_label": "text",
+                        "block_content": "Example: $C(x,y)=x^4+y^3$",
+                        "block_bbox": [50, 50, 600, 120],
+                    }
+                ]
+            }
+        },
+    )
+    parsed = _parse_ppstructure_result(raw_res, width=1000, height=1000)
+    assert parsed["formulas"] == ["C(x,y)=x^4+y^3"]
+    formula_blocks = [b for b in parsed["blocks"] if b.is_formula]
+    text_blocks = [b for b in parsed["blocks"] if not b.is_formula]
+    assert len(formula_blocks) == 1
+    assert formula_blocks[0].latex == "C(x,y)=x^4+y^3"
+    assert len(text_blocks) == 1
+    assert text_blocks[0].text == "Example:"
+
+
+def test_parse_ppstructure_result_harvests_table_text_from_overall_ocr():
+    from types import SimpleNamespace
+
+    raw_res = SimpleNamespace(
+        markdown={"markdown_texts": "# Benchmarks"},
+        json={
+            "res": {
+                "layout_det_res": {
+                    "boxes": [
+                        {"label": "table", "score": 0.98, "coordinate": [100, 200, 900, 600]},
+                        {"label": "chart", "score": 0.90, "coordinate": [100, 650, 900, 950]},
+                    ]
+                },
+                "parsing_res_list": [
+                    {"block_label": "paragraph_title", "block_content": "Benchmarks", "block_bbox": [100, 50, 500, 110]}
+                ],
+                "overall_ocr_res": {
+                    "rec_texts": ["Row1", "99%", "AxisTick"],
+                    "rec_boxes": [[150, 250, 250, 280], [400, 250, 480, 280], [150, 700, 220, 730]],
+                    "rec_scores": [0.95, 0.96, 0.90],
+                },
+            }
+        },
+    )
+    parsed = _parse_ppstructure_result(raw_res, width=1000, height=1000)
+    assert "Row1" in parsed["full_text"]
+    assert "99%" in parsed["full_text"]
+    assert "AxisTick" not in parsed["full_text"]  # chart noise excluded
+    assert parsed["figures"][0].type == FigureType.TABLE
+    assert parsed["figures"][0].table_data == "Row1\n99%"
