@@ -1,0 +1,153 @@
+\section{Architecture \& Design Pack (Submission Pack 03)}
+\label{app:arch_pack}
+
+\subsection{Asynchronous Progressive Ingestion Sequence}
+Figure~\ref{fig:seq_ingest} illustrates the non-blocking upload, progressive indexing, SSE streaming, and partial-index search lifecycle.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=2.6cm,
+    actor/.style={rectangle, draw=NavyPrimary, fill=TintBg, rounded corners=2pt, minimum width=1.9cm, minimum height=0.65cm, align=center, font=\sffamily\scriptsize\bfseries},
+    msg/.style={->, >=Stealth, thick, draw=BlueAccent},
+    ret/.style={->, >=Stealth, dashed, thick, draw=TealAccent},
+    lbl/.style={font=\sffamily\tiny, fill=white, inner sep=1.5pt}
+]
+\node[actor] (fe) {React SPA};
+\node[actor, right=1.3cm of fe] (api) {FastAPI Router};
+\node[actor, right=1.3cm of api] (orch) {Orchestrator};
+\node[actor, right=1.3cm of orch] (store) {SQLite / FAISS};
+
+\def\L{8.8}
+\draw[SlateMuted, dashed] (fe.south) -- ++(0,-\L);
+\draw[SlateMuted, dashed] (api.south) -- ++(0,-\L);
+\draw[SlateMuted, dashed] (orch.south) -- ++(0,-\L);
+\draw[SlateMuted, dashed] (store.south) -- ++(0,-\L);
+
+\draw[msg] ($(fe.south)+(0,-0.5)$) -- node[lbl,above] {\texttt{POST /videos/upload}} ($(api.south)+(0,-0.5)$);
+\draw[msg] ($(api.south)+(0,-1.0)$) -- node[lbl,above] {Enqueue + \texttt{effort}} ($(orch.south)+(0,-1.0)$);
+\draw[ret] ($(api.south)+(0,-1.4)$) -- node[lbl,above] {\texttt{202 Accepted (job\_id)}} ($(fe.south)+(0,-1.4)$);
+
+\draw[msg] ($(fe.south)+(0,-2.1)$) -- node[lbl,above] {\texttt{GET /jobs/\{id\}/events} (SSE)} ($(api.south)+(0,-2.1)$);
+\draw[msg] ($(orch.south)+(0,-2.7)$) -- node[lbl,above] {M1 Segmenter $\parallel$ M2 ASR} ($(store.south)+(0,-2.7)$);
+\draw[msg] ($(orch.south)+(0,-3.5)$) -- node[lbl,above] {M5 Visual Publish (\texttt{v=1})} ($(store.south)+(0,-3.5)$);
+\draw[ret] ($(api.south)+(0,-4.0)$) -- node[lbl,above] {SSE: \texttt{visual\_indexing done}} ($(fe.south)+(0,-4.0)$);
+
+\draw[msg] ($(fe.south)+(0,-4.8)$) -- node[lbl,above] {\texttt{POST /search} (partial OK)} ($(api.south)+(0,-4.8)$);
+\draw[ret] ($(api.south)+(0,-5.3)$) -- node[lbl,above] {\texttt{200 OK} (\texttt{partial\_index=true})} ($(fe.south)+(0,-5.3)$);
+
+\draw[msg] ($(orch.south)+(0,-6.2)$) -- node[lbl,above] {M3+M4 OCR/Fig + ASR Align} ($(store.south)+(0,-6.2)$);
+\draw[msg] ($(orch.south)+(0,-7.1)$) -- node[lbl,above] {Final Atomic Swap (\texttt{ready})} ($(store.south)+(0,-7.1)$);
+\draw[ret] ($(api.south)+(0,-7.8)$) -- node[lbl,above] {SSE: \texttt{completed (100\%)}} ($(fe.south)+(0,-7.8)$);
+\end{tikzpicture}
+\caption{Sequence diagram of asynchronous progressive video ingestion, SSE progress streaming, and partial-index search.}
+\label{fig:seq_ingest}
+\end{figure}
+
+\subsection{Relational Entity-Relationship Schema (SQLite WAL)}
+Figure~\ref{fig:er_schema} shows the five relational tables defined in \texttt{backend/app/models/db\_models.py}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    tbl/.style={rectangle, draw=NavyPrimary, fill=white, rounded corners=2pt, align=left, font=\ttfamily\tiny, inner sep=4pt, text width=3.6cm},
+    hdr/.style={fill=NavyPrimary, text=white, font=\sffamily\scriptsize\bfseries},
+    rel/.style={->, >=Stealth, thick, draw=SlateMuted}
+]
+\node[tbl] (corp) {
+    \textbf{\textsf{CORPORA}}\\[2pt]\rule{3.5cm}{0.4pt}\\[2pt]
+    PK id : string(64)\\
+    name : string(255)\\
+    description : text\\
+    created\_at : datetime
+};
+\node[tbl, right=0.9cm of corp] (vid) {
+    \textbf{\textsf{VIDEOS}}\\[2pt]\rule{3.5cm}{0.4pt}\\[2pt]
+    PK id : string(64)\\
+    FK corpus\_id (SET NULL)\\
+    title, filename, file\_path\\
+    duration, fps, frame\_count\\
+    status, slide\_count\\
+    index\_version, indexed\_modalities\\
+    ocr\_slides\_indexed
+};
+\node[tbl, below=0.7cm of vid] (seg) {
+    \textbf{\textsf{SEGMENTS}}\\[2pt]\rule{3.5cm}{0.4pt}\\[2pt]
+    PK id : string(64)\\
+    FK video\_id (CASCADE)\\
+    segment\_index, start\_time, end\_time\\
+    keyframe\_hash, keyframe\_path\\
+    ocr\_text, ocr\_json\\
+    asr\_transcript, asr\_words\_json\\
+    has\_figures, figures\_json
+};
+\node[tbl, right=0.9cm of vid] (job) {
+    \textbf{\textsf{JOBS}}\\[2pt]\rule{3.5cm}{0.4pt}\\[2pt]
+    PK id : string(64)\\
+    FK video\_id (CASCADE)\\
+    effort : string(16)\\
+    status, progress\_percent\\
+    detail\_message, error\\
+    started\_at, finished\_at
+};
+\node[tbl, below=0.7cm of job] (stage) {
+    \textbf{\textsf{JOB\_STAGES}}\\[2pt]\rule{3.5cm}{0.4pt}\\[2pt]
+    PK FK job\_id (CASCADE)\\
+    PK stage : string(32)\\
+    position, status\\
+    done, total, unit\\
+    message, error
+};
+
+\draw[rel] (corp.east) -- node[above, font=\sffamily\tiny] {1:N} (vid.west);
+\draw[rel] (vid.south) -- node[right, font=\sffamily\tiny] {1:N} (seg.north);
+\draw[rel] (vid.east) -- node[above, font=\sffamily\tiny] {1:N} (job.west);
+\draw[rel] (job.south) -- node[right, font=\sffamily\tiny] {1:N} (stage.north);
+\end{tikzpicture}
+\caption{SQLite relational schema supporting corpus folders, progressive index versioning, multimodal segments, and stage-level job tracking.}
+\label{fig:er_schema}
+\end{figure}
+
+\subsection{REST API Endpoint Contract Summary (\texttt{/api/v1})}
+\begin{table}[H]
+\centering
+\caption{Core FastAPI REST and SSE endpoints exposed under \texttt{/api/v1}.}
+\label{tab:api_contracts}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l l Y l@{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Purpose \& Payload Highlights} & \textbf{Status} \\
+\midrule
+\texttt{POST} & \texttt{/videos/upload} & Multipart upload + optional \texttt{corpus\_id}, \texttt{effort}; returns \texttt{video\_id, job\_id}. & \texttt{202} \\
+\texttt{GET} & \texttt{/videos} & Paginated lecture list with \texttt{latest\_job} and \texttt{index\_state}. & \texttt{200} \\
+\texttt{GET/PATCH/DEL} & \texttt{/videos/\{id\}} & Fetch segments, rename/move video, or delete + cancel active ingestion. & \texttt{200/204} \\
+\texttt{POST} & \texttt{/videos/\{id\}/reprocess|reindex} & Full pipeline re-run (with effort) or vector/BM25 index rebuild. & \texttt{202} \\
+\texttt{GET/POST/PATCH/DEL} & \texttt{/corpora[...]} & Folder CRUD plus \texttt{POST /corpora/\{id\}/merge}. & \texttt{200/201} \\
+\texttt{GET} & \texttt{/jobs/\{id\}} & Job status, overall percentage, and per-stage \texttt{JobStage[]} progress. & \texttt{200} \\
+\texttt{GET} & \texttt{/jobs/\{id\}/events} & Server-Sent Events (SSE) stream emitting live stage progress updates. & \texttt{200} \\
+\texttt{POST} & \texttt{/search} & Multimodal search across \texttt{video}, \texttt{videos}, or \texttt{corpus} targets. & \texttt{200} \\
+\texttt{GET} & \texttt{/media/videos/\{id\}} & Byte-range streaming (\texttt{Accept-Ranges: bytes}, \texttt{206} / \texttt{416}). & \texttt{206} \\
+\texttt{GET} & \texttt{/media/keyframes/\{vid\}/\{seg\}.jpg} & Serve extracted JPEG keyframe with 1-day cache headers. & \texttt{200} \\
+\texttt{GET} & \texttt{/system/info|hardware} & Active engines (real vs.\ mock), storage stats, CPU thread budgets. & \texttt{200} \\
+\texttt{POST} & \texttt{/metadata/export|import} & Canonical \texttt{metadata.json} interchange (import gated by admin env flag). & \texttt{200} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Key Pydantic Interface Contracts}
+\begin{lstlisting}[language=Python]
+class SegmentRecord(BaseModel):
+    index: int            # >= 1
+    start_time: float     # >= 0.0 (seconds)
+    end_time: float       # >= start_time (seconds)
+    keyframe_path: str    # relative to KEYFRAMES_DIR
+    keyframe_hash: str    # 64-bit dHash hex string
+
+class QuerySchema(BaseModel):
+    raw_prompt: str
+    topic: str                            # prompt minus parsed constraints
+    on_screen_text: Optional[str] = None  # quoted exact phrase
+    figure_type: Optional[FigureType] = None
+    temporal: Optional[str] = None        # "first half" | "second half"
+\end{lstlisting}

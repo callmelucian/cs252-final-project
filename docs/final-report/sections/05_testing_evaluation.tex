@@ -1,0 +1,126 @@
+\section{Testing, Evaluation, and Error Analysis}
+\label{sec:evaluation}
+
+Per CSC10014 Requirement R8, we evaluated the system across component benchmarks, live end-to-end browser QA audits, and a three-tier automated regression suite.
+
+\subsection{OCR \& Formula Benchmark (300 Images, OmniDocBench)}
+We benchmarked three CPU-tier OCR configurations across 50 unique OmniDocBench \texttt{PPT2PDF} slide pages (35 containing mathematical formulas, 15 text-only) and resolution/capture-degraded variants (300 total images evaluated; Figure~\ref{fig:ocr_bench} and Appendix~\ref{app:eval_pack}).
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.46\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    width=\linewidth, height=5.2cm,
+    bar width=9pt,
+    ymin=0, ymax=105,
+    ylabel={\small Score (\%)},
+    symbolic x coords={ppocrv6, ppstruct-S, ppstruct-M},
+    xtick=data,
+    xticklabels={\scriptsize PP-OCRv6, \scriptsize PPStruct-S, \scriptsize PPStruct-M},
+    legend style={at={(0.5,1.03)},anchor=south,legend columns=2,font=\scriptsize,draw=none},
+    nodes near coords,
+    every node near coord/.append style={font=\tiny,rotate=0},
+    enlarge x limits=0.25,
+    grid=major, grid style={dashed,BorderLight}
+]
+\addplot[fill=BlueAccent!80,draw=NavyPrimary] coordinates {(ppocrv6,76.7) (ppstruct-S,85.4) (ppstruct-M,84.8)};
+\addplot[fill=TealAccent!80,draw=TealAccent!80!black] coordinates {(ppocrv6,0.0) (ppstruct-S,63.4) (ppstruct-M,68.7)};
+\legend{BoW F1 (\%), Formula Sim (\%)}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.84\linewidth, height=5.2cm,
+    xlabel={\small Input Resolution},
+    ylabel={\small p50 Latency (s/img)},
+    ymin=0, ymax=26,
+    symbolic x coords={Clean, 1080p, 720p, 480p, 240p},
+    xtick=data,
+    xticklabel style={font=\scriptsize},
+    legend style={at={(0.5,1.03)},anchor=south,font=\scriptsize,draw=none},
+    grid=major, grid style={dashed,BorderLight},
+    axis y line*=left
+]
+\addplot[color=NavyPrimary,mark=*,thick] coordinates {(Clean,21.81) (1080p,9.74) (720p,8.30) (480p,7.95) (240p,7.90)};
+\label{plot:lat}
+\end{axis}
+\begin{axis}[
+    width=0.84\linewidth, height=5.2cm,
+    ymin=50, ymax=98,
+    ylabel={\small BoW F1 / Form.\ Sim (\%)},
+    symbolic x coords={Clean, 1080p, 720p, 480p, 240p},
+    xtick=\empty,
+    axis y line*=right,
+    axis x line=none,
+    legend style={at={(0.5,1.03)},anchor=south,legend columns=2,font=\scriptsize,draw=none}
+]
+\addplot[color=TealAccent,mark=square*,thick,dashed] coordinates {(Clean,85.6) (1080p,85.7) (720p,85.7) (480p,86.0) (240p,85.4)};
+\addplot[color=PurpleCT,mark=triangle*,thick,dotted] coordinates {(Clean,65.5) (1080p,63.2) (720p,65.2) (480p,66.8) (240p,59.4)};
+\legend{BoW F1, Form. Sim}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption{Left: System-level OCR accuracy vs.\ formula similarity on OmniDocBench (\texttt{all} subsets). Right: \texttt{PP-StructureV3} latency vs.\ BoW $\text{F}_1$ and Formula Similarity across five input resolutions.}
+\label{fig:ocr_bench}
+\end{figure}
+
+\subsection{Visual Slide Segmenter Evaluation}
+Evaluating PySceneDetect \texttt{ContentDetector} on 5 human-labeled lecture recordings (3.6\,hours total) confirmed a sharp optimum at $t=8.0$ ($\text{F}_1 = \mathbf{0.91}$, compared to $0.28$ at $t=2.0$ and $0.43$ at $t=27.0$; Figure~\ref{fig:seg_sweep}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.62\textwidth, height=4.4cm,
+    xlabel={\small ContentDetector Threshold $t$},
+    ylabel={\small Slide-Cut $\text{F}_1$ Score},
+    xmin=0, xmax=30, ymin=0, ymax=1.05,
+    xtick={2,8,27},
+    grid=major, grid style={dashed,BorderLight},
+    nodes near coords,
+    every node near coord/.append style={font=\scriptsize,anchor=south}
+]
+\addplot[color=BlueAccent,mark=*,very thick] coordinates {(2,0.28) (8,0.91) (27,0.43)};
+\end{axis}
+\end{tikzpicture}
+\caption{Segmenter $\text{F}_1$ sweep across threshold $t$ on 5 human-labeled lectures (3.6\,h).}
+\label{fig:seg_sweep}
+\end{figure}
+
+\subsection{Live End-to-End QA Audit and Error Analysis (\texttt{LIN101: Typology 1})}
+Following the SigLIP~2 migration, an automated browser QA audit evaluated 5 multimodal queries against a real 11:37 linguistics lecture (\texttt{LIN101: Typology 1}, 14 segments) running live inside Docker (\texttt{SigLIP~2} 768-d FAISS + \texttt{BM25Plus}, \texttt{max\_results=5}, \texttt{min\_confidence=0.40}). \textbf{4 out of 5 queries (80.0\%)} placed the exact target slide at Rank~\#1 with $\sim$1.1\,s average latency (Table~\ref{tab:qa_matrix}).
+
+\begin{table}[H]
+\centering
+\caption{Live QA retrieval results on \texttt{LIN101: Typology 1} (14 slides, SigLIP~2 + BM25Plus).}
+\label{tab:qa_matrix}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l Y l l l l@{}}
+\toprule
+\textbf{\#} & \textbf{Natural-Language Query} & \textbf{Expected} & \textbf{Actual \#1} & \textbf{Conf.} & \textbf{Outcome} \\
+\midrule
+1 & \textit{``world map with red circle showing uncommon sounds''} & Slide 9 (07:26) & Slide 9 (07:26) & 93.25\% & Pass \\
+2 & \textit{``IPA vowel chart triangle with front and back vowels''} & Slide 13 (10:14) & Slide 14 (10:55) & 95.75\% & \textbf{Fail} (Target \#3, 71.51\%) \\
+3 & \textit{``map showing distribution of language tone systems''} & Slide 7 (06:25) & Slide 7 (06:25) & 94.50\% & Pass \\
+4 & \textit{``family tree diagram of Indo-European languages''} & Slide 4 (01:17) & Slide 4 (01:17) & 95.50\% & Pass \\
+5 & \textit{``language families Afro-Asiatic Austronesian Sino-Tibetan''} & Slide 5 (03:57) & Slide 5 (03:57) & 97.00\% & Pass \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Error Taxonomy \& Before/After Remediation:}
+\begin{itemize}
+    \item \textit{Error Class A — Out-of-Domain Confidence Hallucination (Fixed):} Prior to Week~07 fixes, searching \textit{``calculus derivatives''} on \texttt{LIN101} returned 90--96\% confidence. After deploying \texttt{text\_tokenizer.py}, the 4-way relevance gate, \texttt{MIN\_ABSOLUTE\_SCORE = 0.30}, and zero-overlap verifier rejection, out-of-domain queries deterministically return 0 hits (verified by \texttt{test\_search\_out\_of\_domain.py} and \texttt{test\_retrieval\_rejection.py}).
+    \item \textit{Error Class B — Speech Token Dominance / Visual Dilution (Diagnosed in Query~\#2):} Slide~13 contained the visual IPA vowel triangle with only 2 OCR words (\textit{``Vowel systems''}), yielding dense similarity $\approx 0.88$ ($1.76$ scaled) and BM25 $\approx 1.20$ (total $2.96$). Slide~14 contained 140 spoken words repeating \textit{``vowel''}, \textit{``front''}, \textit{``back''}, and \textit{``triangle''}, achieving BM25 $\approx 14.80$ (total $15.70$)---outscoring the correct diagram by $5.3\times$. Resolving this via Min-Max score normalization and $3\times$ OCR term boosting is our top v1.1 priority.
+    \item \textit{Error Class C — Frontend/Data Sync Defects (Fixed):} Eliminated the 768\,s minimum duration clamp (\texttt{11:37} inflated to \texttt{12:48}), hardcoded \texttt{100\%} segment preview confidence, missing timeframe ranges, scrubber point-match lag, and unconfirmed video deletion.
+\end{itemize}
+
+\subsection{Automated Regression Suite Verification}
+Every module and API contract is backed by a three-tier automated test suite under \texttt{backend/tests/} (\texttt{unit/}, \texttt{integration/}, \texttt{e2e/}) running deterministically with mock stages (\texttt{USE\_REAL\_*=0}). Across project iterations, coverage grew from 22 tests (Week~05) $\rightarrow$ 67 tests (Week~06) $\rightarrow$ 98 tests (Week~07) $\rightarrow$ \textbf{238 passed, 10 skipped in 25.80\,s} executed on the current repository state (the 10 skips occur cleanly when optional heavy \texttt{torch} weights are absent in the base test venv, verified alongside 10 test modules in \texttt{chart\_processor/tests/}). Frontend strict TypeScript checking (\texttt{npx tsc --noEmit}) also passed with exit code \texttt{0}.

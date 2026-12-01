@@ -1,0 +1,110 @@
+\section{Problem Definition and Context Analysis}
+\label{sec:problem_context}
+
+\subsection{Motivation and Target Users}
+High-school students, university undergraduates, and self-learners increasingly rely on recorded lectures---ranging from university course captures to MOOCs and multi-part YouTube series---for exam revision and concept lookup. When revisiting a 60-to-90-minute lecture recording (or an entire semester folder of videos), a student typically remembers a specific visual or conceptual cue: a slide title, a bar graph comparing models, a mathematical derivation, or an instructor's verbal explanation. Standard video players expose only a linear time bar and coarse thumbnails. While small thumbnails work well for general entertainment videos, lecture frames look nearly identical at thumbnail scale and require reading fine-grained text, equations, and figure structures to distinguish one slide from another.
+
+Our target users fall into two primary personas:
+\begin{enumerate}
+    \item \textbf{University and High-School Students:} Reviewing course recordings before exams who need to locate a remembered formula, chart, or definition across one or multiple lectures without scrubbing blindly through 30--50 slides per hour.
+    \item \textbf{Self-Learners and Technical Practitioners:} Curating personal folders of uploaded lecture recordings and tutorials (local \texttt{.mp4}/\texttt{.mkv}/\texttt{.mov}/\texttt{.webm} files) who need private, offline-capable search across their own corpora.
+\end{enumerate}
+
+\subsection{Formal Problem Boundary, Scope, and Non-Goals}
+In plain terms, a user provides a lecture video (or folder of videos) and describes a remembered moment in their own words; the system returns the best matching moments so the user can jump directly to them in one click. Formally, following our specification in \texttt{docs/week03-topic-propose/current-project-proposal.md} and the presentation deck:
+
+\begin{ctbox}[NavyPrimary]{Formal Problem Formulation (R1)}
+\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\textbf{Input:} & A single lecture video $V$ or a corpus $\mathcal{C} = \{V_1, \dots, V_m\}$ (uploaded by the user), plus a natural-language prompt $Q$ and optional confidence floor $\tau_{\min}$ (default $0.40$). \\
+\textbf{Output:} & A ranked list of timestamped hits $H = [(V_{k}, t_{\text{start}}, t_{\text{end}}, c, r, \mathcal{M}, \text{snippets}, I_{\text{kf}})]$, each containing video identity, span, calibrated confidence $c \in [0, 1)$, human-readable reason $r$, matched modalities $\mathcal{M} \subseteq \{\text{OCR}, \text{ASR}, \text{VISUAL}\}$, text snippets, and keyframe thumbnail, or an explicit empty (\textit{``not found''}) response when no segment clears relevance thresholds. \\
+\textbf{Scope:} & English-language lecture videos only. Video files only---timestamps are undefined for static PDF slide decks or standalone image sets. \\
+\textbf{Goal:} & High retrieval precision on slide text, speech, and visual figures, with sub-2\,s online search latency and bounded offline preprocessing cost.
+\end{tabularx}
+\end{ctbox}
+
+\subsubsection{Representative Use Cases (10 Core Scenarios)}
+Table~\ref{tab:use_cases} summarizes ten representative user scenarios spanning every prompt category and system capability.
+
+\begin{table}[H]
+\centering
+\caption{Representative use cases defining the system boundary (R1).}
+\label{tab:use_cases}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}p{1.2cm} p{2.8cm} Y Y@{}}
+\toprule
+\textbf{ID} & \textbf{Category} & \textbf{Example User Prompt / Action} & \textbf{Expected System Behavior} \\
+\midrule
+UC-01 & Speech-anchored & \textit{``where the lecturer explains tone sandhi''} & Matches ASR speech transcript; tags \texttt{Audio} modality. \\
+UC-02 & Visual-anchored & \textit{``blue triangle with deep learning tasks''} & Matches SigLIP~2 keyframe embedding + visual figure cues. \\
+UC-03 & Quoted on-screen text & \textit{``when `I do not want to pet it' appears''} & Boosts ($\times 1.25$) segments with exact normalized OCR match. \\
+UC-04 & Compound figure + topic & \textit{``bar graph of VGG-19 compared with 6 models''} & Combines topic keywords, \texttt{chart} figure boost ($\times 1.20$), and VLM check. \\
+UC-05 & Formula / LaTeX & \textit{``Schr\"odinger equation derivation with potential''} & Matches OCR/LaTeX tokens (\texttt{PP-FormulaNet\_plus-S}) and \texttt{equation} cues. \\
+UC-06 & Temporal constraint & \textit{``gradient descent example in the second half''} & Filters candidates to segments whose midpoint $\ge \text{duration}/2$. \\
+UC-07 & Multi-video corpus & Search across 5 checked Quantum Physics lectures & Pools lexical/dense candidates across selected videos and ranks globally. \\
+UC-08 & Progressive partial search & Search a newly uploaded video during ASR/OCR & Returns visual SigLIP~2 matches immediately once keyframes index. \\
+UC-09 & Chart interior lookup & \textit{``bar chart of renewable energy growth''} & Searches \texttt{chart\_processor} VLM-extracted chart titles/axes/descriptions. \\
+UC-10 & Out-of-domain guard & \textit{``calculus derivatives''} on a Linguistics video & Relevance gate + verifier reject false positives; returns 0 hits. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Explicit Non-Goals and Constraints}
+To maintain engineering depth within the 10-week CSC10014 arc, we explicitly excluded: (i) Vietnamese or multilingual ASR/OCR models in v1 (though PhoWhisper and SenOCR-Vi were benchmarked in research branches), (ii) live real-time streaming ASR during ongoing broadcasts, (iii) multi-tenant user accounts, billing, and RBAC (the current UI includes a local demo login/guest gate only), (iv) long-turn conversational tutoring or symbolic math solving (MoSCoW \textit{Won't-have}), and (v) custom neural model fine-tuning on proprietary datasets. Hardware constraints assume commodity laptops (CPU-only fallback) or a single consumer GPU (e.g., 4\,GB VRAM NVIDIA RTX~3050 Laptop GPU) with a 1\,GB HTTP upload cap in Nginx.
+
+\subsubsection{Measurable Success Criteria}
+\begin{itemize}
+    \item \textbf{Segmentation Accuracy:} Scene-cut $\text{F}_1 \ge 0.85$ against human-annotated lecture slide transitions.
+    \item \textbf{OCR \& Formula Quality:} Bag-of-Words $\text{F}_1 \ge 80\%$ and LaTeX formula similarity $\ge 60\%$ across clean and video-degraded slides.
+    \item \textbf{Online Search Latency:} $< 2.0$\,s median end-to-end query response (excluding optional cold cloud VLM network latency) after offline indexing completes.
+    \item \textbf{Out-of-Domain Rejection:} $0$ hallucinated high-confidence hits on clearly off-topic queries.
+    \item \textbf{Software Reliability:} Zero unhandled exceptions across unit, integration, and end-to-end regression tests, and strict TypeScript compilation with zero errors.
+\end{itemize}
+
+\subsection{Competitive Context and Empirical Failure Analysis of Existing Tools}
+Before designing our pipeline, we empirically tested existing video retrieval tools on real university and educational lectures (Stanford CS231n, MIT 6.S191, and 3Blue1Brown) to pinpoint why general-purpose approaches fail:
+
+\begin{table}[H]
+\centering
+\caption{Comparison against existing video retrieval systems on lecture recordings.}
+\label{tab:competitors}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}p{2.5cm} Y Y Y@{}}
+\toprule
+\textbf{System} & \textbf{Underlying Mechanism} & \textbf{Observed Failure on Lectures} & \textbf{Availability / Scope Gap} \\
+\midrule
+YouTube \textit{Ask Gemini} & 1\,fps frame sampling + timestamped audio fed to a long-context multimodal LLM (or agentic re-sampling). & Ignores small on-screen phrases (3Blue1Brown \textit{``I do not want to pet it''}); returns wrong bar graph (1:03:07 instead of 12:54); confuses blue pyramid triangle (12:39) with nested rectangles (8:25). & Only available on selected YouTube videos; \textbf{cannot index user-uploaded files}. \\
+Twelve Labs Search & Shot/chunk segmentation (1--10\,s) with 512-d Marengo visual, audio, and transcript embeddings. & Ranks look-alike VGG architecture slide \#1 above the actual bar graph (ranks 2, 5, 9, 25); fails conceptual reasoning on LLM superposition (0/10 top hits correct). & General-purpose embeddings capture surface appearance rather than slide text or chart semantics. \\
+LECTURE4ALL (ACL '25) & Lecture-specific vector database demo over a university video portal. & No reproducible prompt-navigation benchmark or open-world accuracy study. & Research prototype only, not a standalone user-upload application. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.9cm,keepaspectratio]{../week05-presentation/figures/gemini-fail-01.jpeg}
+    \caption{YouTube Ask Gemini misses clear on-screen text (\textit{``I do not want to pet it''}).}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.9cm,keepaspectratio]{../week05-presentation/figures/gemini-fail-02.jpeg}
+    \caption{Ask Gemini returns the wrong bar graph (1:03:07 vs.\ expected 12:54).}
+\end{subfigure}
+\vspace{4pt}
+\begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.9cm,keepaspectratio]{../week05-presentation/figures/twelvelabs-fail-01.jpeg}
+    \caption{Twelve Labs ranks a look-alike text slide \#1 above the VGG-19 bar graph.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.9cm,keepaspectratio]{../week05-presentation/figures/twelvelabs-fail-02.jpeg}
+    \caption{Twelve Labs returns 0/10 correct hits on a conceptual superposition prompt.}
+\end{subfigure}
+\caption{Empirical baseline failure cases documented during problem analysis on 3Blue1Brown and Stanford CS231n lectures.}
+\label{fig:baseline_failures}
+\end{figure}

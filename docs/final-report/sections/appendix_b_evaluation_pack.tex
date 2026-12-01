@@ -1,0 +1,50 @@
+\section{Evaluation Pack (Submission Pack 04)}
+\label{app:eval_pack}
+
+\subsection{Complete OmniDocBench OCR \& Formula Benchmark Results}
+Table~\ref{tab:full_ocr_bench} reproduces the full measured benchmark output from \texttt{src/ocr/benchmark/results/report.md} across 300 evaluated images (50 ground-truth \texttt{PPT2PDF} pages with resolution and video-degraded variants; CER lower is better, BoW $\text{F}_1$ and Formula Similarity higher is better).
+
+\begin{table}[H]
+\centering
+\caption{Complete CPU-tier OCR benchmark across systems, resolutions, and video480 degradation.}
+\label{tab:full_ocr_bench}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l r r r r r r r@{}}
+\toprule
+\textbf{System} & \textbf{Subset} & \textbf{$n$} & \textbf{CER} & \textbf{BoW F1 (\%)} & \textbf{Form.\ Sim (\%)} & \textbf{p50 (s/img)} & \textbf{p95 (s/img)} & \textbf{Peak RAM (MB)} \\
+\midrule
+\texttt{ppocrv6} & all & 100 & 0.76 & 76.7 & 0.0 & 2.71 & 5.18 & 1602 \\
+\texttt{ppocrv6} & clean & 50 & 0.80 & 77.6 & 0.0 & 4.08 & 5.64 & 1602 \\
+\texttt{ppocrv6} & video480 & 50 & 0.72 & 75.9 & 0.0 & 1.79 & 2.64 & 1602 \\
+\midrule
+\texttt{ppstructurev3} & all & 300 & 0.23 & 85.4 & 63.4 & 10.73 & 30.09 & 2811 \\
+\texttt{ppstructurev3} & clean & 50 & 0.24 & 85.6 & 65.5 & 21.81 & 51.47 & 2811 \\
+\texttt{ppstructurev3} & res1080 & 50 & 0.23 & 85.7 & 63.2 & 9.74 & 19.64 & 2811 \\
+\texttt{ppstructurev3} & res720 & 50 & 0.23 & 85.7 & 65.2 & 8.30 & 17.80 & 2811 \\
+\texttt{ppstructurev3} & res480 & 50 & 0.23 & 86.0 & 66.8 & 7.95 & 15.16 & 2811 \\
+\texttt{ppstructurev3} & res240 & 50 & 0.22 & 85.4 & 59.4 & 7.90 & 12.98 & 2811 \\
+\texttt{ppstructurev3} & video480 & 50 & 0.23 & 84.1 & 60.1 & 16.36 & 30.16 & 2811 \\
+\midrule
+\texttt{ppstructurev3\_m} & all & 100 & 0.23 & 84.8 & 68.7 & 20.41 & 72.98 & 2990 \\
+\texttt{ppstructurev3\_m} & clean & 50 & 0.24 & 85.6 & 69.6 & 24.76 & 142.68 & 2990 \\
+\texttt{ppstructurev3\_m} & video480 & 50 & 0.23 & 84.1 & 67.8 & 17.15 & 51.72 & 2990 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Automated Test Suite Verification \& Coverage}
+Live verification executed prior to report finalization confirmed all core checks pass cleanly:
+\begin{itemize}
+    \item \textbf{Backend Suite (\texttt{python -m pytest -q}):} \textbf{238 passed, 10 skipped in 25.80\,s} across 41 test files in \texttt{backend/tests/}:
+    \begin{itemize}
+        \item \textit{Unit Tests (26 files):} Segmenter, ASR, OCR, OCR dHash reuse, \texttt{chart\_processor} figures, SigLIP~2 embedder, formula search, modality/temporal filtering, ranker figure boost, ranker on-screen text boost, relevance gate, retrieval rejection, out-of-domain gate, verifier rounds, progressive stage tracker, partial search, hardware effort budgeting, CORS config, storage paths, startup preload, and orchestrator offloading.
+        \item \textit{Integration Tests (14 files):} Video upload/delete/reindex, corpus CRUD/merge/cascade delete, hardware effort API, job status/SSE, progressive ingestion, cancel-on-delete, media 206/416 range serving, canonical metadata export/import, search, out-of-domain rejection, and concurrent ingestion.
+        \item \textit{End-to-End Tests (1 file):} \texttt{test\_end\_to\_end\_pipeline.py} verifying upload $\rightarrow$ ingestion $\rightarrow$ search $\rightarrow$ media playback.
+    \end{itemize}
+    \item \textbf{Chart Processor Tests:} 10 dedicated unit and integration test modules under \texttt{chart\_processor/tests/} covering YOLO layout, occlusion scoring, temporal median frame curation, JSON cleaning, Qwen-VL extraction, and schema validation.
+    \item \textbf{Frontend Type Check (\texttt{cd frontend \&\& npx tsc --noEmit}):} Exited with code \textbf{0} (strict TypeScript mode enabled, zero type errors).
+\end{itemize}

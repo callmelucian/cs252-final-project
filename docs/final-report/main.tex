@@ -1,0 +1,234 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Segoe UI}
+\setmonofont{Consolas}[Scale=0.88]
+
+\usepackage[margin=2.1cm,headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{xurl}
+\usepackage{hyperref}
+
+% ---- Color Palette ----
+\definecolor{NavyPrimary}{HTML}{1E3A5F}
+\definecolor{BlueAccent}{HTML}{2563EB}
+\definecolor{TealAccent}{HTML}{0D9488}
+\definecolor{PurpleCT}{HTML}{6D28D9}
+\definecolor{SlateMuted}{HTML}{475569}
+\definecolor{TintBg}{HTML}{F1F5F9}
+\definecolor{BorderLight}{HTML}{CBD5E1}
+\definecolor{WarnAmber}{HTML}{B45309}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=NavyPrimary,
+    citecolor=BlueAccent,
+    urlcolor=BlueAccent,
+    pdftitle={CS252 Final Engineering Report - Prompt-Guided Navigation in Lecture Videos},
+    pdfauthor={Group 05 - VNUHCM University of Science (APCS)}
+}
+
+% ---- Typography & Layout ----
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{2em}
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=2pt,topsep=3pt}
+
+\captionsetup{font=small,labelfont={bf,color=NavyPrimary}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\titleformat{\section}
+  {\Large\sffamily\bfseries\color{NavyPrimary}}
+  {\thesection}{0.8em}{}[\vspace{2pt}{\color{BlueAccent}\titlerule[0.8pt]}]
+\titleformat{\subsection}
+  {\large\sffamily\bfseries\color{NavyPrimary}}
+  {\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}
+  {\normalsize\sffamily\bfseries\color{SlateMuted}}
+  {\thesubsubsection}{0.5em}{}
+
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{7pt}{3pt}
+
+% ---- Header & Footer ----
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{SlateMuted}CS252 (CSC10014) $\cdot$ Prompt-Guided Navigation in Lecture Videos}
+\fancyhead[R]{\small\sffamily\color{SlateMuted}Group 05}
+\fancyfoot[C]{\small\sffamily\color{SlateMuted}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% ---- Callout Box ----
+\newtcolorbox{ctbox}[2][NavyPrimary]{
+  colback=TintBg,
+  colframe=#1,
+  boxrule=0.8pt,
+  arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries\small,
+  title=#2
+}
+
+% ---- Code Listing Style ----
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{TintBg},
+  frame=single,
+  rulecolor=\color{BorderLight},
+  breaklines=true,
+  columns=fullflexible
+}
+
+\begin{document}
+
+% ============================================================================
+% COVER PAGE
+% ============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{0.4cm}
+{\sffamily\bfseries\large\color{SlateMuted}
+VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY\\
+UNIVERSITY OF SCIENCE --- FACULTY OF INFORMATION TECHNOLOGY\\
+ADVANCED PROGRAM IN COMPUTER SCIENCE (APCS)
+\par}
+\vspace{0.8cm}
+{\color{BlueAccent}\rule{\textwidth}{1.5pt}}\par
+\vspace{0.5cm}
+{\sffamily\bfseries\color{NavyPrimary}\large CSC10014 / CS252 --- COMPUTATIONAL THINKING\par}
+\vspace{0.25cm}
+{\sffamily\bfseries\Huge\color{NavyPrimary} Prompt-Guided Navigation in\\Lecture Videos\par}
+\vspace{0.3cm}
+{\sffamily\large\color{SlateMuted} Final Engineering Report, Design Pack, Evaluation \& Team Logbook\par}
+\vspace{0.5cm}
+{\color{BlueAccent}\rule{\textwidth}{1.5pt}}\par
+
+\vspace{0.7cm}
+\begin{ctbox}[NavyPrimary]{Submission Overview}
+\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\textbf{Group:} & Group 05 (7 Members) \\
+\textbf{Repository:} & \url{https://github.com/callmelucian/cs252-final-project} \\
+\textbf{Technology Stack:} & Python 3.12 / FastAPI, SQLite (WAL), FAISS, BM25Plus, React 19 / TypeScript, Docker Compose \\
+\textbf{ML \& AI Components:} & PySceneDetect, faster-whisper, PaddleOCR PP-StructureV3, Google SigLIP~2, YOLOv8n (\texttt{chart\_processor}), Gemini Flash Ladder \\
+\textbf{Submission Date:} & December 2026 \\
+\end{tabularx}
+\end{ctbox}
+
+\vspace{0.8cm}
+{\sffamily\bfseries\large\color{NavyPrimary} Group 05 Members\par}
+\vspace{0.3cm}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+\textbf{Student ID} & \textbf{Full Name} & \textbf{GitHub Handle} & \textbf{Contract Role} \\
+\midrule
+25125027 & Nguyễn Tấn Minh & \texttt{@callmelucian} & Team Leader \\
+25125084 & Trần Gia Huy & \texttt{@FubuGold} & Main System Design \\
+25125050 & Bùi Đỗ Thiên Ân & \texttt{@Gasmask-Chan} & Algorithm \& Logic Developer \\
+25125014 & Nguyễn Đức Huy & \texttt{@SpheraXX} & Front-end Developer \\
+25125048 & Lý Trần Thái & \texttt{@LyTranThai} & Developer \\
+25125056 & Trần Đăng Khoa & \texttt{@trankhoa8581} & Backend Developer \\
+23125054 & Ngô Tấn Đạt & \texttt{@diamondzone1} & Security \& Data \\
+\bottomrule
+\end{tabular}
+
+\vfill
+{\small\sffamily\color{SlateMuted}
+Prepared in accordance with CSC10014 Engineering a Smart Virtual Assistant Guidelines (Packages 01, 03, 04, 05, 07).
+\par}
+\end{titlepage}
+
+% ============================================================================
+% FRONT MATTER: EXECUTIVE SUMMARY & TABLE OF CONTENTS
+% ============================================================================
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\section*{Executive Summary}
+\addcontentsline{toc}{section}{Executive Summary}
+
+Recorded lectures---spanning university courses, MOOCs, and recorded technical talks---pack dense information across two synchronized channels: spoken audio and visual slides containing paragraphs, equations, tables, charts, and diagrams. Standard video players expose only a linear time bar, forcing students to scrub blindly when revising before exams or locating a specific visual explanation. Existing general-purpose video retrieval systems such as YouTube \textit{Ask Gemini} and \textit{Twelve Labs Search} struggle on educational content: they overlook small on-screen phrases, confuse visually similar charts and geometric shapes, rank look-alike slides above the exact diagram requested, and lack support for arbitrary user-uploaded course folders.
+
+This report presents the design, computational thinking (CT) methodology, iterative engineering trade-offs, implementation, and empirical evaluation of our \textbf{Prompt-Guided Lecture Video Navigation System}. Rather than treating a large multimodal LLM as the entire architecture, we apply the core CSC10014 engineering principle---\textit{``AI is one computational component, not the architecture''}---to exploit a structural property of lecture recordings: \textbf{piecewise-constant visual states}. By decomposing videos into discrete slide segments (~30--60 states per hour instead of 3,600 raw 1\,fps frames), our system extracts and aligns speech transcripts (\texttt{faster-whisper}), layout-routed slide text and LaTeX formulas (\texttt{PP-StructureV3}), visual figure detections (enhanced with an opt-in \texttt{chart\_processor} module), and 768-dimensional multimodal embeddings (Google \textbf{SigLIP 2}) into a persistent dual index (\textbf{FAISS} \texttt{IndexFlatIP} + \textbf{BM25Plus} over \textbf{SQLite WAL}).
+
+At query time, a deterministic rule-based intent parser decomposes natural-language prompts into topic terms, quoted on-screen text, figure cues, and temporal constraints; hybrid retrieval fuses lexical and dense similarity scores behind a calibrated content-word relevance gate before invoking a batched Gemini Flash verification ladder (with deterministic offline perceptual fallback). Subsequent engineering iterations introduced \textbf{progressive stage-by-stage atomic indexing} with Server-Sent Events (SSE) so users can search lectures while transcription and OCR are still running, alongside per-job \textbf{CPU hardware effort budgeting}. Empirical validation across a 300-image OmniDocBench OCR/formula benchmark (85.4\% BoW F1, 63.4\% formula similarity, and 2.6$\times$ speedup at 720p), a 3.6-hour human-labeled segmenter sweep ($\text{F}_1 = 0.91$ at $t=8$), a live \texttt{LIN101} end-to-end QA audit (4/5 queries passing at $\sim$1.1\,s latency, exposing visual dilution for v1.1 calibration), and an automated regression suite (\textbf{238 passed, 10 skipped} backend tests and strict TypeScript verification) demonstrates a working, reproducible, and rigorously evaluated intelligent system.
+
+\vspace{0.4cm}
+\tableofcontents
+\clearpage
+
+% ============================================================================
+% MAIN ENGINEERING REPORT BODY (Target: 12--18 Pages)
+% ============================================================================
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{sections/01_problem_context}
+\input{sections/02_ct_methodology}
+\input{sections/03_iterative_ct_tradeoffs}
+\input{sections/04_architecture_implementation}
+\input{sections/05_testing_evaluation}
+\input{sections/06_reliability_limitations_roadmap}
+
+\label{marker:end_main_body}
+
+% ============================================================================
+% APPENDICES (SUBMISSION PACKS 03, 04, 05, 07)
+% ============================================================================
+\clearpage
+\appendix
+\input{sections/appendix_a_architecture_pack}
+\clearpage
+\input{sections/appendix_b_evaluation_pack}
+\clearpage
+\input{sections/appendix_c_failure_risk_pack}
+\clearpage
+\input{sections/appendix_d_logbook_ai_usage}
+
+\clearpage
+\section*{References}
+\addcontentsline{toc}{section}{References}
+\begin{enumerate}[label={[\arabic*]},itemsep=4pt]
+    \item Google AI for Developers. \textit{Gemini API: Video Understanding Documentation}. \url{https://ai.google.dev/gemini-api/docs/video-understanding}.
+    \item Google Gemini. \textit{Agentic Video Understanding} (September 2026). \url{https://howaiworks.ai/blog/google-gemini-agentic-video-2026}.
+    \item Twelve Labs. \textit{Search API \& Marengo Multimodal Embeddings Guide}. \url{https://docs.twelvelabs.io/docs/guides/search}.
+    \item LECTURE4ALL. \textit{Lecture Video Search System} (ACL 2025 System Demonstrations). \url{https://aclanthology.org/2025.acl-demo.59v2.pdf}, \url{https://github.com/uhh-hcds/lecture4all}.
+    \item D.-W. Lee et al. \textit{Lecture Presentations Multimodal (LPM) Dataset}. ICCV 2023. \url{https://github.com/dondongwon/LPMDataset}.
+    \item B. Wei et al. \textit{PreMind: Lecture Video Understanding} (2025). \url{https://arxiv.org/pdf/2503.00162}.
+    \item M. Tschannen et al. \textit{SigLIP 2: Multilingual Vision-Language Encoders with Improved Semantic Understanding, Localization, and Dense Features} (2025). Model: \texttt{google/siglip2-base-patch16-224}.
+    \item PaddlePaddle / PaddleOCR Team. \textit{PP-StructureV3, PP-OCRv6, and PP-FormulaNet\_plus Documentation}. \url{https://github.com/PaddlePaddle/PaddleOCR}.
+    \item OpenAI / SYSTRAN. \textit{faster-whisper: CTranslate2-accelerated Whisper ASR}. \url{https://github.com/SYSTRAN/faster-whisper}.
+    \item B. Castellano. \textit{PySceneDetect ContentDetector}. \url{https://www.scenedetect.com/}.
+    \item OmniDocBench Benchmark. \textit{PPT2PDF Slide \& Formula Evaluation Subset} (50 ground-truth slide pages).
+    \item Group 05 Internal Artifacts: \path{docs/high-level-architecture.md}, \path{docs/pipeline-models-and-hyperparameters.md}, \path{docs/api-documentation.md}, \path{adr/*.md}, \path{src/ocr/benchmark/results/report.md}, and \path{temp/qa-accuracy-report.md}.
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,57 @@
+\section{Team Logbook, Contribution Evidence \& AI Usage (Submission Pack 07)}
+\label{app:logbook}
+
+\subsection{10-Week Project Milestone Timeline}
+\begin{table}[H]
+\centering
+\caption{Weekly milestone progression across Weeks 1--10.}
+\label{tab:timeline}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Weeks} & \textbf{Key Deliverables \& Engineering Milestones} & \textbf{CT \& Verification Artifacts} \\
+\midrule
+W01--W03 & Team contract, initial topic exploration, and Week~3 pivot to \textit{Prompt-Guided Lecture Video Navigation}; failure-case study of Ask Gemini \& Twelve Labs; tech-stack and API ADRs. & \texttt{docs/week03-topic-propose/}, \texttt{adr/tech-stack.md}, \texttt{adr/api-design.md} \\
+W04 & FastAPI + React scaffold; SQLite/FAISS/BM25Plus storage layer; parallel research branches on OCR (OmniDocBench), ASR (\texttt{faster-whisper}), and slide segmentation. & \texttt{adr/backend-architecture.md}, \texttt{adr/database-and-storage.md}, 17 pytest tests \\
+W05 & Modular 10-stage orchestrator; \texttt{PP-StructureV3} OCR/formula integration; \texttt{ndhuy} segmenter integration; resolution \& threshold sweeps; Docker CUDA setup. & \texttt{adr/pipeline-model-io-specification.md}, \texttt{adr/v1-*}, 68 pytest tests \\
+W06 & Week~6 MVP live demo; Nginx 1\,GB upload fix; browser QA audit identifying out-of-domain hallucination and frontend timeline defects. & \texttt{docs/week06-mvp-presentation/}, QA defect list \\
+W07 & Migration to 768-d multimodal \textbf{SigLIP~2} (with 40-word OCR-weighted chunking); relevance gate \& verifier rejection fixes; \texttt{LIN101} QA audit. & \texttt{adr/module-5-siglip2-*}, \texttt{temp/qa-accuracy-report.md}, 98 pytest tests \\
+W08--W10 & Progressive atomic indexing + SSE; per-job hardware effort budgeting; YouTube-style player UX; \texttt{chart\_processor} integration; final engineering report. & \texttt{progress.py}, \texttt{hardware.py}, \texttt{chart\_figures.py}, 238 passing pytest tests, \texttt{tsc} 0 errors \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Member Roles and Observable Repository Evidence}
+Table~\ref{tab:contributions} summarizes each member's contract role alongside observable branch and commit history in the repository. \textit{Note: Non-code contributions---including literature surveys, failure-case collection, human slide annotation, presentation slide design, and QA testing---are not captured by Git commit counts alone; per-member percentage splits are intentionally omitted pending team review.}
+
+\begin{table}[H]
+\centering
+\caption{Team member contract roles and verified repository contribution areas.}
+\label{tab:contributions}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}p{1.7cm} p{2.8cm} p{2.4cm} Y@{}}
+\toprule
+\textbf{Student ID} & \textbf{Member} & \textbf{Contract Role} & \textbf{Observed Branches \& Key Contributions} \\
+\midrule
+25125027 & Nguyễn Tấn Minh & Team Leader & \texttt{main}, \texttt{ocr-dev} (47 commits): project leadership, Week~3--6 proposals/slides, OmniDocBench OCR benchmark \& Kaggle GPU notebook, \texttt{src/ocr/}, image-embedding plan. \\
+25125084 & Trần Gia Huy & Main System Design & \texttt{initial-system} (65 commits + AI-assisted integration): backend FastAPI, SQLite/FAISS/BM25, 10-module orchestrator, SigLIP~2, Docker CUDA, ADRs, pytest suite. \\
+25125050 & Bùi Đỗ Thiên Ân & Algorithm \& Logic Dev & \texttt{initial-system} (22 commits across handles): Figma UI integration, frontend-backend wiring, YouTube-style \texttt{VideoPreview}, speed-drag UX, offline preview fallback. \\
+25125014 & Nguyễn Đức Huy & Front-end Dev & \texttt{origin/ndhuy} (12 commits): H04 slide-pipeline CLI, segmenter $\text{F}_1$ sweep ($t=8$), data-format spec, revised W05 CT presentation deck. \\
+25125048 & Lý Trần Thái & Developer & \texttt{Reasearh\_on\_ASR} (10 commits): ASR benchmarking (\texttt{faster-whisper} vs.\ PhoWhisper), chart de-rendering research, \texttt{lecture\_stt} CLI. \\
+25125056 & Trần Đăng Khoa & Backend Dev & \texttt{origin/tdkhoa} (8 commits): dual-trigger segmentation prototype, ingestion pipeline scaffolding, ASR/OCR wrapper research. \\
+23125054 & Ngô Tấn Đạt & Security \& Data & \texttt{origin/tandat} (2 commits): team contract setup and data/testing support. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{AI Tool Governance \& Verification Protocol}
+In strict adherence to \texttt{AGENT.md} Section~2, every AI-assisted session across the 10-week project was logged in \texttt{ai-usage/} (\texttt{week-02.md}, \texttt{week-04-ocr-branch.md}, \texttt{week-05-ocr-branch.md}, \texttt{week-07.md}, plus per-member logs under \texttt{ai-usage/Gia-Huy/} and \texttt{ai-usage/Thien-An/}) using a standardized academic citation schema recording tool, model, access timestamp, prompt, target files, AI output, and student verification.
+
+Crucially, AI tools acted as engineering assistants under human governance rather than autonomous authorities:
+\begin{itemize}
+    \item \textbf{Human Decision Ownership:} Students selected model choices (SigLIP~2 over text-only MiniLM, \texttt{PP-StructureV3} over \texttt{PP-OCRv6}, PySceneDetect $t=8$ over dual-trigger), calibrated relevance gate thresholds, and authored architecture constraints via ADRs.
+    \item \textbf{Empirical Verification:} Every AI-assisted fix was gated by regression tests written to fail on old behavior (\texttt{pytest} growing from 13 to 238 passing tests), strict TypeScript builds (\texttt{npx tsc --noEmit}), and live Docker browser QA audits.
+    \item \textbf{Academic Integrity:} All quantitative figures reported in this document come directly from executed benchmark scripts (\path{src/ocr/benchmark/results/report.md}), live QA logs (\path{temp/qa-accuracy-report.md}), and verified repository outputs.
+\end{itemize}

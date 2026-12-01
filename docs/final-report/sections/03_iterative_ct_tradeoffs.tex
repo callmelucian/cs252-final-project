@@ -1,0 +1,84 @@
+\section{Iterative Computational Thinking and Engineering Trade-offs}
+\label{sec:iterative_ct}
+
+A core evaluation focus of CSC10014 (40\% rubric weight) is how Computational Thinking guided us through hard engineering obstacles, alternative evaluations, trade-offs, and iterative refinement cycles backed by empirical evidence. Below we document four complete iteration cycles across segmentation, OCR/ASR, multimodal retrieval, and system concurrency.
+
+\subsection{Iteration 1: Slide Segmentation Threshold and OCR Resolution Tuning}
+\textbf{Tough Problem:} How do we extract discrete slide transitions without missing subtle bullet/diagram updates or exploding downstream OCR runtime?
+
+\textbf{Evaluated Alternatives:}
+\begin{enumerate}
+    \item \textit{Uniform 1\,fps Frame Sampling:} Simple, zero-tuning baseline, but generates 3,600 frames per lecture hour ($\sim$60$\times$ redundant OCR inference). Rejected for prohibitive CPU cost.
+    \item \textit{Dual-Trigger Segmenter (\texttt{origin/tdkhoa} branch):} Triggered cuts using both perceptual hash difference and ASR speech pauses. Rejected because lecturers frequently pause mid-slide while writing or thinking, creating false-positive micro-segments.
+    \item \textit{PySceneDetect \texttt{ContentDetector} (\texttt{origin/ndhuy} branch):} Measures frame-to-frame HSV content delta at decimated \texttt{sample\_fps = 2.0} with \texttt{min\_scene\_len = 2.0}\,s and trailing keyframe capture ($1$\,s before segment end, when all slide animations have settled). Selected.
+\end{enumerate}
+
+\textbf{Iterative Parameter Tuning (Inductive \& Abductive CT):} Using 5 human-labeled lecture videos totaling 3.6\,hours, we swept the detection threshold $t$. At the literature-suggested $t=2$, over-segmentation dropped $\text{F}_1$ to \textbf{0.28}; raising to $t=27$ missed subtle slide edits ($\text{F}_1 = \mathbf{0.43}$). The sweep peaked cleanly at \textbf{$t=8$ ($\text{F}_1 = 0.91$)}. During testing on 22 videos, anomalous short-segment outputs led to \textit{abductive root-cause debugging}, uncovering an unapplied 2\,s minimum-duration filter and demonstrating that $t=8$ is an inductive rule specific to slide lectures (on camera+screencast videos, $t=8$ produced 688 vs.\ 3 cuts).
+
+In a parallel inductive experiment (\texttt{src/ocr/benchmark/}), we evaluated \texttt{PP-StructureV3} across five input resolutions on 50 OmniDocBench slide pages (Figure~\ref{fig:res_ablation}). Accuracy remained essentially flat from Original ($\sim$1500p) down to 720p and 480p (BoW $\text{F}_1$: $85.6\%$ clean vs.\ $85.7\%$ at 720p; Formula similarity: $65.5\%$ clean vs.\ $65.2\%$ at 720p), while median latency dropped \textbf{2.6$\times$} from \textbf{21.81\,s/img} to \textbf{8.30\,s/img} at 720p (and \textbf{7.95\,s/img} at 480p). At 240p, tiny superscripts and subscripts degraded formula similarity to $59.4\%$, identifying \textbf{720p} as the Pareto-optimal operational ceiling.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../week05-presentation/figures/res_Original.png}
+    \caption{Original ($\sim$1500p): p50 = 21.81\,s/img, Form.\ sim = 65.5\%.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../week05-presentation/figures/res_720p.png}
+    \caption{720p (Selected target): p50 = 8.30\,s/img, Form.\ sim = 65.2\%.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{../week05-presentation/figures/res_240p.png}
+    \caption{240p (Too blurry): Form.\ sim drops to 59.4\%.}
+\end{subfigure}
+\caption{Visual comparison of mathematical formula legibility (\texttt{odb\_formula\_001}) across tested resolutions.}
+\label{fig:res_ablation}
+\end{figure}
+
+\subsection{Iteration 2: OCR Formula Routing and ASR Weighted Model Selection}
+\textbf{Tough Problem:} Standard OCR runs fast on CPU, but completely fails on mathematical lecture slides; conversely, large Vision-Language OCR models require multi-GPU infrastructure.
+
+\textbf{Iterative Trade-off Analysis:} In our 300-image benchmark (\texttt{src/ocr/benchmark/results/report.md}), text-only \texttt{PP-OCRv6\_small} achieved $76.7\%$ BoW $\text{F}_1$ in $2.71$\,s/img (1,602\,MB RAM), but scored \textbf{0.0\% formula similarity} because equations were flattened into broken plain text (CER $0.76$). Switching to \texttt{PP-StructureV3} with layout-routed \texttt{PP-FormulaNet\_plus-S} raised BoW $\text{F}_1$ to \textbf{85.4\%}, lowered CER to \textbf{0.23}, and achieved \textbf{63.4\% formula similarity} ($10.73$\,s/img p50, 2,811\,MB RAM). Upgrading to the medium formula model (\texttt{ppstructurev3\_m}) increased formula similarity to $68.7\%$ (+5.3\,pp) at the cost of nearly \textbf{2$\times$ median latency} ($20.41$\,s/img p50, $72.98$\,s p95). We therefore kept \texttt{PP-FormulaNet\_plus-S} as default (with \texttt{OCR\_FORMULA\_MODEL=L} configurable) and eliminated 50\% redundant compute in \texttt{orchestrator.py} by caching one \texttt{PP-StructureV3} inference per slide across both Module~3 (OCR) and Module~4 (figures), plus skipping inference via \texttt{dHash64} reuse ($\le 4$ Hamming bits) on repeated slides.
+
+For \textbf{Module~2 (ASR)}, our team evaluated candidate engines using an explicit weighted decision score ($0.45 \cdot \text{Accuracy} + 0.40 \cdot \text{Speed} + 0.15 \cdot \text{Memory}$), choosing \textbf{\texttt{faster-whisper}} (\texttt{small}, CTranslate2 \texttt{float16} on CUDA / \texttt{int8} on CPU, \texttt{beam\_size=1}, Silero VAD) over standard OpenAI Whisper (removed unused package in cleanup commit \texttt{L2}), PhoWhisper (deferred with Vietnamese), and paid cloud ASR APIs.
+
+\subsection{Iteration 3: From MiniLM to SigLIP~2, Out-of-Domain Gates, and Visual Dilution}
+This module underwent four concrete CT refinement cycles driven by live failure analysis:
+\begin{enumerate}
+    \item \textbf{Iteration 3a (Text-Only $\rightarrow$ Multimodal Representation):} v1 used \texttt{all-MiniLM-L6-v2} (384-d) over concatenated OCR+ASR text. During integration, pure diagram slides with sparse text had near-empty vectors and failed visual queries. We migrated Module~5 system-wide to \textbf{Google SigLIP~2} (\path{google/siglip2-base-patch16-224}, 768-d shared vision-language space, \path{adr/module-5-siglip2-multimodal-embedding.md}).
+    \item \textbf{Iteration 3b (Solving the 64-Token Context Wall):} Testing SigLIP~2 on real lectures triggered runtime exceptions because concatenated OCR+ASR reached up to 453 tokens against SigLIP~2's strict 64-token position embedding limit. Naive truncation would discard spoken commentary or slide body text. We engineered \textbf{overlapping sliding-window chunking} (40-word windows, 10-word overlap) with \textbf{OCR-weighted mean pooling} ($0.60\,\mathbf{v}_{\text{ocr}} + 0.40\,\mathbf{v}_{\text{asr}}$) fused 50/50 with the ViT keyframe vector $\mathbf{v}_{\text{vis}}$.
+    \item \textbf{Iteration 3c (Eliminating Out-of-Domain Confidence Hallucination):} Our browser QA audit (\texttt{CRIT-02}) caught out-of-domain prompts (e.g., \textit{``calculus derivatives''} on a linguistics video) returning 90--96\% confidence because \texttt{ReciprocalRankFusionRanker} normalized scores relative to $\max S(s)$ and clamped confidence to $[0.40, 0.99]$, while \texttt{DefaultVLMVerifier} approved everything. We fixed this in four coordinated steps: (i) unified stopword/filler-word tokenization (\texttt{text\_tokenizer.py}), (ii) a 4-way \textbf{content-word relevance gate} (\texttt{MIN\_TERM\_COVERAGE = 0.5}, \texttt{MIN\_MATCHED\_TERMS = 2}, \texttt{RANKER\_DENSE\_MIN\_COSINE = 0.60}, figure+term, or quoted OCR match), (iii) absolute score floor \texttt{MIN\_ABSOLUTE\_SCORE = 0.30} and $\text{conf\_scale} = \min(1.0, \max S(s))$, and (iv) explicit zero-overlap rejection in \texttt{PerceptualVisualVerifier} and structured YES/NO parsing in \texttt{FastVLMVerifier}.
+    \item \textbf{Iteration 3d (Diagnosing Visual Dilution in Fusion):} A subsequent live audit on \texttt{LIN101: Typology 1} (\texttt{temp/qa-accuracy-report.md}) passed 4/5 queries but failed Query~\#2 (\textit{``IPA vowel chart triangle with front and back vowels''}): target Slide~13 (2 OCR words, dense sim $\approx 0.88 \Rightarrow 1.76$) was outscored $5.3\times$ by adjacent Slide~14 (140 spoken words, BM25 $\approx 14.80$, total $15.70$ vs.\ $2.96$). This revealed an unnormalized scale mismatch between unbounded BM25Plus scores ($[0, 20+]$) and bounded cosine similarities ($[-1, 1]$), plus 20:1 speech-to-OCR token dominance---yielding a concrete v1.1 calibration blueprint (Min-Max normalization and $3\times$ OCR boosting).
+\end{enumerate}
+
+\subsection{Iteration 4: Concurrency, Progressive Indexing, Effort Budgeting, and Chart Reading}
+\textbf{Tough Problems:} Early Docker runs froze the search API while ingesting a video, forced users to wait minutes before any search worked, risked thermal throttling on student laptops, and missed text inside plotted charts.
+
+\textbf{Iterative Engineering Fixes:}
+\begin{itemize}
+    \item \textbf{Event-Loop Offloading:} Diagnosed that synchronous PySceneDetect/Whisper/PaddleOCR calls inside async background tasks blocked FastAPI's event loop; wrapped all CPU-heavy stages in \texttt{asyncio.to\_thread}.
+    \item \textbf{Progressive Atomic Indexing \& SSE:} Replaced the all-or-nothing commit with 5 incremental stages (\texttt{segmenting} $\rightarrow$ \texttt{visual\_indexing} $\rightarrow$ \texttt{transcribing} $\rightarrow$ \texttt{ocr} $\rightarrow$ \texttt{finalizing}) publishing atomic versioned indices and streaming live progress over Server-Sent Events (\texttt{GET /jobs/\{id\}/events}). Partially indexed segments skip text-only gates (\texttt{partial\_segment\_ids}) so visual SigLIP~2 search works seconds after segmentation.
+    \item \textbf{Hardware Effort Budgeting:} Added user-selectable per-job effort levels (\texttt{low}=25\%, \texttt{balanced}=50\%, \texttt{high}=75\%, \texttt{max}=100\% CPU threads; \texttt{ASR\_SHARE=0.4}) in \texttt{app/core/hardware.py}.
+    \item \textbf{Opt-In Chart Processing:} Integrated the team's \texttt{chart\_processor} (\texttt{USE\_CHART\_PROCESSOR=1}) using DocLayNet YOLOv8n + optional VLM extractors (\texttt{qwen2-vl}, \texttt{smol-vlm}, \texttt{deplot}), merging overlapping regions at $\text{IoU} \ge 0.5$ while rejecting canned demo fallback outputs.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Summary of architectural and algorithmic trade-offs across iteration cycles.}
+\label{tab:tradeoffs}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Decision Area} & \textbf{Rejected Alternative} & \textbf{Adopted Solution} & \textbf{Primary Trade-off} \\
+\midrule
+Slide Segmentation & 1\,fps sampling; dual-trigger ASR pause & PySceneDetect ($t=8$, 2\,fps) + \texttt{dHash64} & Tuned for slide lectures; screencasts need adaptive $t$. \\
+OCR & Text-only \texttt{PP-OCRv6}; \texttt{PP-FormulaNet\_plus-M} & \texttt{PP-StructureV3} (\texttt{PP-OCRv6} + \texttt{FormulaNet-S}) & Trades 5.3\,pp formula sim for $\sim$2$\times$ faster CPU latency. \\
+Dense Embedding & Text-only 384-d \texttt{all-MiniLM-L6-v2} & Multimodal 768-d \textbf{SigLIP~2} (40-w chunks) & +710\,MB weights \& $2\times$ vector size ($\sim$150\,KB/hr) for visual recall. \\
+Ingestion UX & Blocking batch index at job end & Progressive atomic index + SSE + effort cap & Slightly more complex index versioning for instant visual search. \\
+\bottomrule
+\end{tabularx}
+\end{table}
