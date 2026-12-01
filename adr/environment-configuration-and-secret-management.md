@@ -117,7 +117,7 @@ We implement the following configuration and secret management architecture:
 | `OCR_TABLE_RECOGNITION` | Hyperparameter | **Safe / Public** | `0` | Enable PP-StructureV3 table structure sub-model (`1` populates `table_data`; `0` keeps flat text) |
 | `OCR_REGION_DETECTION` | Hyperparameter | **Safe / Public** | `0` | Enable PP-StructureV3 region detection sub-model |
 | `OCR_TEXT_TIER` | Hyperparameter | **Safe / Public** | `tiny` (CPU) / `small` (CUDA) | PP-OCRv6 text det/rec tier (`tiny`, `small`, `medium`) |
-| `OCR_LAYOUT_MODEL` | Hyperparameter | **Safe / Public** | `PP-DocLayout-S` (CPU) / `PP-DocLayout_plus-L` (CUDA) | Layout model for PP-StructureV3 |
+| `OCR_LAYOUT_MODEL` | Hyperparameter | **Safe / Public** | `PP-DocLayout_plus-L` | Layout model for PP-StructureV3 (`-S`/`-M` optional overrides) |
 | `OCR_DIFF_MAX_RATIO` | Hyperparameter | **Safe / Public** | `0.18` | Max changed pixel ratio for incremental crop OCR on consecutive slides (`0` disables) |
 | `INGESTION_MAX_CONCURRENT` | Runtime | **Safe / Public** | `1` | Max concurrent ingestion jobs per process (`1` prevents CPU/RAM thrashing; `0` = unlimited) |
 | `OCR_REUSE_MAX_HAMMING` | Hyperparameter | **Safe / Public** | `4` | Max dHash distance for a slide to reuse the previous slide's OCR (negative disables) |
