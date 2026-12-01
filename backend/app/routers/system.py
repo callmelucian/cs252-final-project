@@ -111,8 +111,9 @@ def pipeline_info() -> List[PipelineStageInfo]:
     """Which engine each stage of the running pipeline actually uses (read from the live instances)."""
     from app.pipeline.orchestrator import default_orchestrator as orch
 
+    seg_engine = "FastFFmpeg + GridDiff" if type(orch.segmenter).__name__ == "FastVisualSegmenter" else "PySceneDetect"
     stages = [
-        _stage("segmenter", "Slide segmentation", orch.segmenter, ("DefaultVisualSegmenter",), "PySceneDetect",
+        _stage("segmenter", "Slide segmentation", orch.segmenter, ("DefaultVisualSegmenter",), seg_engine,
                f"threshold {getattr(orch.segmenter, 'threshold', '?')}"),
         _stage("asr", "Speech recognition", orch.asr, ("DefaultASREngine",), "faster-whisper",
                f"model {getattr(orch.asr, '_model_size', os.getenv('ASR_MODEL', 'small'))}, "

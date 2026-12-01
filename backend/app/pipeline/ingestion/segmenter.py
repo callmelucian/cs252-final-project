@@ -6,12 +6,13 @@ and PHashVisualSegmenter (pHash visual fallback).
 from __future__ import annotations
 
 import logging
+import math
 import os
 import shutil
 import subprocess
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, Iterator, List, Optional, Tuple, Union
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -50,6 +51,17 @@ def generate_placeholder_keyframe(file_path: str, title: str, subtitle: str, col
     img.save(file_path, "JPEG", quality=85)
 
 
+def dhash64_gray(gray: np.ndarray) -> str:
+    """Compute a 64-bit difference hash (16 hex chars) from an in-memory grayscale image."""
+    import cv2
+
+    if gray is None or gray.size == 0:
+        return "0" * 16
+    small = cv2.resize(gray, (9, 8), interpolation=cv2.INTER_AREA)
+    bits = (small[:, 1:] > small[:, :-1]).flatten()
+    return f"{int(''.join('1' if b else '0' for b in bits), 2):016x}"
+
+
 def dhash64(img_path: Union[str, Path]) -> str:
     """
     64-bit difference hash as 16 hex chars (from ndhuy's pipeline).
@@ -59,9 +71,24 @@ def dhash64(img_path: Union[str, Path]) -> str:
     img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
     if img is None:
         return "0" * 16
-    small = cv2.resize(img, (9, 8), interpolation=cv2.INTER_AREA)
-    bits = (small[:, 1:] > small[:, :-1]).flatten()
-    return f"{int(''.join('1' if b else '0' for b in bits), 2):016x}"
+    return dhash64_gray(img)
+
+
+def _enforce_max_duration(bounds: List[float], max_duration: float) -> List[float]:
+    """Split any segment interval longer than max_duration into equal chunks."""
+    if max_duration <= 0 or len(bounds) < 2:
+        return bounds
+    out = [bounds[0]]
+    for end in bounds[1:]:
+        start = out[-1]
+        span = end - start
+        if span > max_duration:
+            parts = max(2, math.ceil(span / max_duration))
+            step = span / parts
+            for k in range(1, parts):
+                out.append(round(start + k * step, 2))
+        out.append(end)
+    return out
 
 
 def _grab_keyframe(video_path: Path, timestamp_sec: float, out_path: Path, threads: Optional[int] = None) -> bool:
@@ -268,7 +295,8 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
         video = open_video(str(video_path))
         fps = float(video.frame_rate)
         skip = max(0, int(round(fps / self.sample_fps)) - 1)
-        min_scene_frames = max(1, int(min_duration * fps / (skip + 1)))
+        # ContentDetector compares min_scene_len against raw video frame_num, not sampled count.
+        min_scene_frames = max(1, int(round(min_duration * fps)))
 
         manager = SceneManager()
         manager.add_detector(
@@ -300,7 +328,7 @@ class PySceneDetectVisualSegmenter(BaseVisualSegmenter):
         starts = [_get_sec(s) for s, _ in scene_list[1:]]
         duration = _get_sec(video.duration)
 
-        bounds = [0.0] + starts + [duration]
+        bounds = _enforce_max_duration([0.0] + starts + [duration], max_duration)
         segments: List[SegmentRecord] = []
 
         seg_index = 1
@@ -485,6 +513,355 @@ class PHashVisualSegmenter(BaseVisualSegmenter):
                     end_time=max(0.1, float(last_sec)),
                     keyframe_path=str(kf_path),
                     keyframe_hash=hashes.get(kf_sec, ""),
+                )
+            )
+
+        return segments
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _probe_video(video_path: Path) -> Tuple[float, float]:
+    """Return (fps, duration_sec) using OpenCV header metadata."""
+    import cv2
+
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise FileNotFoundError(f"Cannot open video: {video_path}")
+    try:
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+        if fps <= 0.0:
+            fps = 25.0
+        frame_count = float(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0.0)
+        duration = frame_count / fps if frame_count > 0.0 else 0.0
+        return fps, duration
+    finally:
+        cap.release()
+
+
+def _grid_diff(
+    prev_gray: np.ndarray,
+    cur_gray: np.ndarray,
+    grid_rows: int = 4,
+    grid_cols: int = 4,
+    percentile: float = 65.0,
+) -> Tuple[float, float]:
+    """
+    Compute (grid_percentile_mad, global_mad) between two grayscale frames.
+    Using a spatial grid percentile suppresses small localized motion (e.g. a
+    presenter webcam corner or cursor) while staying sensitive to slide cuts.
+    """
+    diff = np.abs(cur_gray.astype(np.int16) - prev_gray.astype(np.int16))
+    global_mad = float(diff.mean())
+    h, w = diff.shape
+    ch = h // grid_rows
+    cw = w // grid_cols
+    if ch <= 0 or cw <= 0:
+        return global_mad, global_mad
+    cropped = diff[: ch * grid_rows, : cw * grid_cols]
+    cell_means = cropped.reshape(grid_rows, ch, grid_cols, cw).mean(axis=(1, 3))
+    return float(np.percentile(cell_means, percentile)), global_mad
+
+
+def _stream_lowres_frames_ffmpeg(
+    video_path: Path,
+    sample_fps: float,
+    width: int,
+    height: int,
+    threads: Optional[int] = None,
+    fast_decode: bool = True,
+) -> Iterator[Tuple[float, np.ndarray]]:
+    """Stream downscaled grayscale frames from one multi-threaded ffmpeg pipe."""
+    ffmpeg = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
+    if not ffmpeg:
+        return
+    cmd = [ffmpeg, "-loglevel", "error"]
+    if threads:
+        cmd.extend(["-threads", str(threads)])
+    if fast_decode:
+        cmd.extend(["-skip_loop_filter", "all", "-flags2", "fast"])
+    cmd.extend([
+        "-i", str(video_path),
+        "-vf", f"fps={sample_fps:.4f},scale={width}:{height}:flags=fast_bilinear,format=gray",
+        "-f", "rawvideo",
+        "pipe:1",
+    ])
+    frame_bytes = width * height
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdout is not None
+    idx = 0
+    try:
+        while True:
+            buf = proc.stdout.read(frame_bytes)
+            if len(buf) < frame_bytes:
+                break
+            gray = np.frombuffer(buf, dtype=np.uint8).reshape((height, width))
+            yield idx / sample_fps, gray
+            idx += 1
+    finally:
+        proc.stdout.close()
+        if proc.stderr is not None:
+            proc.stderr.close()
+        rc = proc.wait()
+        if rc != 0 and idx == 0:
+            raise RuntimeError(f"ffmpeg stream decode exited with code {rc}")
+
+
+def _stream_lowres_frames_opencv(
+    video_path: Path,
+    sample_fps: float,
+    width: int,
+    height: int,
+) -> Iterator[Tuple[float, np.ndarray]]:
+    """Fallback low-res grayscale frame stream via OpenCV grab/retrieve."""
+    import cv2
+
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise FileNotFoundError(f"Cannot open video: {video_path}")
+    try:
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0) or 25.0
+        step = max(1, int(round(fps / max(0.1, sample_fps))))
+        frame_idx = 0
+        while cap.grab():
+            if frame_idx % step == 0:
+                ok, frame = cap.retrieve()
+                if ok and frame is not None:
+                    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                    small = cv2.resize(gray, (width, height), interpolation=cv2.INTER_AREA)
+                    yield frame_idx / fps, small
+            frame_idx += 1
+    finally:
+        cap.release()
+
+
+def _pick_stable_keyframe_time(
+    samples: List[Tuple[float, float]],
+    start_t: float,
+    end_t: float,
+) -> float:
+    """
+    Pick the lowest-diff (most settled) timestamp in the trailing half of [start_t, end_t],
+    staying slightly before end_t to avoid fade-out transitions.
+    """
+    span = end_t - start_t
+    win_start = start_t + 0.5 * span
+    win_end = max(win_start, end_t - 0.25)
+    candidates = [(t, d) for t, d in samples if win_start <= t <= win_end]
+    if not candidates:
+        candidates = [(t, d) for t, d in samples if start_t <= t <= end_t]
+    if not candidates:
+        return max(start_t, end_t - 1.0)
+    return min(candidates, key=lambda td: td[1])[0]
+
+
+def _extract_keyframes_batch(
+    video_path: Path,
+    targets: List[Tuple[float, Path]],
+    fps: float,
+    threads: Optional[int] = None,
+    progress_callback: Optional[ProgressCallback] = None,
+) -> List[str]:
+    """
+    Extract keyframes at all target timestamps in a single video-open session
+    and compute dHash64 directly from the decoded frame in memory.
+    """
+    import cv2
+
+    hashes: List[str] = [""] * len(targets)
+    total = max(1, len(targets))
+
+    def _save_and_hash(idx: int, bgr: np.ndarray, out_path: Path) -> None:
+        cv2.imwrite(str(out_path), bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        hashes[idx] = dhash64_gray(gray)
+
+    # Prefer PyAV (single container open + accurate timestamp seek) when available.
+    try:
+        import av  # type: ignore
+
+        container = av.open(str(video_path))
+        try:
+            stream = container.streams.video[0]
+            if threads:
+                stream.thread_count = threads
+            time_base = float(stream.time_base)
+            for idx, (kf_time, out_path) in enumerate(targets):
+                target_pts = max(0, int(round(max(0.0, kf_time - 0.05) / time_base)))
+                container.seek(target_pts, stream=stream)
+                chosen = None
+                for frame in container.decode(stream):
+                    t_cur = float(frame.pts * time_base) if frame.pts is not None else kf_time
+                    chosen = frame
+                    if t_cur >= kf_time:
+                        break
+                if chosen is not None:
+                    _save_and_hash(idx, chosen.to_ndarray(format="bgr24"), out_path)
+                if progress_callback is not None:
+                    progress_callback(80.0 + 20.0 * (idx + 1) / total, 100.0, "%", "Extracting keyframes")
+        finally:
+            container.close()
+    except Exception:
+        # OpenCV single-handle fallback (still avoids spawning ffmpeg per slide).
+        cap = cv2.VideoCapture(str(video_path))
+        try:
+            if cap.isOpened():
+                for idx, (kf_time, out_path) in enumerate(targets):
+                    cap.set(cv2.CAP_PROP_POS_MSEC, kf_time * 1000.0)
+                    ok, frame = cap.read()
+                    if not ok or frame is None:
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(kf_time * fps)))
+                        ok, frame = cap.read()
+                    if ok and frame is not None:
+                        _save_and_hash(idx, frame, out_path)
+                    if progress_callback is not None:
+                        progress_callback(80.0 + 20.0 * (idx + 1) / total, 100.0, "%", "Extracting keyframes")
+        finally:
+            cap.release()
+
+    # Last-resort per-frame fallback for any missing target.
+    for idx, (kf_time, out_path) in enumerate(targets):
+        if not hashes[idx]:
+            if _grab_keyframe(video_path, kf_time, out_path, threads=threads) and out_path.exists():
+                hashes[idx] = dhash64(out_path)
+            if progress_callback is not None:
+                progress_callback(80.0 + 20.0 * (idx + 1) / total, 100.0, "%", "Extracting keyframes")
+
+    return hashes
+
+
+class FastVisualSegmenter(BaseVisualSegmenter):
+    """
+    High-speed CPU slide segmenter using 1-pass low-res grayscale decoding (ffmpeg pipe
+    with OpenCV fallback), 4x4 spatial grid MAD (resistant to presenter webcam motion),
+    stable keyframe timestamp selection, and single-open batch keyframe extraction.
+    """
+
+    def __init__(
+        self,
+        threshold: Optional[float] = None,
+        sample_fps: Optional[float] = None,
+        decode_width: int = 320,
+        decode_height: int = 180,
+    ) -> None:
+        self.threshold = float(threshold if threshold is not None else _env_float("SEGMENTER_THRESHOLD", 8.0))
+        self.sample_fps = float(sample_fps if sample_fps is not None else _env_float("SEGMENTER_SAMPLE_FPS", 2.0))
+        self.decode_width = decode_width
+        self.decode_height = decode_height
+
+    def _iter_frames(
+        self, video_path: Path, cpu_threads: Optional[int]
+    ) -> Iterator[Tuple[float, np.ndarray]]:
+        ffmpeg = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
+        if ffmpeg:
+            for fast_decode in (True, False):
+                try:
+                    yield from _stream_lowres_frames_ffmpeg(
+                        video_path,
+                        sample_fps=self.sample_fps,
+                        width=self.decode_width,
+                        height=self.decode_height,
+                        threads=cpu_threads,
+                        fast_decode=fast_decode,
+                    )
+                    return
+                except Exception as exc:
+                    logger.debug(f"ffmpeg stream decode (fast={fast_decode}) failed: {exc}")
+        yield from _stream_lowres_frames_opencv(
+            video_path,
+            sample_fps=self.sample_fps,
+            width=self.decode_width,
+            height=self.decode_height,
+        )
+
+    async def process(
+        self,
+        video_path: Path,
+        keyframe_dir: Path,
+        video_id: str,
+        min_duration: float = 5.0,
+        max_duration: float = 180.0,
+        progress_callback: Optional[ProgressCallback] = None,
+        cpu_threads: Optional[int] = None,
+    ) -> List[SegmentRecord]:
+        keyframe_dir.mkdir(parents=True, exist_ok=True)
+        fps, duration = _probe_video(video_path)
+
+        cuts: List[float] = []
+        samples: List[Tuple[float, float]] = []
+        prev_gray: Optional[np.ndarray] = None
+        last_cut_t = 0.0
+        last_t = 0.0
+        last_pct_reported = -2.0
+
+        for t, gray in self._iter_frames(video_path, cpu_threads=cpu_threads):
+            last_t = t
+            if prev_gray is None:
+                samples.append((t, 0.0))
+                prev_gray = gray.copy()
+                continue
+
+            cell_pct, global_mad = _grid_diff(prev_gray, gray)
+            diff_score = max(cell_pct, global_mad)
+            samples.append((t, diff_score))
+
+            if (t - last_cut_t) >= min_duration and (
+                cell_pct >= self.threshold or global_mad >= self.threshold * 1.8
+            ):
+                cuts.append(round(t, 2))
+                last_cut_t = t
+
+            prev_gray = gray.copy()
+            if progress_callback is not None and duration > 0.0:
+                pct = min(80.0, 80.0 * t / duration)
+                if pct - last_pct_reported >= 2.0:
+                    progress_callback(pct, 100.0, "%", "Detecting slide changes")
+                    last_pct_reported = pct
+
+        total_duration = duration if duration > 0.0 else (last_t + 1.0 / max(0.1, self.sample_fps))
+        if progress_callback is not None:
+            progress_callback(80.0, 100.0, "%", "Detecting slide changes")
+
+        bounds = _enforce_max_duration([0.0] + cuts + [total_duration], max_duration)
+        intervals: List[Tuple[float, float]] = []
+        for n in range(len(bounds) - 1):
+            start_t = round(bounds[n], 2)
+            end_t = round(bounds[n + 1], 2)
+            if end_t > start_t:
+                intervals.append((start_t, end_t))
+
+        if not intervals and total_duration > 0.0:
+            intervals.append((0.0, round(total_duration, 2)))
+
+        targets: List[Tuple[float, Path]] = []
+        for seg_idx, (start_t, end_t) in enumerate(intervals, start=1):
+            kf_time = _pick_stable_keyframe_time(samples, start_t, end_t)
+            targets.append((kf_time, keyframe_dir / f"seg_{seg_idx:03d}.jpg"))
+
+        hashes = _extract_keyframes_batch(
+            video_path,
+            targets,
+            fps=fps,
+            threads=cpu_threads,
+            progress_callback=progress_callback,
+        )
+
+        segments: List[SegmentRecord] = []
+        for seg_idx, ((start_t, end_t), (_, kf_path), h) in enumerate(
+            zip(intervals, targets, hashes), start=1
+        ):
+            segments.append(
+                SegmentRecord(
+                    index=seg_idx,
+                    start_time=start_t,
+                    end_time=end_t,
+                    keyframe_path=str(kf_path),
+                    keyframe_hash=h or f"hash_{video_id}_{seg_idx:03d}",
                 )
             )
 
