@@ -39,8 +39,8 @@ flowchart LR
 ## 2. Ingestion Pipeline Modules (Offline)
 
 ### Module 1: Visual Slide Segmenter & Keyframe Extractor
-* **Implementation Class**: `PySceneDetectVisualSegmenter` (Fallback: `DefaultVisualSegmenter`)
-* **Underlying Algorithm**: Content-aware visual thresholding via `scenedetect.detectors.ContentDetector`, combined with 64-bit difference hashing (`dHash64`) for keyframe selection.
+* **Implementation Class**: `FastVisualSegmenter` (`SEGMENTER_BACKEND=fast`, default) and `PySceneDetectVisualSegmenter` (`SEGMENTER_BACKEND=pyscenedetect`; Fallback: `DefaultVisualSegmenter`)
+* **Underlying Algorithm**: `FastVisualSegmenter` uses a 1-pass low-resolution (`320×180` grayscale) decode via `ffmpeg` pipe (OpenCV fallback), 4×4 spatial grid MAD (resistant to presenter webcam motion), stable keyframe selection, and single-open batch keyframe extraction with `dHash64`. `PySceneDetectVisualSegmenter` uses `scenedetect.detectors.ContentDetector` + `dHash64`.
 * **Input Contract**: `video_path: Path`, `keyframe_dir: Path`, `video_id: str`
 * **Output Contract**: `List[SegmentRecord]` (`index`, `start_time`, `end_time`, `keyframe_hash`, `keyframe_path`)
 
@@ -84,24 +84,23 @@ flowchart LR
 
 ### Module 3: Optical Character Recognition (OCR) & Formula Engine
 * **Implementation Class**: `PPStructureV3OCREngine` (Fallback: `DefaultOCREngine`)
-* **Underlying Model**: PaddleOCR PP-StructureV3 with `PP-OCRv6_small_det` (text detection), `PP-OCRv6_small_rec` (text recognition) and `PP-FormulaNet_plus-S` / `-L` (LaTeX formulas, `OCR_FORMULA_MODEL`).
+* **Underlying Model**: PaddleOCR PP-StructureV3 with `PP-DocLayout-S` (CPU) / `PP-DocLayout_plus-L` (CUDA), `PP-OCRv6_tiny_det/rec` (CPU) / `PP-OCRv6_small_det/rec` (CUDA), and `PP-FormulaNet_plus-S` / `-L` (`OCR_FORMULA_MODEL`).
 * **Input Contract**: `keyframe_image: Union[str, Path, np.ndarray]`
 * **Output Contract**: `OCRResultRecord` (`full_text: str`, `blocks: List[OCRBlockRecord]`); formula blocks carry `is_formula=True` and `latex`.
 
 #### Configuration (set in `_PPStructureV3Singleton`)
 | Parameter | Value | Note |
 | :--- | :--- | :--- |
-| `text_detection_model_name` | `"PP-OCRv6_small_det"` | Small, fast detector. |
-| `text_recognition_model_name` | `"PP-OCRv6_small_rec"` | Small recognizer. |
+| `layout_detection_model_name` | `OCR_LAYOUT_MODEL` (`"PP-DocLayout-S"` on CPU, `"PP-DocLayout_plus-L"` on CUDA) | Lightweight layout model on CPU. |
+| `text_detection_model_name` / `text_recognition_model_name` | `PP-OCRv6_{OCR_TEXT_TIER}_{det,rec}` (`tiny` on CPU, `small` on CUDA) | `tiny` is ~4× faster on CPU. |
 | `formula_recognition_model_name` | `"PP-FormulaNet_plus-S"` | `OCR_FORMULA_MODEL=L` selects the large model. |
+| `OCR_MAX_SIDE` / `text_det_limit_side_len` | `1280` / `736` (CPU) | Downscales keyframes in memory before OCR. |
 | `device` | `OCR_DEVICE` (default `cuda`, CPU fallback) | |
-| orientation / unwarping / textline orientation / seal / chart recognition | disabled | Slides are upright digital images. |
+| orientation / unwarping / textline orientation / seal / chart / table / region | disabled (`OCR_TABLE_RECOGNITION=0`, `OCR_REGION_DETECTION=0`) | Slides are upright; flat table text stays searchable without table structure overhead. |
 
-Other PaddleOCR thresholds are left at the pipeline defaults.
-
-* **Shared inference**: one process-wide engine (thread-locked) and a small LRU of parsed results keyed by keyframe path + mtime. The orchestrator runs OCR and figure detection back to back for each slide, so Module 4 reuses Module 3's inference (one PP-StructureV3 run per distinct keyframe, also with concurrent ingestion jobs).
-* **Repeated slides**: when a slide's dHash is within `OCR_REUSE_MAX_HAMMING` (default 4) bits of the previous slide's, its OCR/figure results are copied without inference.
-* **Env Flags**: `USE_REAL_OCR=1`, `OCR_DEVICE`, `OCR_FORMULA_MODEL`, `PADDLE_PDX_CACHE_HOME`
+* **Shared inference**: one process-wide engine (thread-locked) and a small LRU of parsed results keyed by keyframe path + mtime + `OCR_MAX_SIDE`. The orchestrator runs OCR and figure detection back to back for each slide, so Module 4 reuses Module 3's inference.
+* **Repeated & incremental slides**: `plan_ocr_reuse` compares each slide's `dHash64` against all earlier canonical slides (`OCR_REUSE_MAX_HAMMING`, default `4`); incremental slide animations (`<= OCR_DIFF_MAX_RATIO`, default `0.18`) OCR only the changed crop.
+* **Env Flags**: `USE_REAL_OCR=1`, `OCR_DEVICE`, `OCR_TEXT_TIER`, `OCR_LAYOUT_MODEL`, `OCR_MAX_SIDE`, `OCR_FORMULA_MODEL`, `OCR_TABLE_RECOGNITION`, `OCR_REGION_DETECTION`, `OCR_DIFF_MAX_RATIO`, `PADDLE_PDX_CACHE_HOME`
 
 ---
 
@@ -278,8 +277,9 @@ Candidates below `min_confidence` are dropped. After verification the final conf
 | **M2 ASR** | `beam_size` | `1` | Greedy decoding (`1`) delivers $2.5\times - 3.5\times$ speedup; increase to `5` for beam search decoding. |
 | **M2 ASR** | `vad_filter` | `True` | Silero VAD skips silence and blackboard pauses, accelerating transcription by 25–40%. |
 | **M2 ASR** | `compute_type` | `"float16"` (CUDA) | Half-precision on CUDA ($\sim 1$ GB VRAM); uses `"int8"` quantization when running on CPU. |
-| **M3 OCR** | `OCR_FORMULA_MODEL` | `"S"` | `"L"` for harder formulas (slower). Models: `PP-OCRv6_small_det/rec`, `PP-FormulaNet_plus-S/L`. |
-| **M3 OCR** | `OCR_REUSE_MAX_HAMMING` | `4` | Max dHash distance for reusing the previous slide's OCR; negative disables. |
+| **M3 OCR** | `OCR_TEXT_TIER` / `OCR_LAYOUT_MODEL` | `"tiny"` / `"PP-DocLayout-S"` (CPU) | Use `"small"` / `"PP-DocLayout_plus-L"` on CUDA GPU. |
+| **M3 OCR** | `OCR_FORMULA_MODEL` | `"S"` | `"L"` for harder formulas (slower). Models: `PP-FormulaNet_plus-S/L`. |
+| **M3 OCR** | `OCR_REUSE_MAX_HAMMING` / `OCR_DIFF_MAX_RATIO` | `4` / `0.18` | Global `dHash64` reuse bits / incremental crop OCR ratio; `0` or negative disables. |
 | **M5 Embedder** | `model_name` | `"google/siglip2-base-patch16-224"` | SigLIP 2, 768-d text + image. Changing the model/dimension requires `/reindex`. |
 | **M7 Lexical** | `k1` / `b` / `delta` | `1.5` / `0.75` / `1.0` | BM25Plus (`rank-bm25` defaults). |
 | **M9 Ranker** | `MIN_TERM_COVERAGE` / `RANKER_DENSE_MIN_COSINE` | `0.5` / `0.60` | Relevance gate; recalibrate the cosine with real SigLIP2 scores. |
