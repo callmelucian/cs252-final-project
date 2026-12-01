@@ -59,10 +59,20 @@ from app.schemas.common import TERMINAL_JOB_STATUSES
 
 
 def get_default_segmenter_stage() -> BaseVisualSegmenter:
-    """Instantiate Segmenter based on USE_REAL_SEGMENTER env flag."""
+    """Instantiate Segmenter based on USE_REAL_SEGMENTER and SEGMENTER_BACKEND env flags.
+
+    SEGMENTER_BACKEND=fast (default) uses FastVisualSegmenter; =pyscenedetect keeps the
+    PySceneDetect ContentDetector segmenter.
+    """
     if os.getenv("USE_REAL_SEGMENTER", "0").lower() in ("1", "true", "yes"):
-        from app.pipeline.ingestion.segmenter import PySceneDetectVisualSegmenter
-        return PySceneDetectVisualSegmenter()
+        backend = os.getenv("SEGMENTER_BACKEND", "fast").strip().lower()
+        if backend == "pyscenedetect":
+            from app.pipeline.ingestion.segmenter import PySceneDetectVisualSegmenter
+            return PySceneDetectVisualSegmenter()
+        if backend != "fast":
+            logger.warning(f"[Segmenter] Unknown SEGMENTER_BACKEND={backend!r}; using 'fast'.")
+        from app.pipeline.ingestion.segmenter import FastVisualSegmenter
+        return FastVisualSegmenter()
     return DefaultVisualSegmenter()
 
 
