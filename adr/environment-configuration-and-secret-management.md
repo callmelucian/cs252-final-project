@@ -119,7 +119,6 @@ We implement the following configuration and secret management architecture:
 | `OCR_TEXT_TIER` | Hyperparameter | **Safe / Public** | `tiny` (CPU) / `small` (CUDA) | PP-OCRv6 text det/rec tier (`tiny`, `small`, `medium`) |
 | `OCR_LAYOUT_MODEL` | Hyperparameter | **Safe / Public** | `PP-DocLayout_plus-L` | Layout model for PP-StructureV3 (`-S`/`-M` optional overrides) |
 | `OCR_DIFF_MAX_RATIO` | Hyperparameter | **Safe / Public** | `0.18` | Max changed pixel ratio for incremental crop OCR on consecutive slides (`0` disables) |
-| `INGESTION_MAX_CONCURRENT` | Runtime | **Safe / Public** | `1` | Max concurrent ingestion jobs per process (`1` prevents CPU/RAM thrashing; `0` = unlimited) |
 | `OCR_REUSE_MAX_HAMMING` | Hyperparameter | **Safe / Public** | `4` | Max dHash distance for a slide to reuse the previous slide's OCR (negative disables) |
 | `PADDLE_PDX_CACHE_HOME` | Path | **Safe / Public** | PaddleX default (`cache/paddlex` in the template, `/app/cache/paddlex` in Docker) | PaddleOCR/PaddleX model download cache (read by PaddleX) |
 | `EMBEDDER_MODEL` | Hyperparameter | **Safe / Public** | `google/siglip2-base-patch16-224` | SigLIP 2 checkpoint |
