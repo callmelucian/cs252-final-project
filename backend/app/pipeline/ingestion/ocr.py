@@ -4,6 +4,7 @@ Includes DefaultOCREngine (mock/baseline) and PPStructureV3OCREngine (production
 """
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import re
@@ -157,6 +158,454 @@ def resolve_ocr_device(requested_device: Optional[str] = None) -> str:
     return "cpu"
 
 
+def _env_flag(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _ocr_max_side() -> int:
+    try:
+        return max(0, int(os.getenv("OCR_MAX_SIDE", "1280")))
+    except ValueError:
+        return 1280
+
+
+def _prepare_ocr_image(
+    image: Union[str, Path, np.ndarray], max_side: int
+) -> Tuple[Union[str, np.ndarray], int, int]:
+    """
+    Load and downscale image in memory so its longest side is <= max_side (if > 0).
+    Never mutates the keyframe file on disk; falls back cleanly for non-image test dummies.
+    """
+    if isinstance(image, np.ndarray):
+        h, w = image.shape[:2]
+        if max_side > 0 and max(h, w) > max_side:
+            import cv2
+
+            scale = max_side / float(max(h, w))
+            nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+            return cv2.resize(image, (nw, nh), interpolation=cv2.INTER_AREA), nw, nh
+        return image, w, h
+
+    if isinstance(image, (str, Path)) and Path(image).exists():
+        try:
+            import cv2
+
+            arr = cv2.imread(str(image))
+            if arr is not None:
+                h, w = arr.shape[:2]
+                if max_side > 0 and max(h, w) > max_side:
+                    scale = max_side / float(max(h, w))
+                    nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+                    return cv2.resize(arr, (nw, nh), interpolation=cv2.INTER_AREA), nw, nh
+                return str(image), w, h
+        except Exception:
+            pass
+        try:
+            from PIL import Image as PILImage
+
+            with PILImage.open(image) as im:
+                w, h = im.size
+                return str(image), w, h
+        except Exception:
+            pass
+
+    return str(image), 1920, 1080
+
+
+def _norm_bbox(coord: Any, width: int, height: int) -> List[float]:
+    """Normalize [x1, y1, x2, y2] or 4-point polygon coordinates into [0.0, 1.0]."""
+    if isinstance(coord, (list, tuple)) and len(coord) == 4:
+        if all(isinstance(p, (list, tuple)) and len(p) >= 2 for p in coord):
+            xs = [float(p[0]) for p in coord]
+            ys = [float(p[1]) for p in coord]
+            coord = [min(xs), min(ys), max(xs), max(ys)]
+        x1 = max(0.0, min(1.0, float(coord[0]) / max(1, width)))
+        y1 = max(0.0, min(1.0, float(coord[1]) / max(1, height)))
+        x2 = max(0.0, min(1.0, float(coord[2]) / max(1, width)))
+        y2 = max(0.0, min(1.0, float(coord[3]) / max(1, height)))
+        return [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)]
+    return [0.0, 0.0, 1.0, 1.0]
+
+
+def _html_table_to_text(html: str) -> str:
+    """Flatten HTML table markup into readable row-separated plain text."""
+    if not html:
+        return ""
+    txt = re.sub(r"</t[dh]>", " ", html, flags=re.I)
+    txt = re.sub(r"</tr>", "\n", txt, flags=re.I)
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    lines = [" ".join(line.split()) for line in txt.splitlines()]
+    return "\n".join(line for line in lines if line)
+
+
+def _strip_math_delimiters(text: str) -> str:
+    t = text.strip()
+    for left, right in (("$$", "$$"), (r"\[", r"\]"), ("$", "$"), (r"\(", r"\)")):
+        if t.startswith(left) and t.endswith(right) and len(t) > len(left) + len(right):
+            return t[len(left) : -len(right)].strip()
+    return t
+
+
+_FIGURE_LABELS = {"chart", "table", "image", "figure", "diagram", "flowchart"}
+_FORMULA_LABELS = {"formula", "equation", "display_formula", "inline_formula"}
+
+
+def _ocr_text_tier(target_device: str) -> str:
+    raw = os.getenv("OCR_TEXT_TIER")
+    if raw:
+        val = raw.strip().lower()
+        if val in ("tiny", "small", "medium"):
+            return val
+    return "tiny" if target_device == "cpu" else "small"
+
+
+def _ocr_layout_model(target_device: str) -> str:
+    raw = os.getenv("OCR_LAYOUT_MODEL")
+    if raw and raw.strip():
+        return raw.strip()
+    return "PP-DocLayout-S" if target_device == "cpu" else "PP-DocLayout_plus-L"
+
+
+def _ocr_rec_batch_size() -> int:
+    try:
+        return max(1, int(os.getenv("OCR_REC_BATCH_SIZE", "6")))
+    except ValueError:
+        return 6
+
+
+def _ocr_det_limit_side_len(target_device: str) -> Optional[int]:
+    raw = os.getenv("OCR_DET_LIMIT_SIDE_LEN")
+    if raw:
+        try:
+            v = int(raw)
+            return v if v > 0 else None
+        except ValueError:
+            pass
+    return 736 if target_device == "cpu" else None
+
+
+def _ocr_diff_max_ratio() -> float:
+    try:
+        return max(0.0, min(1.0, float(os.getenv("OCR_DIFF_MAX_RATIO", "0.18"))))
+    except ValueError:
+        return 0.18
+
+
+def _build_ppstructure_kwargs(
+    cls_or_fn: Any,
+    target_model: str,
+    target_device: str,
+    target_threads: Optional[int],
+    text_tier: Optional[str] = None,
+    layout_model: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build PPStructureV3 init kwargs, filtering optional flags to what the installed signature accepts."""
+    tier = text_tier or _ocr_text_tier(target_device)
+    layout = layout_model or _ocr_layout_model(target_device)
+    kwargs: Dict[str, Any] = {
+        "layout_detection_model_name": layout,
+        "text_detection_model_name": f"PP-OCRv6_{tier}_det",
+        "text_recognition_model_name": f"PP-OCRv6_{tier}_rec",
+        "text_recognition_batch_size": _ocr_rec_batch_size(),
+        "formula_recognition_model_name": f"PP-FormulaNet_plus-{target_model}",
+        "use_doc_orientation_classify": False,
+        "use_doc_unwarping": False,
+        "use_textline_orientation": False,
+        "use_seal_recognition": False,
+        "use_chart_recognition": False,
+        # Tables only need flat searchable text for timestamp retrieval; skip heavy table structure by default.
+        "use_table_recognition": _env_flag("OCR_TABLE_RECOGNITION", False),
+        "use_region_detection": _env_flag("OCR_REGION_DETECTION", False),
+        "device": target_device,
+    }
+    det_limit = _ocr_det_limit_side_len(target_device)
+    if det_limit is not None:
+        kwargs["text_det_limit_side_len"] = det_limit
+    if target_threads:
+        kwargs["cpu_threads"] = target_threads
+    try:
+        sig = inspect.signature(cls_or_fn)
+        has_varkw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+        if not has_varkw:
+            kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}
+    except (TypeError, ValueError):
+        pass
+    return kwargs
+
+
+def _parse_ppstructure_result(raw_res: Any, width: int, height: int) -> Dict[str, Any]:
+    """
+    Parse a PP-StructureV3 prediction object across both mock/legacy flat JSON (`boxes`)
+    and PaddleOCR 3.x nested JSON (`layout_det_res`, `parsing_res_list`, `table_res_list`,
+    `overall_ocr_res`).
+    """
+    raw_md = getattr(raw_res, "markdown", "")
+    if isinstance(raw_md, dict):
+        raw_md = raw_md.get("markdown_texts", "")
+    full_text, formulas = split_math_markdown(str(raw_md or ""))
+
+    blocks: List[OCRBlockRecord] = []
+    figures: List[FigureRecord] = []
+
+    res_dict = getattr(raw_res, "json", {})
+    if isinstance(res_dict, dict):
+        layout_data = res_dict.get("res") or res_dict
+
+        # 1. Legacy / flat box list (or mock tests)
+        boxes = (
+            layout_data.get("boxes")
+            or layout_data.get("layout_dets")
+            or layout_data.get("parsing_res")
+        )
+        if isinstance(boxes, list):
+            for item in boxes:
+                if not isinstance(item, dict):
+                    continue
+                label = str(item.get("label") or item.get("category_name", "text")).lower()
+                score = max(0.0, min(1.0, float(item.get("score") or item.get("confidence", 1.0))))
+                norm_bbox = _norm_bbox(item.get("coordinate") or item.get("bbox") or item.get("box"), width, height)
+
+                if label in _FIGURE_LABELS:
+                    figures.append(
+                        FigureRecord(
+                            type=LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER),
+                            bbox=norm_bbox,
+                            confidence=score,
+                            dominant_colors=[],
+                            table_data=None,
+                        )
+                    )
+                else:
+                    is_formula = label in _FORMULA_LABELS
+                    txt = str(item.get("text") or item.get("transcription") or "").strip()
+                    if txt:
+                        blocks.append(
+                            OCRBlockRecord(
+                                text=txt,
+                                bbox=norm_bbox,
+                                confidence=score,
+                                is_formula=is_formula,
+                                latex=txt if is_formula else None,
+                            )
+                        )
+
+        # 2. PaddleOCR 3.x layout_det_res -> figures
+        layout_det = layout_data.get("layout_det_res")
+        det_boxes = layout_det.get("boxes") if isinstance(layout_det, dict) else layout_det
+        if isinstance(det_boxes, list):
+            for item in det_boxes:
+                if not isinstance(item, dict):
+                    continue
+                label = str(item.get("label") or "").lower()
+                if label in _FIGURE_LABELS:
+                    score = max(0.0, min(1.0, float(item.get("score") or 1.0)))
+                    norm_bbox = _norm_bbox(item.get("coordinate") or item.get("bbox"), width, height)
+                    figures.append(
+                        FigureRecord(
+                            type=LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER),
+                            bbox=norm_bbox,
+                            confidence=score,
+                            dominant_colors=[],
+                            table_data=None,
+                        )
+                    )
+
+        # 3. PaddleOCR 3.x parsing_res_list -> text / formula blocks (and figures if layout_det_res absent)
+        parsing_list = layout_data.get("parsing_res_list")
+        if isinstance(parsing_list, list):
+            for item in parsing_list:
+                if not isinstance(item, dict):
+                    continue
+                label = str(item.get("block_label") or item.get("label") or "text").lower()
+                score = max(0.0, min(1.0, float(item.get("score") or 1.0)))
+                norm_bbox = _norm_bbox(item.get("block_bbox") or item.get("coordinate") or item.get("bbox"), width, height)
+                content = str(item.get("block_content") or item.get("text") or "").strip()
+
+                if label in _FIGURE_LABELS and not det_boxes:
+                    figures.append(
+                        FigureRecord(
+                            type=LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER),
+                            bbox=norm_bbox,
+                            confidence=score,
+                            dominant_colors=[],
+                            table_data=_html_table_to_text(content) if label == "table" and "<" in content else (content or None),
+                        )
+                    )
+                elif content:
+                    is_formula = label in _FORMULA_LABELS
+                    cleaned = _strip_math_delimiters(content) if is_formula else content
+                    if is_formula and cleaned and cleaned not in formulas:
+                        formulas.append(cleaned)
+                    blocks.append(
+                        OCRBlockRecord(
+                            text=cleaned,
+                            bbox=norm_bbox,
+                            confidence=score,
+                            is_formula=is_formula,
+                            latex=cleaned if is_formula else None,
+                        )
+                    )
+
+        # 4. PaddleOCR 3.x table_res_list (populated when OCR_TABLE_RECOGNITION=1)
+        table_list = layout_data.get("table_res_list")
+        if isinstance(table_list, list):
+            extra_table_texts: List[str] = []
+            for item in table_list:
+                if not isinstance(item, dict):
+                    continue
+                html = str(item.get("pred_html") or item.get("table_html") or "")
+                table_txt = _html_table_to_text(html)
+                if not table_txt:
+                    continue
+                extra_table_texts.append(table_txt)
+                table_fig = next((f for f in figures if f.type == FigureType.TABLE and f.table_data is None), None)
+                if table_fig is not None:
+                    table_fig.table_data = table_txt
+                else:
+                    norm_bbox = _norm_bbox(item.get("bbox") or item.get("coordinate"), width, height)
+                    figures.append(
+                        FigureRecord(
+                            type=FigureType.TABLE,
+                            bbox=norm_bbox,
+                            confidence=1.0,
+                            dominant_colors=[],
+                            table_data=table_txt,
+                        )
+                    )
+            if extra_table_texts:
+                missing = [t for t in extra_table_texts if t not in full_text]
+                if missing:
+                    full_text = "\n".join(p for p in (full_text, *missing) if p).strip()
+
+        # 5. Fallback to overall_ocr_res (line-level boxes + text) if no blocks extracted yet
+        overall = layout_data.get("overall_ocr_res")
+        if not blocks and isinstance(overall, dict):
+            rec_texts = overall.get("rec_texts") or []
+            rec_boxes = overall.get("rec_boxes") or overall.get("dt_polys") or []
+            rec_scores = overall.get("rec_scores") or []
+            ocr_lines: List[str] = []
+            for idx, txt in enumerate(rec_texts):
+                txt_str = str(txt or "").strip()
+                if not txt_str:
+                    continue
+                ocr_lines.append(txt_str)
+                coord = rec_boxes[idx] if idx < len(rec_boxes) else None
+                score = float(rec_scores[idx]) if idx < len(rec_scores) else 1.0
+                blocks.append(
+                    OCRBlockRecord(
+                        text=txt_str,
+                        bbox=_norm_bbox(coord, width, height),
+                        confidence=max(0.0, min(1.0, score)),
+                        is_formula=False,
+                    )
+                )
+            if not full_text and ocr_lines:
+                full_text = "\n".join(ocr_lines)
+
+    # Synthesize full_text from non-formula blocks if markdown was empty
+    if not full_text and blocks:
+        full_text = "\n".join(b.text for b in blocks if not b.is_formula and b.text).strip()
+
+    # Fallback to page-level blocks if per-line layout boxes were absent
+    if not blocks:
+        if full_text:
+            blocks.append(
+                OCRBlockRecord(
+                    text=full_text,
+                    bbox=[0.0, 0.0, 1.0, 1.0],
+                    confidence=1.0,
+                    is_formula=False,
+                )
+            )
+        for f in formulas:
+            blocks.append(
+                OCRBlockRecord(
+                    text=f,
+                    bbox=[0.0, 0.0, 1.0, 1.0],
+                    confidence=1.0,
+                    is_formula=True,
+                    latex=f,
+                )
+            )
+
+    return {
+        "full_text": full_text,
+        "formulas": formulas,
+        "blocks": blocks,
+        "figures": figures,
+        "markdown": str(raw_md or ""),
+    }
+
+
+def _edge_energy(gray: np.ndarray) -> float:
+    """Horizontal gradient energy used to verify content was added rather than erased."""
+    if gray.size < 4:
+        return 0.0
+    return float(np.abs(np.diff(gray.astype(np.int16), axis=1)).mean())
+
+
+def _remap_crop_bbox(bbox: List[float], crop_box: Tuple[int, int, int, int], full_w: int, full_h: int) -> List[float]:
+    cx1, cy1, cx2, cy2 = crop_box
+    cw, ch = max(1, cx2 - cx1), max(1, cy2 - cy1)
+    return [
+        max(0.0, min(1.0, (cx1 + bbox[0] * cw) / max(1, full_w))),
+        max(0.0, min(1.0, (cy1 + bbox[1] * ch) / max(1, full_h))),
+        max(0.0, min(1.0, (cx1 + bbox[2] * cw) / max(1, full_w))),
+        max(0.0, min(1.0, (cy1 + bbox[3] * ch) / max(1, full_h))),
+    ]
+
+
+def _merge_incremental_result(
+    prev_res: Dict[str, Any],
+    crop_res: Dict[str, Any],
+    crop_box: Tuple[int, int, int, int],
+    full_w: int,
+    full_h: int,
+) -> Dict[str, Any]:
+    """Merge newly OCR'd changed-region lines/formulas/figures into a copy of the previous slide's output."""
+    prev_text = prev_res.get("full_text", "")
+    prev_lines = {line.strip().lower() for line in prev_text.splitlines() if line.strip()}
+    new_lines: List[str] = []
+    for line in (crop_res.get("full_text") or "").splitlines():
+        clean = line.strip()
+        if clean and clean.lower() not in prev_lines and clean.lower() not in prev_text.lower():
+            new_lines.append(clean)
+            prev_lines.add(clean.lower())
+    merged_text = "\n".join(p for p in (prev_text, *new_lines) if p).strip()
+
+    merged_formulas = list(prev_res.get("formulas") or [])
+    for f in crop_res.get("formulas") or []:
+        if f and f not in merged_formulas:
+            merged_formulas.append(f)
+
+    merged_blocks = [b.model_copy(deep=True) for b in (prev_res.get("blocks") or [])]
+    seen_block_texts = {b.text.strip().lower() for b in merged_blocks if b.text}
+    for b in crop_res.get("blocks") or []:
+        if b.text.strip().lower() in seen_block_texts:
+            continue
+        remapped = b.model_copy(deep=True)
+        remapped.bbox = _remap_crop_bbox(b.bbox, crop_box, full_w, full_h)
+        merged_blocks.append(remapped)
+        seen_block_texts.add(b.text.strip().lower())
+
+    merged_figs = [fig.model_copy(deep=True) for fig in (prev_res.get("figures") or [])]
+    for fig in crop_res.get("figures") or []:
+        remapped_fig = fig.model_copy(deep=True)
+        remapped_fig.bbox = _remap_crop_bbox(fig.bbox, crop_box, full_w, full_h)
+        merged_figs.append(remapped_fig)
+
+    return {
+        "full_text": merged_text,
+        "formulas": merged_formulas,
+        "blocks": merged_blocks,
+        "figures": merged_figs,
+        "markdown": prev_res.get("markdown", ""),
+    }
+
+
 class _PPStructureV3Singleton:
     """
     Shared model singleton for PPStructureV3 to avoid duplicate model loading in memory
@@ -166,12 +615,16 @@ class _PPStructureV3Singleton:
     _loaded_formula_model: Optional[str] = None
     _loaded_device: Optional[str] = None
     _loaded_cpu_threads: Optional[int] = None  # None: Paddle's default / unknown
+    _loaded_text_tier: Optional[str] = None
+    _loaded_layout_model: Optional[str] = None
     # Small LRU of parsed results keyed by keyframe. The orchestrator runs OCR and figure
     # detection back to back for each slide, so one entry per in-flight job is enough;
     # a few spare entries keep concurrent ingestion jobs from evicting each other's
     # result between those two calls (which would re-run inference).
     CACHE_SIZE = 8
     _cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    # Per-directory previous full-OCR slide (thumb, bgr, result) for incremental animation OCR.
+    _prev_slides: "OrderedDict[str, Tuple[np.ndarray, np.ndarray, Dict[str, Any]]]" = OrderedDict()
     # One model + cache are shared by every ingestion job in the process. Paddle
     # predictors are not re-entrant, so two jobs OCR-ing at once take turns here.
     _lock = threading.RLock()
@@ -187,6 +640,8 @@ class _PPStructureV3Singleton:
                            cpu_threads: Optional[int] = None) -> Any:
         target_model = (formula_model or os.getenv("OCR_FORMULA_MODEL", "S")).strip().upper()
         target_device = resolve_ocr_device(device)
+        target_tier = _ocr_text_tier(target_device)
+        target_layout = _ocr_layout_model(target_device)
         # CPU thread count (hardware effort level) is fixed when Paddle creates its predictors,
         # so a different count reloads the pipeline. Unknown (None) never forces a reload.
         target_threads = cpu_threads if (cpu_threads and target_device == "cpu") else None
@@ -200,8 +655,12 @@ class _PPStructureV3Singleton:
             cls._engine is None
             or cls._loaded_formula_model != target_model
             or cls._loaded_device != target_device
+            or cls._loaded_text_tier not in (None, target_tier)
+            or cls._loaded_layout_model not in (None, target_layout)
             or threads_changed
         ):
+            # Avoid blocking startup on PaddleX remote host connectivity checks when offline/local.
+            os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
             try:
                 from paddleocr import PPStructureV3
             except ImportError as exc:
@@ -210,29 +669,100 @@ class _PPStructureV3Singleton:
                     "Install with: pip install paddlepaddle paddleocr>=3.7.0"
                 ) from exc
 
+            init_kwargs = _build_ppstructure_kwargs(
+                PPStructureV3,
+                target_model=target_model,
+                target_device=target_device,
+                target_threads=target_threads,
+                text_tier=target_tier,
+                layout_model=target_layout,
+            )
             logger.info(
-                "Initializing PPStructureV3 (formula=%s, device=%s, cpu_threads=%s)...",
-                target_model, target_device, target_threads or "default",
+                "Initializing PPStructureV3 (layout=%s, text=%s, formula=%s, device=%s, cpu_threads=%s, table=%s)...",
+                init_kwargs.get("layout_detection_model_name", "default"),
+                target_tier,
+                target_model,
+                target_device,
+                target_threads or "default",
+                init_kwargs.get("use_table_recognition", "default"),
             )
-            thread_kwargs = {"cpu_threads": target_threads} if target_threads else {}
-            cls._engine = PPStructureV3(
-                text_detection_model_name="PP-OCRv6_small_det",
-                text_recognition_model_name="PP-OCRv6_small_rec",
-                formula_recognition_model_name=f"PP-FormulaNet_plus-{target_model}",
-                use_doc_orientation_classify=False,
-                use_doc_unwarping=False,
-                use_textline_orientation=False,
-                use_seal_recognition=False,
-                use_chart_recognition=False,
-                device=target_device,
-                **thread_kwargs,
-            )
+            cls._engine = PPStructureV3(**init_kwargs)
             cls._loaded_formula_model = target_model
             cls._loaded_device = target_device
             cls._loaded_cpu_threads = target_threads
+            cls._loaded_text_tier = target_tier
+            cls._loaded_layout_model = target_layout
             cls._cache.clear()
 
         return cls._engine
+
+    @classmethod
+    def _try_incremental(
+        cls,
+        engine: Any,
+        dir_key: str,
+        cur_bgr: np.ndarray,
+        max_diff_ratio: float,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        If the current slide differs only in a small localized region (e.g. a newly
+        revealed bullet point), OCR only that crop and merge into the prior slide's result.
+        Returns None when a full-frame OCR pass is needed.
+        """
+        import cv2
+
+        cur_h, cur_w = cur_bgr.shape[:2]
+        if min(cur_h, cur_w) < 400:
+            return None
+        cur_thumb = cv2.resize(cv2.cvtColor(cur_bgr, cv2.COLOR_BGR2GRAY), (320, 180), interpolation=cv2.INTER_AREA)
+
+        prev = cls._prev_slides.get(dir_key)
+        if prev is None or max_diff_ratio <= 0.0:
+            return None
+        prev_thumb, prev_bgr, prev_res = prev
+        if prev_bgr.shape[:2] != (cur_h, cur_w):
+            return None
+
+        mask = cv2.absdiff(prev_thumb, cur_thumb) > 20
+        changed_ratio = float(np.count_nonzero(mask)) / float(mask.size)
+        if changed_ratio == 0.0:
+            return {
+                "full_text": prev_res.get("full_text", ""),
+                "formulas": list(prev_res.get("formulas") or []),
+                "blocks": [b.model_copy(deep=True) for b in (prev_res.get("blocks") or [])],
+                "figures": [f.model_copy(deep=True) for f in (prev_res.get("figures") or [])],
+                "markdown": prev_res.get("markdown", ""),
+            }
+        if changed_ratio > max_diff_ratio:
+            return None
+
+        ys, xs = np.where(mask)
+        if ys.size == 0 or xs.size == 0:
+            return None
+        pad = 24
+        x1 = max(0, int(xs.min() * cur_w / 320.0) - pad)
+        y1 = max(0, int(ys.min() * cur_h / 180.0) - pad)
+        x2 = min(cur_w, int((xs.max() + 1) * cur_w / 320.0) + pad)
+        y2 = min(cur_h, int((ys.max() + 1) * cur_h / 180.0) + pad)
+        if (x2 - x1) < 64 or (y2 - y1) < 32:
+            # Ensure minimum context around a tiny diff
+            cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+            x1, x2 = max(0, cx - 64), min(cur_w, cx + 64)
+            y1, y2 = max(0, cy - 24), min(cur_h, cy + 24)
+
+        prev_gray_crop = cv2.cvtColor(prev_bgr[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+        cur_crop = cur_bgr[y1:y2, x1:x2]
+        cur_gray_crop = cv2.cvtColor(cur_crop, cv2.COLOR_BGR2GRAY)
+        # If content was erased rather than added/modified, do a full-page OCR to avoid ghost text.
+        if _edge_energy(cur_gray_crop) < _edge_energy(prev_gray_crop) * 0.8:
+            return None
+
+        try:
+            raw_res = engine.predict(cur_crop)[0]
+        except TypeError:
+            return None
+        crop_res = _parse_ppstructure_result(raw_res, width=x2 - x1, height=y2 - y1)
+        return _merge_incremental_result(prev_res, crop_res, (x1, y1, x2, y2), cur_w, cur_h)
 
     @classmethod
     def process_keyframe(
@@ -259,17 +789,18 @@ class _PPStructureV3Singleton:
         device: Optional[str] = None,
         cpu_threads: Optional[int] = None,
     ) -> Dict[str, Any]:
+        max_side = _ocr_max_side()
         if isinstance(image, (str, Path)):
             resolved = Path(image).resolve()
             try:
                 mtime = resolved.stat().st_mtime_ns  # a rewritten keyframe is a new entry
             except OSError:
                 mtime = 0
-            cache_key = f"{resolved}|{mtime}"
+            cache_key = f"{resolved}|{mtime}|{max_side}"
         elif isinstance(image, np.ndarray):
-            cache_key = f"ndarray_{id(image)}_{image.shape}"
+            cache_key = f"ndarray_{id(image)}_{image.shape}|{max_side}"
         else:
-            cache_key = str(image)
+            cache_key = f"{image}|{max_side}"
 
         cached = cls._cache.get(cache_key)
         if cached is not None:
@@ -278,108 +809,33 @@ class _PPStructureV3Singleton:
 
         engine = cls.get_engine(formula_model=formula_model, device=device, cpu_threads=cpu_threads)
 
-        width, height = 1920, 1080
-        if isinstance(image, np.ndarray):
-            height, width = image.shape[:2]
-        elif isinstance(image, (str, Path)) and Path(image).exists():
-            try:
-                from PIL import Image as PILImage
-                with PILImage.open(image) as im:
-                    width, height = im.size
-            except Exception:
-                pass
+        img_input, width, height = _prepare_ocr_image(image, max_side=max_side)
 
-        img_input = str(image) if isinstance(image, (str, Path)) else image
-        raw_res = engine.predict(img_input)[0]
+        parsed_output: Optional[Dict[str, Any]] = None
+        dir_key: Optional[str] = None
+        cur_bgr: Optional[np.ndarray] = None
+        diff_limit = _ocr_diff_max_ratio()
+        if diff_limit > 0.0 and isinstance(image, (str, Path)):
+            import cv2
 
-        raw_md = getattr(raw_res, "markdown", "")
-        if isinstance(raw_md, dict):
-            raw_md = raw_md.get("markdown_texts", "")
-        full_text, formulas = split_math_markdown(str(raw_md or ""))
+            dir_key = str(Path(image).resolve().parent)
+            cur_bgr = img_input if isinstance(img_input, np.ndarray) else cv2.imread(str(img_input))
+            if cur_bgr is not None:
+                parsed_output = cls._try_incremental(engine, dir_key, cur_bgr, max_diff_ratio=diff_limit)
 
-        blocks: List[OCRBlockRecord] = []
-        figures: List[FigureRecord] = []
+        if parsed_output is None:
+            raw_res = engine.predict(img_input)[0]
+            parsed_output = _parse_ppstructure_result(raw_res, width=width, height=height)
 
-        res_dict = getattr(raw_res, "json", {})
-        if isinstance(res_dict, dict):
-            layout_data = res_dict.get("res") or res_dict
-            boxes = (
-                layout_data.get("boxes")
-                or layout_data.get("layout_dets")
-                or layout_data.get("parsing_res")
-            )
-            if isinstance(boxes, list):
-                for item in boxes:
-                    if not isinstance(item, dict):
-                        continue
-                    label = str(item.get("label") or item.get("category_name", "text")).lower()
-                    score = float(item.get("score") or item.get("confidence", 1.0))
-                    score = max(0.0, min(1.0, score))
+        if dir_key is not None and cur_bgr is not None:
+            import cv2
 
-                    coord = item.get("coordinate") or item.get("bbox") or item.get("box")
-                    if isinstance(coord, (list, tuple)) and len(coord) == 4:
-                        x1 = max(0.0, min(1.0, float(coord[0]) / max(1, width)))
-                        y1 = max(0.0, min(1.0, float(coord[1]) / max(1, height)))
-                        x2 = max(0.0, min(1.0, float(coord[2]) / max(1, width)))
-                        y2 = max(0.0, min(1.0, float(coord[3]) / max(1, height)))
-                        norm_bbox = [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)]
-                    else:
-                        norm_bbox = [0.0, 0.0, 1.0, 1.0]
+            thumb = cv2.resize(cv2.cvtColor(cur_bgr, cv2.COLOR_BGR2GRAY), (320, 180), interpolation=cv2.INTER_AREA)
+            cls._prev_slides[dir_key] = (thumb, cur_bgr, parsed_output)
+            cls._prev_slides.move_to_end(dir_key)
+            while len(cls._prev_slides) > 4:
+                cls._prev_slides.popitem(last=False)
 
-                    if label in ("chart", "table", "image", "figure", "diagram", "flowchart"):
-                        fig_type = LAYOUT_TO_FIGURE_TYPE.get(label, FigureType.OTHER)
-                        figures.append(
-                            FigureRecord(
-                                type=fig_type,
-                                bbox=norm_bbox,
-                                confidence=score,
-                                dominant_colors=[],
-                                table_data=None,
-                            )
-                        )
-                    else:
-                        is_formula = label in ("formula", "equation")
-                        txt = str(item.get("text") or item.get("transcription") or "").strip()
-                        if txt:
-                            blocks.append(
-                                OCRBlockRecord(
-                                    text=txt,
-                                    bbox=norm_bbox,
-                                    confidence=score,
-                                    is_formula=is_formula,
-                                    latex=txt if is_formula else None,
-                                )
-                            )
-
-        # Fallback to page-level blocks if per-line layout boxes were absent
-        if not blocks:
-            if full_text:
-                blocks.append(
-                    OCRBlockRecord(
-                        text=full_text,
-                        bbox=[0.0, 0.0, 1.0, 1.0],
-                        confidence=1.0,
-                        is_formula=False,
-                    )
-                )
-            for f in formulas:
-                blocks.append(
-                    OCRBlockRecord(
-                        text=f,
-                        bbox=[0.0, 0.0, 1.0, 1.0],
-                        confidence=1.0,
-                        is_formula=True,
-                        latex=f,
-                    )
-                )
-
-        parsed_output = {
-            "full_text": full_text,
-            "formulas": formulas,
-            "blocks": blocks,
-            "figures": figures,
-            "markdown": str(raw_md or ""),
-        }
         cls._cache[cache_key] = parsed_output
         cls._cache.move_to_end(cache_key)
         while len(cls._cache) > cls.CACHE_SIZE:
