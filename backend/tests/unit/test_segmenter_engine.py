@@ -231,3 +231,41 @@ def test_grid_diff_and_enforce_max_duration():
     assert cell_pct < 5.0
     assert global_mad < 15.0
     assert _enforce_max_duration([0.0, 250.0], 100.0) == [0.0, 83.33, 166.67, 250.0]
+
+
+def _write_lecture_with_short_flashes(path, fps=30, w=320, h=180):
+    """Synthetic lecture: 6 s slides with 1 s and 0.5 s slides in between (all < min_duration)."""
+    import cv2
+
+    durations = [6.0, 1.0, 1.0, 6.0, 0.5, 6.0]
+    colors = [(255, 255, 255), (0, 0, 0), (0, 0, 255), (0, 255, 0), (255, 0, 0), (0, 255, 255)]
+    out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    for idx, (dur, color) in enumerate(zip(durations, colors)):
+        for _ in range(int(round(dur * fps))):
+            frame = np.full((h, w, 3), color, dtype=np.uint8)
+            cv2.putText(frame, f"slide {idx}", (20, 100), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (128, 128, 128), 2)
+            out.write(frame)
+    out.release()
+
+
+@pytest.mark.parametrize("segmenter_cls", [PySceneDetectVisualSegmenter, FastVisualSegmenter])
+def test_segmenters_never_cut_before_min_duration(tmp_path, segmenter_cls):
+    """
+    Regression: PySceneDetect counts min_scene_len in real video frames, but it was
+    divided by the frame skip, so a 5 s minimum became ~0.3 s and 0.5 s segments appeared.
+    Every segment except the last (which ends at the video's end) must be >= min_duration.
+    """
+    import asyncio
+
+    pytest.importorskip("scenedetect")
+    video_path = tmp_path / "flipping.mp4"
+    _write_lecture_with_short_flashes(video_path)
+
+    segs = asyncio.run(
+        segmenter_cls().process(
+            video_path=video_path, keyframe_dir=tmp_path / "kf", video_id="v", min_duration=5.0
+        )
+    )
+    assert len(segs) >= 2, "the synthetic video should be cut at least once"
+    for s in segs[:-1]:
+        assert s.end_time - s.start_time >= 5.0 - 0.05, (segmenter_cls.__name__, s.start_time, s.end_time)
