@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import INDICES_DIR, KEYFRAMES_DIR, UPLOADS_DIR, get_db
 from app.core.hardware import EFFORT_LEVELS, EffortLevel, all_budgets, cpu_count, default_effort
+from app.pipeline.ingestion.asr import default_asr_model
 from app.models.db_models import VideoModel
 
 router = APIRouter(prefix="/system", tags=["System"])
@@ -116,7 +117,7 @@ def pipeline_info() -> List[PipelineStageInfo]:
         _stage("segmenter", "Slide segmentation", orch.segmenter, ("DefaultVisualSegmenter",), seg_engine,
                f"threshold {getattr(orch.segmenter, 'threshold', '?')}"),
         _stage("asr", "Speech recognition", orch.asr, ("DefaultASREngine",), "faster-whisper",
-               f"model {getattr(orch.asr, '_model_size', os.getenv('ASR_MODEL', 'small'))}, "
+               f"model {getattr(orch.asr, '_model_size', os.getenv('ASR_MODEL') or default_asr_model())}, "
                f"device {getattr(orch.asr, '_device', os.getenv('ASR_DEVICE', 'cuda'))}"),
         _stage("ocr", "Slide text & formulas", orch.ocr, ("DefaultOCREngine",), "PP-StructureV3",
                f"formula model {os.getenv('OCR_FORMULA_MODEL', 'S')}, device {os.getenv('OCR_DEVICE', 'cuda')}"),

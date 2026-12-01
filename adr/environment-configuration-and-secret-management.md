@@ -42,7 +42,7 @@ We decompose the project's configuration space into five functional tiers based 
 * **Tier 4: Pipeline Stage Toggles & Model Hyperparameters**:
   * `USE_REAL_SEGMENTER`, `USE_REAL_ASR`, `USE_REAL_OCR`, `USE_REAL_EMBEDDER`, `USE_REAL_VERIFIER`: Boolean flags (`0` / `1`) controlling mock vs. real engine injection.
   * `SEGMENTER_THRESHOLD`: Scene cut detection sensitivity (default: `8.0`).
-  * `ASR_MODEL`: Faster-Whisper weight variant (default: `small`, multilingual).
+  * `ASR_MODEL`: Faster-Whisper weight variant (default: `distil-small.en` when `ASR_LANGUAGE=en`, otherwise multilingual `small`).
   * `ASR_DEVICE`: ASR inference device (`cuda` or `cpu`, default: `cuda` with automatic CPU fallback).
   * `ASR_BEAM_SIZE`, `ASR_VAD_FILTER`, `ASR_LANGUAGE`: decoding settings (defaults `1`, `1`, `en`).
   * `OCR_DEVICE`: OCR compute target (`cuda` or `cpu`, default: `cuda` with automatic CPU fallback).
@@ -106,7 +106,7 @@ We implement the following configuration and secret management architecture:
 | `SEGMENTER_BACKEND` | Hyperparameter | **Safe / Public** | `fast` | Segmenter implementation: `fast` (1-pass low-res grid diff) or `pyscenedetect` |
 | `SEGMENTER_THRESHOLD` | Hyperparameter | **Safe / Public** | `8.0` | Slide scene change threshold |
 | `SEGMENTER_SAMPLE_FPS` | Hyperparameter | **Safe / Public** | `2.0` | Frame sampling rate (fps) for `FastVisualSegmenter` |
-| `ASR_MODEL` | Hyperparameter | **Safe / Public** | `small` | faster-whisper model (multilingual; `*.en` variants are English-only) |
+| `ASR_MODEL` | Hyperparameter | **Safe / Public** | `distil-small.en` (`en`) / `small` | faster-whisper model; unset picks `distil-small.en` for `ASR_LANGUAGE=en`, else multilingual `small` (`*.en` variants are English-only) |
 | `ASR_DEVICE` | Compute Target | **Safe / Public** | `cuda` | ASR device (`cuda` / `cpu`); falls back to CPU when CUDA is unusable |
 | `ASR_BEAM_SIZE` | Hyperparameter | **Safe / Public** | `1` | Beam size (1 = greedy) |
 | `ASR_VAD_FILTER` | Hyperparameter | **Safe / Public** | `1` | Silero VAD skips silence |

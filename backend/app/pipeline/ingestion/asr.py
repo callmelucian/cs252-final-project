@@ -96,6 +96,18 @@ MOCK_SPEECH_DATA = [
 ]
 
 
+# Default when ASR_MODEL is unset. distil-small.en (Distil-Whisper, 166M params) is about
+# twice as fast as small on CPU with close English accuracy, but it only knows English,
+# so any other ASR_LANGUAGE (or "auto") keeps the multilingual small model.
+DEFAULT_ASR_MODEL_EN = "distil-small.en"
+DEFAULT_ASR_MODEL_MULTILINGUAL = "small"
+
+
+def default_asr_model() -> str:
+    lang = os.getenv("ASR_LANGUAGE", "en").strip().lower()
+    return DEFAULT_ASR_MODEL_EN if lang == "en" else DEFAULT_ASR_MODEL_MULTILINGUAL
+
+
 def resolve_asr_device(requested: Optional[str] = None) -> str:
     """
     Resolve computation device for faster-whisper.
@@ -186,7 +198,7 @@ class FasterWhisperASREngine(BaseASREngine):
         model_size: Optional[str] = None,
         device: Optional[str] = None,
     ) -> None:
-        self._model_size = (model_size or os.getenv("ASR_MODEL", "small")).strip()
+        self._model_size = (model_size or os.getenv("ASR_MODEL") or default_asr_model()).strip()
         self._device = resolve_asr_device(device)
         self._model: Any = None
         self._cpu_threads: Optional[int] = None  # CPU threads the loaded model uses (None: library default)

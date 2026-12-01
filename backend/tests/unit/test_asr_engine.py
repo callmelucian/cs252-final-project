@@ -111,3 +111,24 @@ def test_orchestrator_asr_env_flag():
     with patch.dict(os.environ, {"USE_REAL_ASR": "1"}):
         stage_real = get_default_asr_stage()
         assert isinstance(stage_real, FasterWhisperASREngine)
+
+
+def test_default_asr_model_is_distil_for_english_and_small_otherwise(monkeypatch):
+    from app.pipeline.ingestion.asr import FasterWhisperASREngine, default_asr_model
+
+    monkeypatch.delenv("ASR_MODEL", raising=False)
+    monkeypatch.delenv("ASR_LANGUAGE", raising=False)
+    assert default_asr_model() == "distil-small.en"  # ASR_LANGUAGE defaults to en
+    assert FasterWhisperASREngine(device="cpu")._model_size == "distil-small.en"
+
+    monkeypatch.setenv("ASR_LANGUAGE", "vi")
+    assert default_asr_model() == "small"  # distil-small.en only knows English
+    monkeypatch.setenv("ASR_LANGUAGE", "auto")
+    assert default_asr_model() == "small"
+
+    monkeypatch.setenv("ASR_MODEL", "")  # docker-compose passes an empty value when unset
+    monkeypatch.setenv("ASR_LANGUAGE", "en")
+    assert FasterWhisperASREngine(device="cpu")._model_size == "distil-small.en"
+
+    monkeypatch.setenv("ASR_MODEL", "base.en")
+    assert FasterWhisperASREngine(device="cpu")._model_size == "base.en"
