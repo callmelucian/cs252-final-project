@@ -94,7 +94,7 @@ flowchart LR
 | `layout_detection_model_name` | `OCR_LAYOUT_MODEL` (`"PP-DocLayout_plus-L"`) | Accurate layout detection across slides, tables, and formulas (`-M`/`-S` available via env). |
 | `text_detection_model_name` / `text_recognition_model_name` | `PP-OCRv6_{OCR_TEXT_TIER}_{det,rec}` (`tiny` on CPU, `small` on CUDA) | `tiny` is ~4× faster on CPU. |
 | `formula_recognition_model_name` | `"PP-FormulaNet_plus-S"` | `OCR_FORMULA_MODEL=L` selects the large model. |
-| `OCR_MAX_SIDE` / `text_det_limit_side_len` | `1280` / `736` (CPU) | Downscales keyframes in memory before OCR. |
+| `OCR_MAX_SIDE` / `text_det_limit_side_len` | `1280` / `736` (CPU) | Downscales keyframes in memory before OCR to fit 720p (long side ≤ 1280, short side ≤ 720), the size the OCR benchmark found loses no accuracy. |
 | `device` | `OCR_DEVICE` (default `cuda`, CPU fallback) | |
 | orientation / unwarping / textline orientation / seal / chart / table / region | disabled (`OCR_TABLE_RECOGNITION=0`, `OCR_REGION_DETECTION=0`) | Slides are upright; flat table text stays searchable without table structure overhead. |
 

@@ -113,7 +113,7 @@ We implement the following configuration and secret management architecture:
 | `ASR_LANGUAGE` | Hyperparameter | **Safe / Public** | `en` | Spoken audio transcription language |
 | `OCR_DEVICE` | Compute Target | **Safe / Public** | `cuda` | OCR device (`cuda` / `cpu`); falls back to CPU when Paddle has no CUDA |
 | `OCR_FORMULA_MODEL` | Hyperparameter | **Safe / Public** | `S` | `PP-FormulaNet_plus-S` / `-L` |
-| `OCR_MAX_SIDE` | Hyperparameter | **Safe / Public** | `1280` | Max longest side (px) when resizing keyframes for OCR in memory (`0` disables) |
+| `OCR_MAX_SIDE` | Hyperparameter | **Safe / Public** | `1280` | Keyframes are resized in memory for OCR to fit this long side and 9/16 of it on the short side (`1280` = 720p; `0` disables) |
 | `OCR_TABLE_RECOGNITION` | Hyperparameter | **Safe / Public** | `0` | Enable PP-StructureV3 table structure sub-model (`1` populates `table_data`; `0` keeps flat text) |
 | `OCR_REGION_DETECTION` | Hyperparameter | **Safe / Public** | `0` | Enable PP-StructureV3 region detection sub-model |
 | `OCR_TEXT_TIER` | Hyperparameter | **Safe / Public** | `tiny` (CPU) / `small` (CUDA) | PP-OCRv6 text det/rec tier (`tiny`, `small`, `medium`) |

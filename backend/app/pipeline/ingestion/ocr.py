@@ -172,19 +172,39 @@ def _ocr_max_side() -> int:
         return 1280
 
 
+def _imread_bgr(path: Union[str, Path]) -> Optional[np.ndarray]:
+    """Read an image as BGR. cv2.imread cannot open non-ASCII paths on Windows; imdecode can."""
+    try:
+        import cv2
+
+        return cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_COLOR)
+    except Exception:
+        return None
+
+
+def _ocr_scale(w: int, h: int, max_side: int) -> float:
+    """
+    Downscale factor so the image fits max_side x (max_side * 9/16), i.e. 1280 -> 720p
+    in either orientation (a 4:3 slide becomes 960x720, as in the OCR benchmark).
+    """
+    if max_side <= 0 or w <= 0 or h <= 0:
+        return 1.0
+    return min(1.0, max_side / float(max(w, h)), (max_side * 9 / 16) / float(min(w, h)))
+
+
 def _prepare_ocr_image(
     image: Union[str, Path, np.ndarray], max_side: int
 ) -> Tuple[Union[str, np.ndarray], int, int]:
     """
-    Load and downscale image in memory so its longest side is <= max_side (if > 0).
+    Load and downscale image in memory so it fits 720p for max_side=1280 (see _ocr_scale).
     Never mutates the keyframe file on disk; falls back cleanly for non-image test dummies.
     """
     if isinstance(image, np.ndarray):
         h, w = image.shape[:2]
-        if max_side > 0 and max(h, w) > max_side:
+        scale = _ocr_scale(w, h, max_side)
+        if scale < 1.0:
             import cv2
 
-            scale = max_side / float(max(h, w))
             nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
             return cv2.resize(image, (nw, nh), interpolation=cv2.INTER_AREA), nw, nh
         return image, w, h
@@ -193,11 +213,11 @@ def _prepare_ocr_image(
         try:
             import cv2
 
-            arr = cv2.imread(str(image))
+            arr = _imread_bgr(image)
             if arr is not None:
                 h, w = arr.shape[:2]
-                if max_side > 0 and max(h, w) > max_side:
-                    scale = max_side / float(max(h, w))
+                scale = _ocr_scale(w, h, max_side)
+                if scale < 1.0:
                     nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
                     return cv2.resize(arr, (nw, nh), interpolation=cv2.INTER_AREA), nw, nh
                 return str(image), w, h
@@ -960,7 +980,7 @@ class _PPStructureV3Singleton:
             import cv2
 
             dir_key = str(Path(image).resolve().parent)
-            cur_bgr = img_input if isinstance(img_input, np.ndarray) else cv2.imread(str(img_input))
+            cur_bgr = img_input if isinstance(img_input, np.ndarray) else _imread_bgr(img_input)
             if cur_bgr is not None:
                 parsed_output = cls._try_incremental(engine, dir_key, cur_bgr, max_diff_ratio=diff_limit)
 

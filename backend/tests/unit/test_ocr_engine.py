@@ -491,3 +491,18 @@ def test_incremental_diff_ocr_reocrs_whole_slide_when_text_is_edited_in_place(tm
     assert calls == ["full", "full"]  # the edit overlapped existing text: no crop merge
     assert r2.full_text == "Hidden Tables"
     assert "Header Title" not in r2.full_text
+
+
+def test_prepare_ocr_image_reads_non_ascii_paths_and_caps_4_3_at_720p(tmp_path):
+    import cv2
+    import numpy as np
+
+    # Space + Vietnamese letters: cv2.imread returns None for such paths on Windows.
+    path = tmp_path / "bài giảng 01.jpg"
+    ok, buf = cv2.imencode(".jpg", np.full((1500, 2000, 3), 200, dtype=np.uint8))
+    assert ok
+    buf.tofile(str(path))
+
+    resized, w, h = _prepare_ocr_image(path, max_side=1280)
+    assert isinstance(resized, np.ndarray)
+    assert (w, h) == (960, 720)  # 4:3 slide fits 720p, not 1280x960
