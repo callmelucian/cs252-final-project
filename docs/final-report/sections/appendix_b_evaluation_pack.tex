@@ -36,15 +36,15 @@ Table~\ref{tab:full_ocr_bench} reproduces the full measured benchmark output fro
 }
 \end{table}
 
-\subsection{Automated Test Suite Verification \& Coverage}
-Live verification executed prior to report finalization confirmed all core checks pass cleanly:
+\subsection{Automated Test Suite}
+Run on the current code before submission, with mock models (\texttt{USE\_REAL\_*=0}):
 \begin{itemize}
-    \item \textbf{Backend Suite (\texttt{python -m pytest -q}):} \textbf{238 passed, 10 skipped in 25.80\,s} across 41 test files in \texttt{backend/tests/}:
+    \item \textbf{Backend (\texttt{python -m pytest -q}):} \textbf{286 passed} in 43\,s across 51 test files.
     \begin{itemize}
-        \item \textit{Unit Tests (26 files):} Segmenter, ASR, OCR, OCR dHash reuse, \texttt{chart\_processor} figures, SigLIP~2 embedder, formula search, modality/temporal filtering, ranker figure boost, ranker on-screen text boost, relevance gate, retrieval rejection, out-of-domain gate, verifier rounds, progressive stage tracker, partial search, hardware effort budgeting, CORS config, storage paths, startup preload, and orchestrator offloading.
-        \item \textit{Integration Tests (14 files):} Video upload/delete/reindex, corpus CRUD/merge/cascade delete, hardware effort API, job status/SSE, progressive ingestion, cancel-on-delete, media 206/416 range serving, canonical metadata export/import, search, out-of-domain rejection, and concurrent ingestion.
-        \item \textit{End-to-End Tests (1 file):} \texttt{test\_end\_to\_end\_pipeline.py} verifying upload $\rightarrow$ ingestion $\rightarrow$ search $\rightarrow$ media playback.
+        \item \textit{Unit (27 files):} each module (segmenter, ASR, OCR and slide reuse, figures and \texttt{chart\_processor}, embedder, intent parser, ranker boosts, relevance gate, out-of-domain rejection, verifier rounds), progressive indexing, effort levels, CORS, storage paths, and startup.
+        \item \textit{Integration (23 files):} every API router (videos, corpora, jobs and SSE, media range requests, metadata, search), ingestion queueing, failure and cancellation, reindexing, and concurrent ingestion.
+        \item \textit{End-to-end (1 file):} upload $\rightarrow$ ingestion $\rightarrow$ search $\rightarrow$ playback.
     \end{itemize}
-    \item \textbf{Chart Processor Tests:} 10 dedicated unit and integration test modules under \texttt{chart\_processor/tests/} covering YOLO layout, occlusion scoring, temporal median frame curation, JSON cleaning, Qwen-VL extraction, and schema validation.
-    \item \textbf{Frontend Type Check (\texttt{cd frontend \&\& npx tsc --noEmit}):} Exited with code \textbf{0} (strict TypeScript mode enabled, zero type errors).
+    \item \textbf{Chart processor:} 11 test files under \texttt{chart\_processor/tests/} (layout detection, frame curation, extraction, schemas, full pipeline).
+    \item \textbf{Frontend (\texttt{npx tsc --noEmit}):} strict TypeScript check passes with no errors.
 \end{itemize}

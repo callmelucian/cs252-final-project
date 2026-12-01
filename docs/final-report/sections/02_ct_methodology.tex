@@ -1,28 +1,205 @@
 \section{Computational Thinking Methodology (Four Pillars)}
 \label{sec:ct_methodology}
 
-In line with the CSC10014 design mandate---\textit{``AI is one computational component, not the architecture''}---we applied all four pillars of Computational Thinking (Decomposition, Pattern Recognition, Abstraction, and Algorithm Design) to separate deterministic control, indexing, and validation from localized AI perception and verification.
+In line with the CS252 design mandate---\textit{``AI is one computational component, not the architecture''}---we applied the four pillars of Computational Thinking to separate deterministic control, indexing, and validation from the few places where AI is needed: perceiving content and verifying final candidates.
 
+% ============================================================================
 \subsection{Decomposition}
-We decomposed the problem across four complementary views, aligned with both our project proposal and the final presentation architecture:
+We decomposed the problem from five views, one for each kind of decomposition in the course.
 
-\begin{enumerate}
-    \item \textbf{Structural System Decomposition:} The top-level application splits cleanly into a \textbf{React 19 SPA Frontend} (user interface, media playback, client state), a \textbf{FastAPI Backend} (API routing, orchestration, control logic), and a \textbf{Persistent Storage Layer} (SQLite WAL metadata, FAISS vector indices, BM25Plus lexical tokens, and raw media files).
-    \item \textbf{Functional Pipeline Decomposition (10 Pluggable Modules):} Driven by latency asymmetry (Pattern~4 below), the backend splits into two independent pipelines: an \textbf{Offline Ingestion Pipeline} comprising 5 modules (\textbf{M1} Visual Segmenter, \textbf{M2} Speech ASR, \textbf{M3} OCR \& Formula Engine, \textbf{M4} Figure \& Chart Detector, \textbf{M5} Multimodal Dense Embedder) and an \textbf{Online Retrieval Pipeline} comprising 5 modules (\textbf{M6} Prompt Intent Parser, \textbf{M7} Lexical BM25 Search, \textbf{M8} Dense FAISS Search, \textbf{M9} Score Fusion \& Ranker, \textbf{M10} Visual Verifier). Each module satisfies the \textit{``when to stop decomposing''} criterion: single responsibility, clean I/O schema, and independent testability via mock test doubles.
-    \item \textbf{Data-Driven Video Taxonomy Decomposition:} Running a single cut detector across 22 diverse lecture videos revealed wildly divergent transition densities: \textbf{1--3 cuts/10\,min} for editor-only videos, \textbf{6--25 cuts/10\,min} for slide-based lectures, \textbf{53--200 cuts/10\,min} for animation-heavy lectures (e.g., 3Blue1Brown), and \textbf{112--592 cuts/10\,min} for screencast + camera recordings. Treating all educational videos identically fails; decomposing by video category isolated slide-based lectures as our primary high-precision target while identifying screencasts and animations as distinct sub-problems.
-    \item \textbf{Temporal Phase Decomposition:} The 10-week engineering effort was decomposed sequentially across planning and proposal (Weeks 1--3), dataset collection and parallel branch research (Week 4), pipeline v1 integration and parameter tuning (Week 5), MVP demo and QA audit (Week 6), multimodal SigLIP~2 upgrade and defect remediation (Week 7), and progressive indexing, hardware effort budgeting, chart processing, and final reporting (Weeks 8--10).
-\end{enumerate}
+% ----------------------------------------------------------------------------
+\subsubsection{Structural decomposition (top-down)}
+Figure~\ref{fig:decomposition} splits the system into tiers, the backend into two pipelines, and each pipeline into modules. Table~\ref{tab:deep_decomposition} goes one level deeper, into the steps inside each module.
 
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    root/.style={rectangle, draw=NavyPrimary, fill=NavyPrimary, text=white, rounded corners=2pt, minimum height=0.75cm, align=center, font=\sffamily\small\bfseries, inner sep=4pt},
+    part/.style={rectangle, draw=NavyPrimary, fill=TintBg, rounded corners=2pt, minimum height=1.1cm, text width=4.1cm, align=center, font=\sffamily\scriptsize, inner sep=4pt},
+    pipe/.style={rectangle, draw=PurpleCT, fill=white, rounded corners=2pt, text width=5.0cm, align=left, font=\sffamily\scriptsize, inner sep=5pt},
+    edge/.style={draw=SlateMuted, thick}
+]
+\node[root] (sys) at (0,0) {Lecture navigation system};
+\node[part] (fe) at (-5.6,-1.5) {\textbf{Frontend} (React)\\upload, search, video player};
+\node[part] (be) at (0,-1.5) {\textbf{Backend} (FastAPI)\\API, job queue, pipelines};
+\node[part] (st) at (5.6,-1.5) {\textbf{Storage}\\SQLite, FAISS + BM25 index,\\video and keyframe files};
+\node[pipe] (off) at (-2.8,-3.9) {\textbf{Offline: indexing} (once per video)\\[2pt]
+M1 Slide segmenter\\M2 Speech recognition (ASR)\\M3 Slide text and formulas (OCR)\\M4 Figure detector\\M5 Image + text embedder};
+\node[pipe] (on) at (2.8,-3.9) {\textbf{Online: search} (once per query)\\[2pt]
+M6 Prompt parser\\M7 Keyword search (BM25)\\M8 Vector search (FAISS)\\M9 Score fusion and ranking\\M10 Verifier};
+\draw[edge] (sys.south) -- ++(0,-0.35) -| (fe.north);
+\draw[edge] (sys.south) -- (be.north);
+\draw[edge] (sys.south) -- ++(0,-0.35) -| (st.north);
+\draw[edge] (be.south) -- ++(0,-0.4) -| (off.north);
+\draw[edge] (be.south) -- ++(0,-0.4) -| (on.north);
+\end{tikzpicture}
+\caption{Structural decomposition, levels 1--3.}
+\label{fig:decomposition}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Level 4: the steps inside each module, and the tests that cover each module on its own.}
+\label{tab:deep_decomposition}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l Y >{\raggedright\arraybackslash\footnotesize}p{4.4cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Steps inside} & \textbf{Unit tests} \\
+\midrule
+M1 Segmenter & sample frames $\rightarrow$ detect slide changes $\rightarrow$ grab keyframe $\rightarrow$ hash keyframe & \texttt{test\_segmenter\_engine} \\
+M2 ASR & transcribe audio $\rightarrow$ word timestamps $\rightarrow$ assign words to slides & \texttt{test\_asr\_engine}, \texttt{test\_silent\_slide\_asr} \\
+M3 OCR & detect layout $\rightarrow$ read text $\rightarrow$ read formulas $\rightarrow$ reuse repeated slides & \texttt{test\_ocr\_engine}, \texttt{test\_ocr\_reuse} \\
+M4 Figures & take figure boxes from the layout $\rightarrow$ (optional) read chart text & \texttt{test\_chart\_processor\_figures} \\
+M5 Embedder & embed image $\rightarrow$ embed text in 40-word windows $\rightarrow$ fuse & \texttt{test\_embedder\_engine} \\
+M6 Parser & find figure type $\rightarrow$ find quoted text $\rightarrow$ find ``first/second half'' & \texttt{test\_intent\_parser} \\
+M7/M8 Search & tokenize or embed query $\rightarrow$ look up index $\rightarrow$ top candidates & \texttt{test\_relevance\_gate}, \texttt{test\_search\_index\_cache} \\
+M9 Ranker & add scores $\rightarrow$ apply boosts $\rightarrow$ relevance gate $\rightarrow$ confidence & \texttt{test\_ranker\_figure\_boost}, \texttt{test\_relevance\_gate} \\
+M10 Verifier & batch top 10 $\rightarrow$ ask Gemini $\rightarrow$ fall back to a local check & \texttt{test\_verifier\_engine}, \texttt{test\_verify\_rounds} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+We stopped decomposing at the module level because every module meets the course's three stopping criteria: it has \textbf{one responsibility}, it is \textbf{understandable} from its input/output contract alone (Section~\ref{sec:abstraction}), and it is \textbf{independent}: it has a mock version and its own tests, so it can be built and tested without the others.
+
+% ----------------------------------------------------------------------------
+\subsubsection{Functional decomposition (process steps)}
+Each pipeline is a fixed sequence of operations (Figure~\ref{fig:functional}). Section~\ref{sec:algorithm} gives the rules for each step.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    st/.style={rectangle, draw=NavyPrimary, fill=TintBg, rounded corners=2pt, minimum height=0.8cm, text width=2.05cm, align=center, font=\sffamily\scriptsize, inner sep=3pt},
+    qs/.style={rectangle, draw=PurpleCT, fill=white, rounded corners=2pt, minimum height=0.8cm, text width=2.05cm, align=center, font=\sffamily\scriptsize, inner sep=3pt},
+    lab/.style={font=\sffamily\scriptsize\bfseries, anchor=east, text width=1.3cm, align=right},
+    arr/.style={->, >=Stealth, thick, draw=SlateMuted}
+]
+\node[st] (a1) at (0,0) {Find slide changes};
+\node[st, right=0.35cm of a1] (a2) {Transcribe speech};
+\node[st, right=0.35cm of a2] (a3) {Read slide text and figures};
+\node[st, right=0.35cm of a3] (a4) {Embed image and text};
+\node[st, right=0.35cm of a4] (a5) {Publish index};
+\node[lab, left=0.25cm of a1, text=NavyPrimary] {Video};
+\node[qs] (b1) at (0,-1.3) {Parse prompt};
+\node[qs, right=0.35cm of b1] (b2) {Retrieve candidates};
+\node[qs, right=0.35cm of b2] (b3) {Score and filter};
+\node[qs, right=0.35cm of b3] (b4) {Verify top 10};
+\node[qs, right=0.35cm of b4] (b5) {Answer};
+\node[lab, left=0.25cm of b1, text=PurpleCT] {Prompt};
+\foreach \x/\y in {a1/a2,a2/a3,a3/a4,a4/a5,b1/b2,b2/b3,b3/b4,b4/b5} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\caption{Functional decomposition of indexing (top) and search (bottom).}
+\label{fig:functional}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsubsection{Data-driven decomposition (by kind of input)}
+Our inputs are not uniform, so we split each one by type and treat each type as its own sub-problem.
+
+\textbf{By video type.} One cut detector on 22 lecture videos from our corpus produced counts that differ by two orders of magnitude (Table~\ref{tab:video_types}). No single setting serves every type, so slide lectures are our main problem and the other types are separate sub-problems.
+
+\begin{table}[H]
+\centering
+\caption{Slide changes detected per 10 minutes by one cut detector on 22 lecture videos.}
+\label{tab:video_types}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}l r l@{}}
+\toprule
+\textbf{Video type} & \textbf{Cuts / 10 min} & \textbf{Treatment} \\
+\midrule
+Slide lectures (biology, CS) & 6--25 & Main target of this project \\
+Animation (e.g.\ 3Blue1Brown) & 53--200 & Separate sub-problem (future work) \\
+Screencast + camera & 112--592 & Separate sub-problem (future work) \\
+Screencast, code editor only & 1--3 & Separate sub-problem (future work) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{By prompt type.} We collected prompts into six types; each is handled by a different part of the search (Table~\ref{tab:prompt_types}).
+
+\begin{table}[H]
+\centering
+\caption{Prompt types and the part of the system that handles each.}
+\label{tab:prompt_types}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Prompt type} & \textbf{Example} & \textbf{Handled by} \\
+\midrule
+Speech & \textit{``where the lecturer explains tone sandhi''} & Speech text in keyword search and text vectors \\
+Visual & \textit{``the blue triangle with deep learning tasks''} & SigLIP~2 image vectors \\
+Quoted on-screen text & \textit{when ``I do not want to pet it'' appears} & Slide text, plus a $\times 1.25$ boost for the exact phrase \\
+Figure + topic & \textit{``bar graph of VGG-19 compared with 6 models''} & Topic words, plus a $\times 1.20$ boost for the figure type \\
+Position in lecture & \textit{``gradient descent in the second half''} & Filter by the segment's position in the video \\
+Not in the video & \textit{``calculus derivatives''} on a linguistics lecture & Relevance gate and score floor return ``not found'' \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{By slide content.} Each region of a slide needs a different reader: paragraph text goes to a light text reader, formulas to a formula reader that outputs \LaTeX{}, and tables, charts, and images become figure boxes with a type (Pattern~2 and Figure~\ref{fig:ocr_routing}).
+
+% ----------------------------------------------------------------------------
+\subsubsection{Object-oriented decomposition (entities)}
+The data splits into five entities, each with its own fields and behaviour (Figure~\ref{fig:entities}; full schema in Appendix~\ref{app:arch_pack}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    ent/.style={rectangle, draw=NavyPrimary, fill=TintBg, rounded corners=2pt, minimum height=0.75cm, text width=2.7cm, align=center, font=\sffamily\scriptsize, inner sep=3pt},
+    sub/.style={rectangle, draw=TealAccent, fill=white, rounded corners=2pt, minimum height=0.6cm, align=center, font=\sffamily\scriptsize, inner sep=3pt},
+    rel/.style={->, >=Stealth, thick, draw=SlateMuted},
+    card/.style={font=\sffamily\tiny, fill=white, inner sep=1pt}
+]
+\node[ent] (c) at (0,0) {\textbf{Corpus}\\(folder)};
+\node[ent] (v) at (3.4,0) {\textbf{Video}\\status, index version};
+\node[ent] (s) at (6.8,0) {\textbf{Segment}\\one slide state};
+\node[ent] (j) at (3.4,-1.5) {\textbf{Job}\\effort, progress};
+\node[ent] (g) at (6.8,-1.5) {\textbf{Stage}\\done / total};
+\node[sub, right=0.5cm of s, yshift=0.55cm] (k) {keyframe + hash};
+\node[sub, right=0.5cm of s, yshift=-0.05cm] (o) {OCR blocks, figures};
+\node[sub, right=0.5cm of s, yshift=-0.65cm] (w) {timed words};
+\draw[rel] (c) -- node[card,above] {1 : N} (v);
+\draw[rel] (v) -- node[card,above] {1 : N} (s);
+\draw[rel] (v) -- node[card,right] {1 : N} (j);
+\draw[rel] (j) -- node[card,above] {1 : N} (g);
+\draw[SlateMuted] (s.east) -- (k.west);
+\draw[SlateMuted] (s.east) -- (o.west);
+\draw[SlateMuted] (s.east) -- (w.west);
+\end{tikzpicture}
+\caption{Object-oriented decomposition into entities.}
+\label{fig:entities}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsubsection{Temporal decomposition (over time)}
+\textbf{Indexing} is split into stages that finish one after another, and the video becomes searchable after each one (Figure~\ref{fig:offline_timeline} in Section~\ref{sec:algorithm}). \textbf{The project} was split into phases: planning and proposal (Weeks 1--3), data collection and research on separate branches (Week~4), pipeline integration and tuning (Week~5), MVP demo and quality audit (Week~6), the SigLIP~2 upgrade and fixes (Week~7), and progressive indexing, effort levels, chart reading, and the final report (Weeks 8--10).
+
+% ============================================================================
 \subsection{Pattern Recognition}
-Six empirical patterns observed in lecture videos and user search behavior directly shaped our architectural decisions (\textit{Observe $\rightarrow$ Pattern $\rightarrow$ Decision}):
+We found patterns by \textbf{inductive reasoning}: we observed specific videos, prompts, and test runs, saw the same thing repeat, and stated it as a general rule. Each pattern below gives its \textbf{scope} and how often it holds, \textbf{how and where} we found it, the \textbf{evidence}, the pattern-recognition \textbf{technique} from the course, and the \textbf{decision} it led to. The patterns are ranked by strength of evidence and by how much of the design depends on them.
 
-\begin{itemize}
-    \item \textbf{Pattern 1 (Piecewise-Constant Visual States):} University slide lectures exhibit long intervals of near-zero pixel change punctuated by sharp slide transitions. \textit{Decision:} Index discrete \textbf{slide segments} ($\sim$30--60 states per lecture hour) rather than 3,600 raw 1\,fps frames, yielding a $\sim$60$\times$--100$\times$ reduction in downstream OCR and embedding work.
-    \item \textbf{Pattern 2 (Multimodal Complementarity):} Students recall combinations of what the lecturer \textit{said} (ASR), what was \textit{written} (OCR/formulas), and what was \textit{drawn} (figures/charts). Furthermore, speech within segment $[t_{\text{start}}, t_{\text{end}}]$ explains the slide currently on screen, so matching speech and visual signals on the same segment reinforce each other. \textit{Decision:} Align word-level ASR timestamps, OCR text, figure boxes, and keyframe embeddings onto each shared \texttt{Segment} unit.
-    \item \textbf{Pattern 3 (Conversational Filler in Natural Prompts):} User prompts frequently contain conversational scaffolding (\textit{``I want to see the slide where the teacher explains\dots''}, \textit{``maybe a bar chart\dots''}) that dilutes lexical matching. \textit{Decision:} Strip search-filler words and stopwords identically across indexing and querying via a deterministic \texttt{text\_tokenizer.py}, while extracting structured cues (\texttt{figure\_type}, quoted \texttt{on\_screen\_text}, \texttt{temporal}) via \texttt{DefaultIntentParser}.
-    \item \textbf{Pattern 4 (Asymmetric Latency Tolerance):} Users tolerate waiting during video upload/preprocessing, but expect near-instantaneous search responses ($<2$\,s). \textit{Decision:} Shift all heavy ML inference (ASR, OCR, vision encoding) into an asynchronous offline ingestion pipeline and keep online search strictly read-only over prebuilt SQLite, FAISS, and BM25Plus indices---later enhanced with progressive stage-by-stage publishing so visual search is ready before OCR finishes.
-    \item \textbf{Patterns 5 \& 6 (Tripartite Slide Text \& Accuracy-Cost Trade-off):} Slide text falls into three distinct structural classes---\textbf{normal paragraphs}, \textbf{tables}, and \textbf{mathematical equations}---and while heavy models handle all classes accurately, lightweight specialized models handle normal text and tables well at a fraction of the compute. \textit{Decision:} Adopt a layout-first routing pipeline (\texttt{PP-StructureV3}) that detects regions first and dispatches crops to \texttt{PP-OCRv6\_small\_det/rec} (text), table structure/cell recognition, and \texttt{PP-FormulaNet\_plus-S} (LaTeX formulas), shown in Figure~\ref{fig:ocr_routing}.
-\end{itemize}
+\begin{patterncard}{1}{Slide lectures are piecewise constant}
+\begin{patternrows}
+\prow{Pattern}{In slide lectures, the picture \textbf{usually} stays the same for 24--100\,s, then changes all at once when the slide changes.}
+\prow{Found by}{Running one cut detector (PySceneDetect) on 22 lecture videos from our corpus, and comparing its cuts with human-labelled slide changes from the LPM dataset.}
+\prow{Evidence}{6--25 cuts per 10 minutes on slide lectures, i.e.\ one change every 24--100\,s (Table~\ref{tab:video_types}). The detected cuts matched the human labels with $\text{F}_1 = 0.91$ (5 lectures, 3.6\,h).}
+\prow{Technique}{Trend and sequence analysis (how much each frame differs from the previous one, over time).}
+\prow{Decision}{Index slide segments, not frames: about 36--150 per lecture hour instead of 3,600 frames at 1\,fps (M1).}
+\prow{Limits}{Animation and screencast videos break this pattern, which is why they are separate sub-problems.}
+\end{patternrows}
+\end{patterncard}
+
+\begin{patterncard}{2}{Formulas need their own reader}
+\begin{patternrows}
+\prow{Pattern}{Lecture slides \textbf{often} contain formulas, and a plain text reader \textbf{always} fails on them.}
+\prow{Found by}{An OCR benchmark on 50 lecture slide pages from OmniDocBench (35 with formulas), each also at lower resolutions and as a degraded video frame: 300 images in total (Section~\ref{sec:evaluation}).}
+\prow{Evidence}{The plain text reader (PP-OCRv6) scored 0\% formula similarity, against 63.4\% for the layout-aware pipeline (PP-StructureV3), which also raised word F1 from 76.7\% to 85.4\%.}
+\prow{Technique}{Grouping and classification (each slide region is classified as text, formula, table, or figure).}
+\prow{Decision}{Detect the slide's layout first, then send each region to a specialist reader (M3, Figure~\ref{fig:ocr_routing}).}
+\end{patternrows}
+\end{patterncard}
 
 \begin{figure}[H]
 \centering
@@ -32,98 +209,255 @@ Six empirical patterns observed in lecture videos and user search behavior direc
     branch/.style={rectangle, draw=PurpleCT, fill=white, rounded corners=2pt, minimum height=0.85cm, text width=2.85cm, align=center, font=\sffamily\scriptsize, inner sep=4pt},
     arr/.style={->, >=Stealth, thick, draw=SlateMuted}
 ]
-\node[box, text width=2.0cm] (in) {\textbf{Slide Keyframe}\\(Image + dHash64)};
-\node[box, right=of in, text width=2.3cm] (layout) {\textbf{Layout Detector}\\(\texttt{PP-StructureV3})\\Classify Regions};
-
-\node[branch, above right=0.35cm and 0.85cm of layout] (txt) {\textbf{Normal Text}\\Lightweight Model\\\texttt{PP-OCRv6 Small}};
-\node[branch, right=0.85cm of layout] (tbl) {\textbf{Table / Figure}\\Medium Layout\\Structure + BBoxes};
-\node[branch, below right=0.35cm and 0.85cm of layout] (eq) {\textbf{Math Equation}\\Heavy Model\\\texttt{PP-FormulaNet\_plus-S}};
-
-\node[box, right=0.85cm of tbl, text width=2.2cm] (merge) {\textbf{Markdown \& LaTeX}\\Parser\\Merge + BBox Norm};
-\node[box, right=of merge, text width=2.1cm, draw=TealAccent] (out) {\textbf{OCRResultRecord}\\+\textbf{FigureRecord}\\(Shared 1-Pass Cache)};
-
+\node[box, text width=1.8cm] (in) {\textbf{Keyframe}};
+\node[box, right=of in, text width=2.3cm] (layout) {\textbf{Layout detection}\\(PP-StructureV3)};
+\node[branch, above right=0.35cm and 0.85cm of layout] (txt) {\textbf{Paragraph text}\\PP-OCRv6 small\\$\rightarrow$ plain text};
+\node[branch, right=0.85cm of layout] (eq) {\textbf{Formula}\\PP-FormulaNet\_plus-S\\$\rightarrow$ \LaTeX{}};
+\node[branch, below right=0.35cm and 0.85cm of layout] (tbl) {\textbf{Table, chart, image}\\$\rightarrow$ figure box with a type};
+\node[box, right=0.85cm of eq, text width=2.3cm, draw=TealAccent] (out) {\textbf{Slide text}\\+ formulas + figures};
 \draw[arr] (in) -- (layout);
 \draw[arr] (layout.east) -- ++(0.3,0) |- (txt.west);
-\draw[arr] (layout.east) -- (tbl.west);
-\draw[arr] (layout.east) -- ++(0.3,0) |- (eq.west);
-\draw[arr] (txt.east) -| ([xshift=-0.3cm]merge.west) -- (merge.west);
-\draw[arr] (tbl.east) -- (merge.west);
-\draw[arr] (eq.east) -| ([xshift=-0.3cm]merge.west) -- (merge.west);
-\draw[arr] (merge) -- (out);
+\draw[arr] (layout.east) -- (eq.west);
+\draw[arr] (layout.east) -- ++(0.3,0) |- (tbl.west);
+\draw[arr] (txt.east) -| ([xshift=-0.3cm]out.west) -- (out.west);
+\draw[arr] (eq.east) -- (out.west);
+\draw[arr] (tbl.east) -| ([xshift=-0.3cm]out.west) -- (out.west);
 \end{tikzpicture}
-\caption{Pattern-driven layout-first OCR routing inside Module~3 and Module~4 (matching Presentation Slide~14).}
+\caption{Layout-first OCR routing that follows from Pattern~2 (M3 and M4 share one model pass).}
 \label{fig:ocr_routing}
 \end{figure}
 
-We also recognized a \textbf{Modality Cost Ladder} across extraction sources: existing metadata/captions ($\approx 0$\,s) $\ll$ faster-whisper ASR ($\sim$2\,min/h on GPU) $<$ PP-StructureV3 OCR (5--15\,min/h on CPU) $<$ per-query cloud VLM verification. This pattern motivates progressive indexing (emitting cheaper visual embeddings first) and our planned early-exit cost ladder.
+\begin{patterncard}{3}{Users remember exact words, not only meaning}
+\begin{patternrows}
+\prow{Pattern}{Users \textbf{often} remember exact words that were on screen, and search that matches only by meaning \textbf{often} misses those words and ranks look-alike slides first.}
+\prow{Found by}{Testing YouTube \textit{Ask Gemini} and Twelve Labs Search on Stanford CS231n and 3Blue1Brown lectures (Section~\ref{sec:problem_context}).}
+\prow{Evidence}{Ask Gemini said a large on-screen phrase \textit{``does not appear anywhere in this video''}. Twelve Labs ranked a look-alike slide first and the requested VGG bar graph only at ranks 2, 5, 9, and 25.}
+\prow{Technique}{Template matching (exact words) alongside machine learning (meaning).}
+\prow{Decision}{Combine keyword search (BM25) with SigLIP~2 vector search, boost slides that contain a quoted phrase ($\times 1.25$), and let Gemini re-check the top 10 (M7--M10).}
+\end{patternrows}
+\end{patterncard}
 
+\begin{patterncard}{4}{Cheap sources answer first}
+\begin{patternrows}
+\prow{Pattern}{A lecture moment can \textbf{usually} be found from more than one source: the slide image, the speech, or the slide text. These sources take \textbf{very different} times to extract, and most prompts in our scope are simple lookups of a topic, phrase, or figure.}
+\prow{Found by}{Timing each indexing stage in the backend log while two lectures were indexed, and reviewing our prompt types (Table~\ref{tab:prompt_types}).}
+\prow{Evidence}{Image vectors took about 1.3\,s per slide, speech finished after 6--7 minutes, and OCR took 33--54\,s per slide on CPU. Both videos were searchable by image after about a quarter of their total indexing time (128 of 508\,s and 147 of 546\,s).}
+\prow{Technique}{Feature extraction (the cost and availability of each source).}
+\prow{Decision}{Index one source at a time, cheapest first (images, then speech, then slide text), publish the index after each, and let users search whatever is already indexed; such results are marked as partial.}
+\prow{Limits}{That most prompts are lookups is an assumption about our scope (reasoning questions are a non-goal). The timings come from one run of two short lectures on CPU.}
+\end{patternrows}
+\end{patterncard}
+
+\begin{patterncard}{5}{Speech outnumbers slide text}
+\begin{patternrows}
+\prow{Pattern}{A slide segment \textbf{usually} has several times more spoken words than written words.}
+\prow{Found by}{Counting words per segment in our index, and in an end-to-end run on a biology lecture.}
+\prow{Evidence}{5--6$\times$ more spoken than written words in two demo lectures (449 vs.\ 74 and 429 vs.\ 80 words); 1,648 spoken words against 75 lines of slide text across the biology lecture's 12 slides.}
+\prow{Technique}{Feature extraction (word counts per source).}
+\prow{Decision}{Weight slide text above speech (0.6 vs.\ 0.4) when building a segment's text vector (M5). Keyword search has no such weighting yet, which causes the visual dilution failure (Section~\ref{sec:evaluation}).}
+\end{patternrows}
+\end{patterncard}
+
+\begin{patterncard}{6}{Diagram slides carry little text}
+\begin{patternrows}
+\prow{Pattern}{Diagram and figure slides \textbf{often} have little or no text.}
+\prow{Found by}{Inspecting the slides that text-only search failed on after integration (Section~\ref{sec:iterative_ct}, Iteration~3a), and counting OCR words per segment.}
+\prow{Evidence}{6 of the 13 segments of one demo lecture had no OCR text at all. The first, text-only embedder (MiniLM) gave such slides near-empty vectors, so visual prompts could not find them.}
+\prow{Technique}{Machine learning (a shared image--text embedding).}
+\prow{Decision}{Also embed the keyframe image, with SigLIP~2, in the same vector space as the prompt text (M5).}
+\end{patternrows}
+\end{patterncard}
+
+\begin{ctbox}[TealAccent]{Patterns reused from other problems}
+\small
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+    \item \textbf{Shot-boundary detection} from video editing $\rightarrow$ slide-change detection (M1).
+    \item \textbf{Hybrid keyword + vector search} from web search $\rightarrow$ BM25 + FAISS (M7--M9).
+    \item \textbf{Retrieve, then re-rank} from search engines $\rightarrow$ cheap search over every segment, expensive Gemini check on only the top 10 (M10).
+    \item \textbf{Perceptual hashing} from duplicate-photo detection $\rightarrow$ reuse OCR results for a repeated slide (M3).
+\end{itemize}
+\end{ctbox}
+
+% ============================================================================
 \subsection{Abstraction}
-We applied abstraction at three levels: \textbf{entity/data abstraction}, \textbf{functional interface abstraction}, and \textbf{layered system abstraction}. Table~\ref{tab:abstraction} captures the core data abstractions---retaining only signals required for accurate retrieval while discarding visual noise.
+\label{sec:abstraction}
+We used four kinds of abstraction from the course: data, functional, layered, and generalization.
+
+\subsubsection{Data abstraction: what we keep and what we drop}
+Table~\ref{tab:abstraction} maps each real-world object to its model, keeping only what search needs.
 
 \begin{table}[H]
 \centering
-\caption{Entity and data abstraction mapping from real-world lecture artifacts to system models.}
+\caption{Data abstraction from real-world lecture objects to system models.}
 \label{tab:abstraction}
 \small
 \renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{@{}l Y Y@{}}
 \toprule
-\textbf{Real-World Artifact} & \textbf{Internal Model Representation} & \textbf{Intentionally Left Out} \\
+\textbf{Real world} & \textbf{Model (kept)} & \textbf{Left out} \\
 \midrule
-Lecture Video & Ordered list of \texttt{SegmentRecord} spans $[t_{\text{start}}, t_{\text{end}}]$ & Redundant frames inside static slide intervals \\
-Slide Image & Keyframe JPEG + \texttt{dHash64} + \texttt{OCRResultRecord} + \texttt{FigureRecord[]} & Decorative logos, font styles, presenter cursor jitter \\
-Lecturer Speech & \texttt{TimedWordRecord[]} $(w, t_{\text{start}}, t_{\text{end}}, p)$ grouped per slide span & Acoustic prosody, speaker accent, background noise \\
-User Prompt & \texttt{QuerySchema} $\{\text{topic}, \text{on\_screen\_text}, \text{figure\_type}, \text{temporal}\}$ & Filler phrasing (\textit{``please show me''}), typos \\
-Navigation Result & \texttt{SearchHit} $(\text{video}, t_{\text{start}}, t_{\text{end}}, \text{conf}, \text{reason}, \text{modalities})$ & Exact frame number or raw neural logits \\
+Lecture video & Ordered list of \texttt{SegmentRecord} spans $[t_{\text{start}}, t_{\text{end}}]$ & Every frame inside a static slide \\
+Slide image & Keyframe JPEG + 64-bit hash + \texttt{OCRResultRecord} (text blocks with boxes, formulas as \LaTeX{}) & Fonts, colours, animation steps \\
+Figure or chart & \texttt{FigureRecord}: type, box, optional chart text & Pixel detail, colours \\
+Lecturer's speech & \texttt{TimedWordRecord} $(w, t_{\text{start}}, t_{\text{end}}, p)$, grouped per segment & Tone, accent, background noise \\
+User's prompt & \texttt{QuerySchema} $\{\text{topic}, \text{on\_screen\_text}, \text{figure\_type}, \text{temporal}\}$ & Filler phrasing (\textit{``please show me''}) \\
+Answer & \texttt{SearchHit} $(\text{video}, t_{\text{start}}, t_{\text{end}}, \text{confidence}, \text{reason}, \text{sources})$ & Exact frame number, raw model scores \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-At the \textbf{functional level}, \texttt{PipelineOrchestrator} (\path{backend/app/pipeline/orchestrator.py}) depends strictly on ten Abstract Base Classes (ABCs) inheriting from \texttt{BasePipelineStage} (\path{BaseVisualSegmenter}, \path{BaseASREngine}, \path{BaseOCREngine}, \path{BaseFigureDetector}, \path{BaseDenseEmbedder}, \path{BaseIntentParser}, \path{BaseSearchEngine}, \path{BaseScoreFusionRanker}, \path{BaseVLMVerifier}). Environment-driven factory functions (\path{USE_REAL_SEGMENTER}, \path{USE_REAL_ASR}, \path{USE_REAL_OCR}, \path{USE_REAL_EMBEDDER}, \path{USE_REAL_VERIFIER}) inject either real ML implementations or deterministic mock test doubles without altering orchestrator logic. Strict Pydantic invariants (\path{backend/app/schemas/pipeline.py}) enforce $\text{bbox} \in [0.0, 1.0]^4$ with $x_2 \ge x_1, y_2 \ge y_1$, $\text{end\_time} \ge \text{start\_time} \ge 0.0$, and $L_2$-normalized embedding lengths matching declared dimensionality ($d = 768$).
+\subsubsection{Functional abstraction: modules as contracts}
+Each module is known only by what it takes and what it returns (Table~\ref{tab:contracts}). The orchestrator calls these contracts and never the model inside, so a module can be swapped for its mock, or for a new model, by changing one setting (\texttt{USE\_REAL\_SEGMENTER}, \texttt{USE\_REAL\_ASR}, \texttt{USE\_REAL\_OCR}, \texttt{USE\_REAL\_EMBEDDER}, \texttt{USE\_REAL\_VERIFIER}, \texttt{USE\_CHART\_PROCESSOR}). The records are checked when they are created: boxes lie in $[0, 1]$ with $x_2 \ge x_1$ and $y_2 \ge y_1$, $t_{\text{end}} \ge t_{\text{start}} \ge 0$, and a vector's length equals its declared dimension ($d = 768$).
 
+\begin{table}[H]
+\centering
+\caption{Module contracts, with the real implementation and the mock used in tests.}
+\label{tab:contracts}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l Y l l@{}}
+\toprule
+\textbf{Module} & \textbf{Input $\rightarrow$ output} & \textbf{Real} & \textbf{Mock} \\
+\midrule
+M1 Segmenter & video $\rightarrow$ \texttt{SegmentRecord[]} & PySceneDetect & 5 fixed slides \\
+M2 ASR & audio $\rightarrow$ \texttt{TimedWordRecord[]} & faster-whisper & canned transcript \\
+M3 OCR & keyframe $\rightarrow$ \texttt{OCRResultRecord} & PP-StructureV3 & canned text \\
+M4 Figures & keyframe $\rightarrow$ \texttt{FigureRecord[]} & PP-StructureV3 (+ chart reader) & canned figures \\
+M5 Embedder & image and/or text $\rightarrow$ 768-d unit vector & SigLIP~2 & seeded random vector \\
+M6 Parser & prompt $\rightarrow$ \texttt{QuerySchema} & rules & --- \\
+M7/M8 Search & query $\rightarrow$ scored segment ids & BM25Plus / FAISS & --- \\
+M9 Ranker & scores + query $\rightarrow$ \texttt{CandidateRecord[]} & fusion rules & --- \\
+M10 Verifier & keyframe + text + prompt $\rightarrow$ verdict & Gemini (local fallback) & word-overlap check \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Layered abstraction}
+Each layer uses only the layer below it and hides how that layer works (Figure~\ref{fig:layers}). For example, the API routers do not know which OCR model runs, and the orchestrator does not know whether results are stored in SQLite or FAISS.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    lay/.style={rectangle, draw=NavyPrimary, fill=TintBg, rounded corners=2pt, minimum height=0.62cm, minimum width=4.2cm, align=center, font=\sffamily\scriptsize\bfseries, inner sep=2pt},
+    note/.style={font=\sffamily\scriptsize, anchor=west, text width=8.6cm, color=SlateMuted},
+    arr/.style={->, >=Stealth, thick, draw=SlateMuted}
+]
+\foreach \y/\name/\what [count=\i] in {
+    0/Frontend (React)/what the user sees and clicks,
+    -0.85/API routers/check requests and return status codes,
+    -1.7/Services/business rules (upload limits; folders; jobs),
+    -2.55/Pipeline orchestrator/runs the stages in order and publishes the index,
+    -3.4/Module contracts/the input and output of each module (Table~\ref{tab:contracts}),
+    -4.25/Implementations/real models or mocks,
+    -5.1/Storage/SQLite; FAISS and BM25 files; video and keyframe files} {
+  \node[lay] (l\i) at (0,\y) {\name};
+  \node[note] at (2.3,\y) {\what};
+}
+\foreach \a/\b in {1/2,2/3,3/4,4/5,5/6,6/7} \draw[arr] (l\a) -- (l\b);
+\end{tikzpicture}
+\caption{Layered abstraction of the system.}
+\label{fig:layers}
+\end{figure}
+
+\subsubsection{Generalization: settings instead of fixed numbers}
+Values that depend on the video, the hardware, or our tuning are parameters with tested defaults, not numbers written into the code: the cut threshold (\texttt{SEGMENTER\_THRESHOLD}, 8), the hash distance for reusing OCR (\texttt{OCR\_REUSE\_MAX\_HAMMING}, 4 bits), the formula model size (\texttt{OCR\_FORMULA\_MODEL}, S), the cosine threshold (\texttt{RANKER\_DENSE\_MIN\_COSINE}, 0.60), the verification batch and rounds (10 and 2), the Gemini model list, and the CPU effort level (\texttt{HARDWARE\_EFFORT}, balanced).
+
+% ============================================================================
 \subsection{Algorithm Design}
-Algorithms~\ref{alg:ingestion} and~\ref{alg:retrieval} formalize the exact implemented offline progressive ingestion and online hybrid retrieval workflows.
+\label{sec:algorithm}
+We show each algorithm as a picture of what happens, then trace one real search through every step. Pseudocode for both algorithms is in Appendix~\ref{app:arch_pack}.
 
-\begin{algorithm}[H]
-\caption{Offline Progressive Video Ingestion and Atomic Dual Indexing (\texttt{PipelineOrchestrator.run\_ingestion\_pipeline})}
-\label{alg:ingestion}
-\footnotesize
-\begin{algorithmic}[1]
-\Require Video file $V$, \texttt{video\_id}, \texttt{job\_id}, hardware effort level $E \in \{\text{low}, \text{balanced}, \text{high}, \text{max}\}$
-\Ensure SQLite \texttt{SegmentModel} rows, atomic FAISS \texttt{IndexFlatIP}(768) + \texttt{BM25Plus} index, canonical \texttt{metadata.json}
-\State Compute CPU thread budget $B \leftarrow \text{thread\_budget}(E)$ and apply PyTorch/OpenCV thread caps
-\State Launch \textbf{ASR} (\texttt{faster-whisper}, $B.\text{asr}$ threads) asynchronously in a worker thread
-\State \textbf{Stage 1 (Segmenting):} Run PySceneDetect (\texttt{threshold}=8.0, \texttt{sample\_fps}=2.0) $\rightarrow$ spans $[t_i^{\text{s}}, t_i^{\text{e}}]$, trailing keyframes $I_i$, and \texttt{dHash64} $h_i$; persist initial \texttt{SegmentModel} rows
-\State \textbf{Stage 2 (Visual Indexing):} For each $i$, encode $\mathbf{v}_{\text{vis},i} \leftarrow \text{SigLIP2}_{\text{vis}}(I_i)$; atomically publish partial FAISS index (\texttt{indexed\_modalities}=[\texttt{visual}]) so video is immediately searchable
-\State Build OCR reuse plan: if $\text{Hamming}(h_i, h_{i-1}) \le \text{OCR\_REUSE\_MAX\_HAMMING}$ (default 4), mark $i$ to copy $i-1$
-\State Launch \textbf{OCR + Figures Loop} in worker thread: for each non-reused slide $i$, run one cached \texttt{PP-StructureV3} pass for OCR text, LaTeX formulas, and layout figures (+ optional \texttt{chart\_processor} merge at $\text{IoU} \ge 0.5$)
-\While{ASR or OCR still pending}
-    \If{ASR finishes} align words $w$ with $t_i^{\text{s}} \le w.\text{start} \le t_i^{\text{e}}$ to each segment $i$; publish partial index
-    \EndIf
-    \If{newly completed OCR slides $\ge N_{\text{pub}}$ or elapsed $\ge T_{\text{pub}}$} publish partial FAISS + BM25Plus index
-    \EndIf
-\EndWhile
-\State \textbf{Stage 5 (Finalizing):} For each segment $i$, encode 40-word sliding-window text chunks ($\mathbf{v}_{\text{ocr},i}, \mathbf{v}_{\text{asr},i}$), form $\mathbf{v}_{\text{text},i} = \text{Norm}(0.6\,\mathbf{v}_{\text{ocr},i} + 0.4\,\mathbf{v}_{\text{asr},i})$, fuse $\mathbf{e}_i = \text{Norm}(0.5\,\mathbf{v}_{\text{text},i} + 0.5\,\mathbf{v}_{\text{vis},i})$
-\State Atomically swap final \texttt{dense.faiss} + \texttt{BM25Plus} \texttt{metadata.json}, export canonical metadata, mark video \texttt{ready}
-\end{algorithmic}
-\end{algorithm}
+\subsubsection{Offline: index one source at a time}
+Figure~\ref{fig:offline_timeline} shows a real indexing run, drawn to scale. Speech recognition starts at once, because it only needs the audio. Image vectors come right after segmenting and make the video searchable. OCR runs last, because it is the slowest, and its results are published every 10 slides or 60\,s.
 
-\begin{algorithm}[H]
-\caption{Online Multimodal Search, Fusion, Relevance Gating, and Batched Verification (\texttt{execute\_search})}
-\label{alg:retrieval}
-\footnotesize
-\begin{algorithmic}[1]
-\Require Prompt $Q$, target scope (video / videos / corpus), $\tau_{\min}$ (default $0.40$), $K_{\max}$ (default 5)
-\Ensure Ranked list of verified \texttt{SearchHit} records or empty list
-\State Resolve searchable videos (both \texttt{ready} and partially indexed \texttt{processing} videos with \texttt{index\_version} $> 0$)
-\State \textbf{M6 Intent Parse:} Extract \texttt{QuerySchema} $(\text{topic}, q_{\text{ocr}}, q_{\text{fig}}, q_{\text{time}})$ via deterministic regex rules
-\State Embed topic via $\mathbf{q} \leftarrow \text{SigLIP2}_{\text{text}}(\text{topic})$ and tokenize $Q$ via \texttt{text\_tokenizer}
-\State \textbf{M7 \& M8 Retrieval:} For each target video, fetch top-$P$ candidates ($P = \max(K_{\max}, \text{batch\_size} \times \text{max\_rounds})$) from \texttt{BM25Plus} and \texttt{FAISS IndexFlatIP}; filter by $q_{\text{time}}$ midpoint if requested
-\State \textbf{M9 Fusion \& Boosts:} $S(s) \leftarrow \text{BM25}(s) + 2.0 \cdot \max(0, \text{Sim}_{\text{dense}}(s))$; multiply by $1.20$ if $q_{\text{fig}} \in \text{figures}(s)$ and $1.25$ if $q_{\text{ocr}} \subseteq \text{OCR}(s)$
-\State \textbf{Relevance Gate:} Keep non-partial candidate $s$ iff (term coverage $\ge 0.5$ and matched $\ge \min(2, |\text{terms}|)$) $\lor$ ($\text{dense} \ge 0.60$) $\lor$ (figure match $\land$ matched $\ge 1$) $\lor$ (quoted OCR match)
-\If{no candidates pass gate or $\max_s S(s) < 0.30$ (on fully indexed segments)} \Return \texttt{[]} \EndIf
-\State Compute normalized confidence $c(s) = \min(0.99, (S(s)/M) \cdot \min(1.0, M))$ and attribute modalities (\texttt{OCR}, \texttt{ASR}, \texttt{VISUAL})
-\State \textbf{M10 Batched VLM Verification:} Up to \texttt{SEARCH\_MAX\_VERIFY\_ROUNDS} (2) rounds of \texttt{SEARCH\_VERIFY\_BATCH\_SIZE} (10) candidates via Gemini ladder (fallback: \texttt{PerceptualVisualVerifier}); keep verified hits with $\text{mean}(c(s), c_{\text{vlm}}(s)) \ge \tau_{\min}$
-\State \Return top-$K_{\max}$ ranked \texttt{SearchHit} records
-\end{algorithmic}
-\end{algorithm}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.0225cm, y=0.62cm,
+    lane/.style={font=\sffamily\scriptsize, anchor=east, align=right},
+    bar/.style={rounded corners=1.5pt, draw=none},
+    pub/.style={circle, fill=TealAccent, inner sep=1.6pt},
+    pl/.style={font=\sffamily\tiny, anchor=south, color=TealAccent!70!black, align=center}
+]
+% lanes
+\node[lane] at (-8,0) {Find slide changes (M1)};
+\node[lane] at (-8,-1) {Image vectors (M5)};
+\node[lane] at (-8,-2) {Speech (M2)};
+\node[lane] at (-8,-3) {Slide text and figures (M3, M4)};
+\node[lane] at (-8,-4.1) {\textbf{Searchable by}};
+% bars
+\fill[bar, NavyPrimary!75] (0,-0.25) rectangle (119,0.25);
+\fill[bar, BlueAccent!80] (119,-1.25) rectangle (128,-0.75);
+\fill[bar, PurpleCT!70] (0,-2.25) rectangle (378,-1.75);
+\fill[bar, TealAccent!70] (128,-3.25) rectangle (505,-2.75);
+% publish line
+\draw[SlateMuted, thick] (0,-4.1) -- (510,-4.1);
+\foreach \t/\v in {128/v1, 348/v2, 387/v3, 450/v4, 508/v5} {
+  \draw[TealAccent, dashed] (\t,-3.95) -- (\t,0.45);
+  \node[pub] at (\t,-4.1) {};
+  \node[font=\sffamily\tiny\bfseries, color=TealAccent!70!black, below=2pt] at (\t,-4.1) {\v};
+}
+% axis
+\draw[->, >=Stealth, SlateMuted] (0,-5.6) -- (530,-5.6) node[right, font=\sffamily\scriptsize] {s};
+\foreach \t in {0,100,200,300,400,500} {
+  \draw[SlateMuted] (\t,-5.6) -- (\t,-5.7) node[below, font=\sffamily\tiny] {\t};
+}
+\end{tikzpicture}
+\caption{Measured indexing timeline of a 3.5-minute lecture (7 slides) on CPU, indexed alongside a second lecture. Each dot is a publish of the index: v1 slide images; v2 + text of the first slide; v3 + speech; v4 + text of 4 slides; v5 everything. The video can be searched from v1 on.}
+\label{fig:offline_timeline}
+\end{figure}
+
+Four rules decide the details:
+\begin{itemize}
+    \item \textbf{Cut} where a frame (sampled at 2\,fps) differs from the previous one by more than threshold $t = 8$, and take each slide's keyframe 1\,s before the slide ends, when its animations have finished.
+    \item \textbf{Reuse}: a keyframe whose hash is within 4 bits of the previous one is the same slide again, so it copies that slide's OCR results instead of running OCR.
+    \item \textbf{Assign} each spoken word to the slide whose time span contains the word's start time.
+    \item \textbf{Fuse} each slide's vectors as $\mathbf{e} = \text{norm}(\mathbf{v}_{\text{img}} + \mathbf{v}_{\text{txt}})$, where $\mathbf{v}_{\text{txt}} = \text{norm}(0.6\,\mathbf{v}_{\text{ocr}} + 0.4\,\mathbf{v}_{\text{asr}})$ and long text is embedded in 40-word windows that overlap by 10 words.
+\end{itemize}
+
+\subsubsection{Online: narrow down, then check}
+Search works like a funnel (Figure~\ref{fig:funnel}): cheap steps look at every slide, and the expensive verifier looks at only a few.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    fun/.style={trapezium, trapezium stretches body, trapezium left angle=78, trapezium right angle=78, draw=PurpleCT, fill=PurpleCT!8, minimum height=0.72cm, align=center, font=\sffamily\scriptsize, inner sep=2pt},
+    rule/.style={font=\sffamily\scriptsize, anchor=west, text width=6.4cm, color=SlateMuted}
+]
+\node[fun, minimum width=8.4cm] (f1) at (0,0) {\textbf{20} slides in 2 videos};
+\node[fun, minimum width=7.0cm] (f2) at (0,-0.82) {\textbf{11} candidates};
+\node[fun, minimum width=5.6cm] (f3) at (0,-1.64) {\textbf{10} pass the relevance gate};
+\node[fun, minimum width=4.2cm] (f4) at (0,-2.46) {\textbf{4} reach confidence $\ge 0.40$};
+\node[fun, minimum width=2.8cm] (f5) at (0,-3.28) {checked by Gemini};
+\node[rule] at (4.5,0) {all indexed slides of the chosen videos};
+\node[rule] at (4.5,-0.82) {top results of BM25 and of FAISS, per video};
+\node[rule] at (4.5,-1.64) {enough prompt words, or cosine $\ge 0.60$, or figure/quote match};
+\node[rule] at (4.5,-2.46) {$c = \min(0.99,\ S/M \cdot \min(1, M))$};
+\node[rule] at (4.5,-3.28) {up to 10 in one request; next 10 if all rejected};
+\end{tikzpicture}
+\caption{The search funnel, with the counts from the worked example in Table~\ref{tab:worked_example}.}
+\label{fig:funnel}
+\end{figure}
+
+\subsubsection{Worked example}
+Table~\ref{tab:worked_example} traces one real search on our two demo lectures (\textit{Heaps} and \textit{Hash tables}), with the verifier turned off so every number comes from our own code. The search took 0.08\,s after the models were loaded.
+
+\begin{table}[H]
+\centering
+\caption{One search traced step by step. Prompt: \textit{``formula for the parent and children of a node in a heap''}.}
+\label{tab:worked_example}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Step} & \textbf{What happened} \\
+\midrule
+1. Parse & The cue word \textit{formula} sets the figure type to \textit{equation}. There is no quoted text and no position phrase. \\
+2. Retrieve & BM25 found five \textit{Heaps} slides; the best were \#4 (0:50, score 6.69) and \#5 (1:41, 6.60). Vector search gave cosines of only 0.61--0.69 for slides of \textit{both} lectures. \\
+3. Score & $S(\#4) = 6.69 + 2 \times 0.665 = 8.02$ and $S(\#5) = 6.60 + 2 \times 0.685 = 7.97$. No equation boost was applied: the heap formulas were read as plain text, so no slide had an \textit{equation} figure. \\
+4. Filter & 10 of 11 candidates passed the gate, including five \textit{Hash tables} slides that passed only because their cosine was above 0.60. Their scores (about 1.25) gave a confidence of about 0.16, so the 0.40 floor removed them. \\
+5. Answer & \#4 (0:50, the max-heap rule) and \#5 (1:41, $\text{parent}(i) = \lfloor i/2 \rfloor$, $\text{left}(i) = 2i$) both at 0.99, then \#3 and \#1 at 0.55. In the app, Gemini would check these four in one request. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The trace also shows a weakness: SigLIP~2 cosines are bunched together (0.61--0.69 here), so the 0.60 cosine threshold barely filters, and the confidence floor does the work instead. That threshold still needs tuning.

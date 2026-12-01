@@ -1,10 +1,10 @@
 \section{Testing, Evaluation, and Error Analysis}
 \label{sec:evaluation}
 
-Per CSC10014 Requirement R8, we evaluated the system across component benchmarks, live end-to-end browser QA audits, and a three-tier automated regression suite.
+We evaluated the system at three levels: benchmarks of single modules, an end-to-end search test on a real lecture, and an automated test suite.
 
-\subsection{OCR \& Formula Benchmark (300 Images, OmniDocBench)}
-We benchmarked three CPU-tier OCR configurations across 50 unique OmniDocBench \texttt{PPT2PDF} slide pages (35 containing mathematical formulas, 15 text-only) and resolution/capture-degraded variants (300 total images evaluated; Figure~\ref{fig:ocr_bench} and Appendix~\ref{app:eval_pack}).
+\subsection{OCR and Formula Benchmark}
+We compared three OCR set-ups on CPU using 50 slide pages from OmniDocBench (35 with formulas), each also tested at lower resolutions and as a degraded video frame (300 images; full results in Appendix~\ref{app:eval_pack}). A plain text reader (PP-OCRv6) cannot read formulas at all (0\% formula similarity). PP-StructureV3 with the small formula model reaches 85.4\% word F1 and 63.4\% formula similarity; the medium formula model adds 5.3 points of formula similarity but takes about twice as long. Lowering the input to 720p keeps accuracy and makes OCR 2.6$\times$ faster (Figure~\ref{fig:ocr_bench}).
 
 \begin{figure}[H]
 \centering
@@ -70,31 +70,11 @@ We benchmarked three CPU-tier OCR configurations across 50 unique OmniDocBench \
 \label{fig:ocr_bench}
 \end{figure}
 
-\subsection{Visual Slide Segmenter Evaluation}
-Evaluating PySceneDetect \texttt{ContentDetector} on 5 human-labeled lecture recordings (3.6\,hours total) confirmed a sharp optimum at $t=8.0$ ($\text{F}_1 = \mathbf{0.91}$, compared to $0.28$ at $t=2.0$ and $0.43$ at $t=27.0$; Figure~\ref{fig:seg_sweep}).
+\subsection{Slide Segmenter}
+Against human-labelled slide changes in 5 lectures (3.6\,h), the content-change detector scores F1 = 0.91 at threshold $t = 8$, against 0.28 at $t = 2$ and 0.43 at $t = 27$. These figures come from analysing every frame; at the 2\,fps sampling the app uses, F1 is 0.89 once the minimum segment length is applied.
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}
-\begin{axis}[
-    width=0.62\textwidth, height=4.4cm,
-    xlabel={\small ContentDetector Threshold $t$},
-    ylabel={\small Slide-Cut $\text{F}_1$ Score},
-    xmin=0, xmax=30, ymin=0, ymax=1.05,
-    xtick={2,8,27},
-    grid=major, grid style={dashed,BorderLight},
-    nodes near coords,
-    every node near coord/.append style={font=\scriptsize,anchor=south}
-]
-\addplot[color=BlueAccent,mark=*,very thick] coordinates {(2,0.28) (8,0.91) (27,0.43)};
-\end{axis}
-\end{tikzpicture}
-\caption{Segmenter $\text{F}_1$ sweep across threshold $t$ on 5 human-labeled lectures (3.6\,h).}
-\label{fig:seg_sweep}
-\end{figure}
-
-\subsection{Live End-to-End QA Audit and Error Analysis (\texttt{LIN101: Typology 1})}
-Following the SigLIP~2 migration, an automated browser QA audit evaluated 5 multimodal queries against a real 11:37 linguistics lecture (\texttt{LIN101: Typology 1}, 14 segments) running live inside Docker (\texttt{SigLIP~2} 768-d FAISS + \texttt{BM25Plus}, \texttt{max\_results=5}, \texttt{min\_confidence=0.40}). \textbf{4 out of 5 queries (80.0\%)} placed the exact target slide at Rank~\#1 with $\sim$1.1\,s average latency (Table~\ref{tab:qa_matrix}).
+\subsection{End-to-End Search Test}
+We ran 5 queries against a real 11:37 linguistics lecture (\texttt{LIN101: Typology 1}, 14 segments) in the Docker deployment with real models. 4 of 5 queries returned the correct slide first, at about 1.1\,s per query (Table~\ref{tab:qa_matrix}).
 
 \begin{table}[H]
 \centering
@@ -107,7 +87,7 @@ Following the SigLIP~2 migration, an automated browser QA audit evaluated 5 mult
 \textbf{\#} & \textbf{Natural-Language Query} & \textbf{Expected} & \textbf{Actual \#1} & \textbf{Conf.} & \textbf{Outcome} \\
 \midrule
 1 & \textit{``world map with red circle showing uncommon sounds''} & Slide 9 (07:26) & Slide 9 (07:26) & 93.25\% & Pass \\
-2 & \textit{``IPA vowel chart triangle with front and back vowels''} & Slide 13 (10:14) & Slide 14 (10:55) & 95.75\% & \textbf{Fail} (Target \#3, 71.51\%) \\
+2 & \textit{``IPA vowel chart triangle with front and back vowels''} & Slide 13 (10:14) & Slide 14 (10:55) & 95.75\% & \textbf{Fail} \\
 3 & \textit{``map showing distribution of language tone systems''} & Slide 7 (06:25) & Slide 7 (06:25) & 94.50\% & Pass \\
 4 & \textit{``family tree diagram of Indo-European languages''} & Slide 4 (01:17) & Slide 4 (01:17) & 95.50\% & Pass \\
 5 & \textit{``language families Afro-Asiatic Austronesian Sino-Tibetan''} & Slide 5 (03:57) & Slide 5 (03:57) & 97.00\% & Pass \\
@@ -115,12 +95,12 @@ Following the SigLIP~2 migration, an automated browser QA audit evaluated 5 mult
 \end{tabularx}
 \end{table}
 
-\textbf{Error Taxonomy \& Before/After Remediation:}
+\textbf{Error analysis.}
 \begin{itemize}
-    \item \textit{Error Class A — Out-of-Domain Confidence Hallucination (Fixed):} Prior to Week~07 fixes, searching \textit{``calculus derivatives''} on \texttt{LIN101} returned 90--96\% confidence. After deploying \texttt{text\_tokenizer.py}, the 4-way relevance gate, \texttt{MIN\_ABSOLUTE\_SCORE = 0.30}, and zero-overlap verifier rejection, out-of-domain queries deterministically return 0 hits (verified by \texttt{test\_search\_out\_of\_domain.py} and \texttt{test\_retrieval\_rejection.py}).
-    \item \textit{Error Class B — Speech Token Dominance / Visual Dilution (Diagnosed in Query~\#2):} Slide~13 contained the visual IPA vowel triangle with only 2 OCR words (\textit{``Vowel systems''}), yielding dense similarity $\approx 0.88$ ($1.76$ scaled) and BM25 $\approx 1.20$ (total $2.96$). Slide~14 contained 140 spoken words repeating \textit{``vowel''}, \textit{``front''}, \textit{``back''}, and \textit{``triangle''}, achieving BM25 $\approx 14.80$ (total $15.70$)---outscoring the correct diagram by $5.3\times$. Resolving this via Min-Max score normalization and $3\times$ OCR term boosting is our top v1.1 priority.
-    \item \textit{Error Class C — Frontend/Data Sync Defects (Fixed):} Eliminated the 768\,s minimum duration clamp (\texttt{11:37} inflated to \texttt{12:48}), hardcoded \texttt{100\%} segment preview confidence, missing timeframe ranges, scrubber point-match lag, and unconfirmed video deletion.
+    \item \textit{Off-topic queries got high confidence (fixed).} \textit{``calculus derivatives''} on this lecture returned hits at 90--96\% confidence; it now returns nothing (Section~\ref{sec:iterative_ct}).
+    \item \textit{Speech outweighs a sparse diagram (open).} Query~2's target slide shows the vowel chart but has only 2 words of slide text; the next slide repeats ``vowel'', ``front'', ``back'' and ``triangle'' in 140 spoken words. Its BM25 score (14.8) dwarfs the target's whole score (2.96), because BM25 is unbounded while cosine similarity is at most 1. Normalising both scores before adding them is the planned fix.
+    \item \textit{Frontend data defects (fixed).} Wrong video durations, a hard-coded 100\% confidence in the preview, missing time ranges, and deletion without confirmation.
 \end{itemize}
 
-\subsection{Automated Regression Suite Verification}
-Every module and API contract is backed by a three-tier automated test suite under \texttt{backend/tests/} (\texttt{unit/}, \texttt{integration/}, \texttt{e2e/}) running deterministically with mock stages (\texttt{USE\_REAL\_*=0}). Across project iterations, coverage grew from 22 tests (Week~05) $\rightarrow$ 67 tests (Week~06) $\rightarrow$ 98 tests (Week~07) $\rightarrow$ \textbf{238 passed, 10 skipped in 25.80\,s} executed on the current repository state (the 10 skips occur cleanly when optional heavy \texttt{torch} weights are absent in the base test venv, verified alongside 10 test modules in \texttt{chart\_processor/tests/}). Frontend strict TypeScript checking (\texttt{npx tsc --noEmit}) also passed with exit code \texttt{0}.
+\subsection{Automated Tests}
+The backend suite (\texttt{backend/tests/}: 27 unit, 23 integration and 1 end-to-end test files) runs on mock models, so it needs no GPU or model download. On the current code it reports \textbf{286 passed} in 43\,s (the suite grew from 13 test functions at the end of Week~4 to 40, 140, and 230 at the ends of Weeks~5, 6, and~7). The frontend type check (\texttt{npx tsc --noEmit}, strict mode) passes with no errors.

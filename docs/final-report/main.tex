@@ -14,6 +14,7 @@
 \usepackage{array}
 \usepackage{multirow}
 \usepackage{xcolor}
+\usepackage{colortbl}
 \usepackage{enumitem}
 \usepackage{amsmath,amssymb}
 \usepackage{float}
@@ -41,6 +42,8 @@
 \definecolor{TintBg}{HTML}{F1F5F9}
 \definecolor{BorderLight}{HTML}{CBD5E1}
 \definecolor{WarnAmber}{HTML}{B45309}
+\definecolor{HeaderGold}{HTML}{F5C542}
+\definecolor{TypeGreen}{HTML}{2E7D32}
 
 \hypersetup{
     colorlinks=true,
@@ -78,7 +81,7 @@
 % ---- Header & Footer ----
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\sffamily\color{SlateMuted}CS252 (CSC10014) $\cdot$ Prompt-Guided Navigation in Lecture Videos}
+\fancyhead[L]{\small\sffamily\color{SlateMuted}CS252 $\cdot$ Prompt-Guided Navigation in Lecture Videos}
 \fancyhead[R]{\small\sffamily\color{SlateMuted}Group 05}
 \fancyfoot[C]{\small\sffamily\color{SlateMuted}Page \thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -94,6 +97,23 @@
   fonttitle=\sffamily\bfseries\small,
   title=#2
 }
+
+% ---- Pattern Card (Section 2.2) ----
+% #1 = rank, #2 = short name; body is a \patternrows{...} table.
+\newtcolorbox{patterncard}[2]{
+  colback=white,
+  colframe=PurpleCT,
+  boxrule=0.7pt,
+  arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\sffamily\bfseries\small,
+  title={Pattern #1 \,$\cdot$\, #2},
+  before skip=6pt, after skip=6pt
+}
+\newcommand{\prow}[2]{\textbf{\sffamily\color{SlateMuted}#1} & #2 \\[2pt]}
+\newenvironment{patternrows}
+  {\small\renewcommand{\arraystretch}{1.08}\tabularx{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.0cm} X@{}}}
+  {\endtabularx}
 
 % ---- Code Listing Style ----
 \lstset{
@@ -122,7 +142,7 @@ ADVANCED PROGRAM IN COMPUTER SCIENCE (APCS)
 \vspace{0.8cm}
 {\color{BlueAccent}\rule{\textwidth}{1.5pt}}\par
 \vspace{0.5cm}
-{\sffamily\bfseries\color{NavyPrimary}\large CSC10014 / CS252 --- COMPUTATIONAL THINKING\par}
+{\sffamily\bfseries\color{NavyPrimary}\large CS252 --- COMPUTATIONAL THINKING\par}
 \vspace{0.25cm}
 {\sffamily\bfseries\Huge\color{NavyPrimary} Prompt-Guided Navigation in\\Lecture Videos\par}
 \vspace{0.3cm}
@@ -162,7 +182,7 @@ ADVANCED PROGRAM IN COMPUTER SCIENCE (APCS)
 
 \vfill
 {\small\sffamily\color{SlateMuted}
-Prepared in accordance with CSC10014 Engineering a Smart Virtual Assistant Guidelines (Packages 01, 03, 04, 05, 07).
+Prepared in accordance with CS252 Engineering a Smart Virtual Assistant Guidelines (Packages 01, 03, 04, 05, 07).
 \par}
 \end{titlepage}
 
@@ -175,11 +195,11 @@ Prepared in accordance with CSC10014 Engineering a Smart Virtual Assistant Guide
 \section*{Executive Summary}
 \addcontentsline{toc}{section}{Executive Summary}
 
-Recorded lectures---spanning university courses, MOOCs, and recorded technical talks---pack dense information across two synchronized channels: spoken audio and visual slides containing paragraphs, equations, tables, charts, and diagrams. Standard video players expose only a linear time bar, forcing students to scrub blindly when revising before exams or locating a specific visual explanation. Existing general-purpose video retrieval systems such as YouTube \textit{Ask Gemini} and \textit{Twelve Labs Search} struggle on educational content: they overlook small on-screen phrases, confuse visually similar charts and geometric shapes, rank look-alike slides above the exact diagram requested, and lack support for arbitrary user-uploaded course folders.
+Recorded lectures---spanning university courses, Massive Open Online Courses (MOOCs), and recorded technical talks---pack dense information across two synchronized channels: spoken audio and visual slides containing paragraphs, equations, tables, charts, and diagrams. Standard video players expose only a linear time bar, forcing students to scrub blindly when revising before exams or locating a specific visual explanation. Existing general-purpose video retrieval systems such as YouTube \textit{Ask Gemini} and \textit{Twelve Labs Search} struggle on educational content: they overlook small on-screen phrases, confuse visually similar charts and geometric shapes, rank look-alike slides above the exact diagram requested, and lack support for arbitrary user-uploaded course folders.
 
-This report presents the design, computational thinking (CT) methodology, iterative engineering trade-offs, implementation, and empirical evaluation of our \textbf{Prompt-Guided Lecture Video Navigation System}. Rather than treating a large multimodal LLM as the entire architecture, we apply the core CSC10014 engineering principle---\textit{``AI is one computational component, not the architecture''}---to exploit a structural property of lecture recordings: \textbf{piecewise-constant visual states}. By decomposing videos into discrete slide segments (~30--60 states per hour instead of 3,600 raw 1\,fps frames), our system extracts and aligns speech transcripts (\texttt{faster-whisper}), layout-routed slide text and LaTeX formulas (\texttt{PP-StructureV3}), visual figure detections (enhanced with an opt-in \texttt{chart\_processor} module), and 768-dimensional multimodal embeddings (Google \textbf{SigLIP 2}) into a persistent dual index (\textbf{FAISS} \texttt{IndexFlatIP} + \textbf{BM25Plus} over \textbf{SQLite WAL}).
+This report presents the design, computational thinking (CT) methodology, iterative engineering trade-offs, implementation, and empirical evaluation of our \textbf{Prompt-Guided Lecture Video Navigation System}. Rather than treating a large multimodal LLM as the entire architecture, we apply the core CS252 engineering principle---\textit{``AI is one computational component, not the architecture''}---to exploit a structural property of lecture recordings: \textbf{piecewise-constant visual states}. By decomposing videos into discrete slide segments ($\sim$36--150 per hour instead of 3,600 raw 1\,fps frames), our system extracts and aligns speech transcripts (\texttt{faster-whisper}), layout-routed slide text and LaTeX formulas (\texttt{PP-StructureV3}), visual figure detections (enhanced with an opt-in \texttt{chart\_processor} module), and 768-dimensional multimodal embeddings (Google \textbf{SigLIP 2}) into a persistent dual index (\textbf{FAISS} \texttt{IndexFlatIP} + \textbf{BM25Plus} over \textbf{SQLite WAL}).
 
-At query time, a deterministic rule-based intent parser decomposes natural-language prompts into topic terms, quoted on-screen text, figure cues, and temporal constraints; hybrid retrieval fuses lexical and dense similarity scores behind a calibrated content-word relevance gate before invoking a batched Gemini Flash verification ladder (with deterministic offline perceptual fallback). Subsequent engineering iterations introduced \textbf{progressive stage-by-stage atomic indexing} with Server-Sent Events (SSE) so users can search lectures while transcription and OCR are still running, alongside per-job \textbf{CPU hardware effort budgeting}. Empirical validation across a 300-image OmniDocBench OCR/formula benchmark (85.4\% BoW F1, 63.4\% formula similarity, and 2.6$\times$ speedup at 720p), a 3.6-hour human-labeled segmenter sweep ($\text{F}_1 = 0.91$ at $t=8$), a live \texttt{LIN101} end-to-end QA audit (4/5 queries passing at $\sim$1.1\,s latency, exposing visual dilution for v1.1 calibration), and an automated regression suite (\textbf{238 passed, 10 skipped} backend tests and strict TypeScript verification) demonstrates a working, reproducible, and rigorously evaluated intelligent system.
+At query time, a deterministic rule-based intent parser decomposes natural-language prompts into topic terms, quoted on-screen text, figure cues, and temporal constraints; hybrid retrieval fuses lexical and dense similarity scores behind a content-word relevance gate before invoking a batched Gemini Flash verification ladder (with deterministic offline perceptual fallback). Subsequent engineering iterations introduced \textbf{progressive stage-by-stage atomic indexing} with Server-Sent Events (SSE) so users can search lectures while transcription and OCR are still running, alongside per-job \textbf{CPU hardware effort budgeting}. Empirical validation across a 300-image OmniDocBench OCR/formula benchmark (85.4\% BoW F1, 63.4\% formula similarity, and 2.6$\times$ speedup at 720p), a 3.6-hour human-labeled segmenter sweep ($\text{F}_1 = 0.91$ at $t=8$; 0.89 at the 2\,fps sampling the app uses), a live \texttt{LIN101} end-to-end QA audit (4/5 queries passing at $\sim$1.1\,s latency, and exposing an open score-scaling problem we call visual dilution), and an automated regression suite (\textbf{286 passed} backend tests and strict TypeScript verification) show a working and reproducible system. A full retrieval-accuracy benchmark is still missing.
 
 \vspace{0.4cm}
 \tableofcontents
@@ -196,7 +216,6 @@ At query time, a deterministic rule-based intent parser decomposes natural-langu
 \input{sections/03_iterative_ct_tradeoffs}
 \input{sections/04_architecture_implementation}
 \input{sections/05_testing_evaluation}
-\input{sections/06_reliability_limitations_roadmap}
 
 \label{marker:end_main_body}
 
@@ -228,7 +247,7 @@ At query time, a deterministic rule-based intent parser decomposes natural-langu
     \item OpenAI / SYSTRAN. \textit{faster-whisper: CTranslate2-accelerated Whisper ASR}. \url{https://github.com/SYSTRAN/faster-whisper}.
     \item B. Castellano. \textit{PySceneDetect ContentDetector}. \url{https://www.scenedetect.com/}.
     \item OmniDocBench Benchmark. \textit{PPT2PDF Slide \& Formula Evaluation Subset} (50 ground-truth slide pages).
-    \item Group 05 Internal Artifacts: \path{docs/high-level-architecture.md}, \path{docs/pipeline-models-and-hyperparameters.md}, \path{docs/api-documentation.md}, \path{adr/*.md}, \path{src/ocr/benchmark/results/report.md}, and \path{temp/qa-accuracy-report.md}.
+    \item Group 05 Internal Artifacts: \path{docs/high-level-architecture.md}, \path{docs/pipeline-models-and-hyperparameters.md}, \path{docs/api-documentation.md}, \path{adr/*.md}, and \path{src/ocr/benchmark/results/report.md}.
 \end{enumerate}
 
 \end{document}

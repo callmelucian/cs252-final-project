@@ -2,7 +2,7 @@
 \label{sec:architecture}
 
 \subsection{End-to-End System Topology}
-Our system follows a decoupled three-tier architecture designed around Docker Compose (\texttt{docker-compose.yml} for CPU default, \texttt{docker-compose.gpu.yml} for NVIDIA GPU passthrough) with zero external database or queue daemon dependencies (Figure~\ref{fig:topology}).
+The system has three tiers (Figure~\ref{fig:topology}) and runs with Docker Compose on CPU or with an NVIDIA GPU. It needs no external database or message queue.
 
 \begin{figure}[H]
 \centering
@@ -49,8 +49,8 @@ Our system follows a decoupled three-tier architecture designed around Docker Co
 \label{fig:topology}
 \end{figure}
 
-\subsection{Dual Pipeline Data Flow (Offline Ingestion vs.\ Online Retrieval)}
-Complementing the system topology, Figure~\ref{fig:dual_pipeline} details the exact data flow through all ten pipeline modules (M1--M5 offline ingestion; M6--M10 online query retrieval), matching Presentation Slides~12 and~16.
+\subsection{Offline and Online Pipelines}
+Figure~\ref{fig:dual_pipeline} shows the data flow through the ten modules: M1--M5 index each video once, M6--M10 answer each query.
 
 \begin{figure}[H]
 \centering
@@ -95,43 +95,43 @@ Complementing the system topology, Figure~\ref{fig:dual_pipeline} details the ex
 \label{fig:dual_pipeline}
 \end{figure}
 
-\subsection{Layered Backend, Storage, and Data Design (R2, R3, R4)}
-The FastAPI backend (\texttt{backend/main.py}) enforces strict layering: \texttt{routers/} (HTTP validation and status codes) $\rightarrow$ \texttt{services/} (business rules raising structured \texttt{\{code, message\}} \texttt{HTTPException}s) $\rightarrow$ \texttt{pipeline/} and \texttt{models/}. Three storage backends cleanly separate concerns:
+\subsection{Backend and Data Design}
+The FastAPI backend is layered: \texttt{routers/} validate HTTP requests, \texttt{services/} hold the business rules, and \texttt{pipeline/} runs the ten modules. Data lives in three places:
 \begin{itemize}
-    \item \textbf{Relational Store (SQLite WAL via SQLAlchemy):} Stores \texttt{corpora}, \texttt{videos} (including \texttt{index\_version}, \texttt{indexed\_modalities}, \texttt{ocr\_slides\_indexed}), \texttt{segments} (\texttt{ocr\_text}, \texttt{ocr\_json}, \texttt{asr\_transcript}, \texttt{asr\_words\_json}, \texttt{figures\_json}, \texttt{keyframe\_hash}), \texttt{jobs} (with per-job \texttt{effort}), and \texttt{job\_stages}. Lightweight startup migrations (\texttt{run\_schema\_migrations}) add new columns to existing database files safely.
-    \item \textbf{Hybrid Search Index (\texttt{SearchIndexManager}):} Maintains per-video \textbf{FAISS} \texttt{IndexFlatIP(768)} over $L_2$-normalized SigLIP~2 vectors (exact cosine similarity via inner product) alongside \textbf{BM25Plus} ($k_1=1.5, b=0.75, \delta=1.0$) over tokenized OCR + formula + chart + ASR text. Dimension mismatches (e.g., legacy 384-d indices) are detected automatically and rebuilt via \texttt{POST /api/v1/videos/\{id\}/reindex}.
-    \item \textbf{Media Storage (\texttt{app/core/paths.py}):} Raw videos (\texttt{uploads/}) and slide keyframes (\texttt{keyframes/}) are stored using paths relative to storage roots for seamless portability between Windows development and Linux Docker volumes, and streamed via HTTP \texttt{206 Partial Content} byte-range responses.
+    \item \textbf{SQLite (WAL mode):} corpora (folders), videos, slide segments (OCR text, formulas, transcript, word timestamps, figures, keyframe hash), and jobs with per-stage progress (Appendix~\ref{app:arch_pack}).
+    \item \textbf{Search index, per video:} FAISS \texttt{IndexFlatIP} over 768-d unit vectors (exact cosine similarity) and BM25Plus over the segment text. Each publish writes a new version and swaps it in atomically, so searches never read a half-written index.
+    \item \textbf{Files:} uploaded videos and keyframes, stored with relative paths and streamed with HTTP range requests (\texttt{206 Partial Content}).
 \end{itemize}
 
-\subsection{Explicit Deterministic vs.\ AI Boundary and Routing/Fallback Logic (R5)}
-True to our CSC10014 design principle, AI is isolated strictly to perceptual extraction and optional visual verification, while parsing, filtering, fusion, thresholding, and orchestration remain deterministic (Table~\ref{tab:det_vs_ai}).
+\subsection{Deterministic Logic vs.\ AI Components}
+AI is used only to perceive content (speech, slide text, images) and to verify the final candidates. Parsing, scoring, filtering, and orchestration are deterministic rules (Table~\ref{tab:det_vs_ai}).
 
 \begin{table}[H]
 \centering
-\caption{Separation of deterministic logic (R2) and AI/ML components (R4), with routing and fallback paths (R5).}
+\caption{Deterministic logic and AI components per module, with fallbacks.}
 \label{tab:det_vs_ai}
 \small
 \renewcommand{\arraystretch}{1.15}
-\begin{tabularx}{\textwidth}{@{}l l Y Y@{}}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
 \toprule
-\textbf{Stage} & \textbf{Nature} & \textbf{Deterministic / Algorithmic Mechanism} & \textbf{AI Component \& Fallback Path} \\
+\textbf{Module} & \textbf{Deterministic part} & \textbf{AI component (fallback)} \\
 \midrule
-M1 Segmenter & Deterministic & PySceneDetect HSV \texttt{ContentDetector} ($t=8$), \texttt{dHash64} keyframe selection. & None (pure computer vision; mock returns 5 fixed 180\,s spans). \\
-M2 ASR & AI + Rule Align & Exact timestamp containment ($t_i^{\text{s}} \le w.\text{start} \le t_i^{\text{e}}$); silent slides stay empty. & \texttt{faster-whisper} (\texttt{small}); CUDA $\rightarrow$ CPU \texttt{int8} fallback. \\
-M3/M4 OCR \& Figures & AI + Cache/IoU & \texttt{dHash64} Hamming $\le 4$ reuse; shared 1-pass cache; IoU $\ge 0.5$ figure merge. & \texttt{PP-StructureV3} (+ opt-in YOLOv8n/VLM \texttt{chart\_processor}); fallback to base layout. \\
-M5 Embedder & AI + Chunking & 40-word sliding windows (10-word overlap), $0.6/0.4$ OCR/ASR pooling, $L_2$ norm. & Google \textbf{SigLIP~2} (768-d); CUDA $\rightarrow$ CPU or deterministic mock vectors. \\
-M6 Intent Parser & Deterministic & Regex extraction of \texttt{figure\_type}, quoted \texttt{on\_screen\_text}, and \texttt{first/second half}. & Rule-based (\texttt{DefaultIntentParser}); swappable via \texttt{BaseIntentParser}. \\
-M7--M9 Retrieval & Deterministic & \texttt{BM25Plus} + \texttt{FAISS} + fusion + 4-way relevance gate + score floor ($0.30$). & None; deterministic modality attribution (\texttt{OCR}, \texttt{ASR}, \texttt{VISUAL}). \\
-M10 Verifier & Hybrid Routing & Multi-round batching (2 rounds $\times$ 10), error cooldowns, 45\,s ladder budget. & Gemini 4-rung ladder (\texttt{3.5-flash-lite} $\rightarrow$ \texttt{3.1-flash-lite} $\rightarrow$ \texttt{2.5-flash} $\rightarrow$ \texttt{3.5-flash}) $\rightarrow$ \texttt{PerceptualVisualVerifier}. \\
+M1 Segmenter & Content-change detector ($t=8$), dHash per keyframe. & None. \\
+M2 ASR & Assign each word to the segment containing its start time. & faster-whisper \texttt{small} (GPU, else CPU \texttt{int8}). \\
+M3/M4 OCR, figures & Reuse results for repeated slides; one model pass shared by M3 and M4; merge overlapping figure boxes. & PP-StructureV3; optional \texttt{chart\_processor} (YOLOv8n + chart reader). \\
+M5 Embedder & 40-word windows, 0.6/0.4 OCR/ASR weighting, normalisation. & SigLIP~2 (GPU, else CPU). \\
+M6 Prompt parser & Rules for figure type, quoted text, first/second half. & None. \\
+M7--M9 Retrieval & BM25, FAISS, score fusion, relevance gate, score floor. & None. \\
+M10 Verifier & Batching, two rounds, time budget, cooldowns on API errors. & Gemini Flash models in turn (local text-overlap check). \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{Frontend SPA Implementation and User Workflows (R6)}
-The frontend (\texttt{frontend/src/}) is built with \textbf{React 19} and strict \textbf{TypeScript} (\texttt{tsconfig.json} strict mode), routing all HTTP communication through \texttt{src/services/api.ts}:
+\subsection{Frontend}
+The React~19 + TypeScript single-page app sends every request to the backend through one module, \path{src/services/api.ts}. Users can:
 \begin{itemize}
-    \item \textbf{Ingestion \& Corpus Management:} Users upload lectures via \texttt{UploadVideoModal} while selecting a hardware effort level (\texttt{low}--\texttt{max}), inspect per-stage progress live via SSE (\texttt{watchJob} using \texttt{EventSource} with automatic polling fallback), and organize folders in \texttt{ManageCorpusDrawer} (create, rename, delete without cascading video loss, merge corpora, move or reprocess/reindex videos via \texttt{ReprocessModal}).
-    \item \textbf{Search \& Transparency:} \texttt{VideoSearchLayout} searches across checked ready \textit{and partially indexed} videos, displaying ranked cards with confidence badges, \texttt{OCR}/\texttt{Audio}/\texttt{Visual} modality pills, slide/speech evidence snippets, keyframe thumbnails, and partial-index indicators.
-    \item \textbf{YouTube-Style Video Preview:} \texttt{VideoPreview} pairs an HTML5 \texttt{<video>} element (streaming via HTTP \texttt{206} byte-ranges) with auto-hiding overlay controls, fullscreen toggle, timeline hover canvas frame thumbnails, speed slider + horizontal drag-to-speed ($0.25\times$--$2.00\times$), offline local blob preview fallback, and a collapsible right-hand drawer toggling between \textit{Slide Segments} and \textit{Matched Moments}.
-    \item \textbf{Pipeline Diagnostics:} \texttt{SettingsModal} queries \texttt{GET /api/v1/system/info} and \texttt{/system/hardware} to expose active engines (real vs.\ mock), \texttt{chart\_processor} status, thread budgets, and storage usage.
+    \item upload lectures with an effort level, follow per-stage progress live (Server-Sent Events, with polling as fallback), and organise videos into folders (create, rename, merge, move, reprocess);
+    \item search one or several videos, including videos still being indexed, and read ranked result cards with confidence, matched sources (slide text, speech, image), snippets, and the keyframe;
+    \item click a result to play the video from that moment in a custom player with timeline previews, playback speed control, and a side panel listing the video's slides and matches;
+    \item hold and drag sideways on the video to change speed on the fly: the pointer's height sets the speed, from $0.25\times$ near the top to $2\times$ near the bottom, and releasing restores the previous speed.
 \end{itemize}

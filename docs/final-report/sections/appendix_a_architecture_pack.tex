@@ -130,7 +130,7 @@ Figure~\ref{fig:er_schema} shows the five relational tables defined in \texttt{b
 \texttt{GET} & \texttt{/media/videos/\{id\}} & Byte-range streaming (\texttt{Accept-Ranges: bytes}, \texttt{206} / \texttt{416}). & \texttt{206} \\
 \texttt{GET} & \texttt{/media/keyframes/\{vid\}/\{seg\}.jpg} & Serve extracted JPEG keyframe with 1-day cache headers. & \texttt{200} \\
 \texttt{GET} & \texttt{/system/info|hardware} & Active engines (real vs.\ mock), storage stats, CPU thread budgets. & \texttt{200} \\
-\texttt{POST} & \texttt{/metadata/export|import} & Canonical \texttt{metadata.json} interchange (import gated by admin env flag). & \texttt{200} \\
+\texttt{GET/POST} & \texttt{/videos/\{id\}/metadata/export|import} & Export or import canonical \texttt{metadata.json} (import needs \texttt{ENABLE\_ADMIN\_ENDPOINTS=1}). & \texttt{200} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -151,3 +151,53 @@ class QuerySchema(BaseModel):
     figure_type: Optional[FigureType] = None
     temporal: Optional[str] = None        # "first half" | "second half"
 \end{lstlisting}
+
+\subsection{Pseudocode}
+Algorithms~\ref{alg:ingestion} and~\ref{alg:retrieval} are the indexing and search algorithms of Section~\ref{sec:algorithm}, as implemented in \path{backend/app/pipeline/orchestrator.py}.
+
+\begin{algorithm}[H]
+\caption{Progressive indexing of one video}
+\label{alg:ingestion}
+\footnotesize
+\begin{algorithmic}[1]
+\Require video $V$, effort level $E$
+\State $B \gets$ CPU thread budget for $E$
+\State start \Call{Transcribe}{$V$} in the background \Comment{needs only the audio}
+\State $S \gets$ \Call{DetectSlideChanges}{$V$, $t = 8$, 2\,fps}; save keyframe $I_i$ and hash $h_i$ for each segment $s_i$
+\For{each segment $s_i$} $\mathbf{v}_{\text{img},i} \gets$ \Call{SigLIP2Image}{$I_i$} \EndFor
+\State \Call{Publish}{} \Comment{v1: searchable by image}
+\State start OCR in the background: for each $s_i$, copy the results of $s_{i-1}$ if $\text{Hamming}(h_i, h_{i-1}) \le 4$, else run PP-StructureV3 on $I_i$
+\While{speech or OCR is still running}
+  \If{speech finished} give each word to the segment whose span contains its start; \Call{Publish}{} \EndIf
+  \If{10 more slides read or 60\,s passed} \Call{Publish}{} \EndIf
+\EndWhile
+\For{each segment $s_i$}
+  \State $\mathbf{v}_{\text{txt},i} \gets \text{norm}(0.6\,\mathbf{v}_{\text{ocr},i} + 0.4\,\mathbf{v}_{\text{asr},i})$ \Comment{40-word windows, averaged}
+  \State $\mathbf{e}_i \gets \text{norm}(\mathbf{v}_{\text{img},i} + \mathbf{v}_{\text{txt},i})$; BM25 text $\gets$ slide text + formulas + chart text + speech
+\EndFor
+\State \Call{Publish}{final}; mark $V$ ready
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Search}
+\label{alg:retrieval}
+\footnotesize
+\begin{algorithmic}[1]
+\Require prompt $Q$, chosen videos, $K = 5$, $\tau_{\min} = 0.40$
+\State $(\text{topic}, \text{quote}, \text{figure}, \text{half}) \gets$ \Call{ParseRules}{$Q$}
+\State $C \gets$ top BM25 hits for $Q$ $\cup$ top FAISS hits for \Call{SigLIP2Text}{topic}, in every chosen video that is ready or partly indexed
+\If{half is set} keep only segments whose midpoint lies in that half \EndIf
+\For{each $s \in C$}
+  \State $S(s) \gets \text{BM25}(s) + 2\max(0, \cos(s))$; $\times 1.20$ if $s$ has the figure type; $\times 1.25$ if its slide text contains the quote
+\EndFor
+\State keep $s$ if $\cos(s) \ge 0.60$, or enough prompt words occur in it, or it matches the figure with one word, or the quote; partly indexed segments skip this check
+\If{nothing is kept, or the best fully indexed $S < 0.30$} \Return ``not found'' \EndIf
+\State $M \gets \max S$; $c(s) \gets \min(0.99,\ S(s)/M \cdot \min(1, M))$; drop $c(s) < \tau_{\min}$
+\For{round $= 1, 2$}
+  \State send the next 10 candidates to the verifier in one request; drop rejected ones; $c \gets (c + c_{\text{verifier}})/2$; drop $c < \tau_{\min}$
+  \If{any candidate is left} \textbf{break} \EndIf
+\EndFor
+\State \Return the top $K$ hits with timestamps, confidence, reason, sources, and keyframe
+\end{algorithmic}
+\end{algorithm}

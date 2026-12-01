@@ -1,84 +1,243 @@
 \section{Iterative Computational Thinking and Engineering Trade-offs}
 \label{sec:iterative_ct}
 
-A core evaluation focus of CSC10014 (40\% rubric weight) is how Computational Thinking guided us through hard engineering obstacles, alternative evaluations, trade-offs, and iterative refinement cycles backed by empirical evidence. Below we document four complete iteration cycles across segmentation, OCR/ASR, multimodal retrieval, and system concurrency.
+This section follows five tough problems from start to finish. Each story answers the same questions: what the problem was, which options we had at the start, why we picked one and not the others, and how the result improved each time we went around the CT loop (build a draft, measure it, find a new pattern, refine). Table~\ref{tab:stories} summarises them.
 
-\subsection{Iteration 1: Slide Segmentation Threshold and OCR Resolution Tuning}
-\textbf{Tough Problem:} How do we extract discrete slide transitions without missing subtle bullet/diagram updates or exploding downstream OCR runtime?
+\begin{table}[H]
+\centering
+\caption{The five tough problems at a glance.}
+\label{tab:stories}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{3.3cm} c Y@{}}
+\toprule
+\textbf{Tough problem} & \textbf{Pillars and reasoning} & \textbf{Rounds} & \textbf{Measured result} \\
+\midrule
+Cutting a video into slides & Decomposition, pattern; inductive, abductive & 5 & Slide-change $\text{F}_1$: 0.28 $\rightarrow$ 0.91 \\
+Reading slide text and formulas & Pattern, algorithm; inductive & 5 & Formula similarity 0\% $\rightarrow$ 63.4\%; 720p input 2.6$\times$ faster \\
+Matching prompts to slides & Pattern, abstraction; abductive & 4 & Diagram slides become findable; no crash on long text \\
+Saying ``not found'' & Algorithm, abstraction; abductive, deductive & 3 & Off-topic prompts: 90--96\% confidence $\rightarrow$ 0 hits \\
+Waiting for indexing & Decomposition, algorithm; abductive & 8 & Searchable after $\sim$25\% of indexing time instead of 100\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\textbf{Evaluated Alternatives:}
-\begin{enumerate}
-    \item \textit{Uniform 1\,fps Frame Sampling:} Simple, zero-tuning baseline, but generates 3,600 frames per lecture hour ($\sim$60$\times$ redundant OCR inference). Rejected for prohibitive CPU cost.
-    \item \textit{Dual-Trigger Segmenter (\texttt{origin/tdkhoa} branch):} Triggered cuts using both perceptual hash difference and ASR speech pauses. Rejected because lecturers frequently pause mid-slide while writing or thinking, creating false-positive micro-segments.
-    \item \textit{PySceneDetect \texttt{ContentDetector} (\texttt{origin/ndhuy} branch):} Measures frame-to-frame HSV content delta at decimated \texttt{sample\_fps = 2.0} with \texttt{min\_scene\_len = 2.0}\,s and trailing keyframe capture ($1$\,s before segment end, when all slide animations have settled). Selected.
-\end{enumerate}
+% ============================================================================
+\subsection{Cutting a video into slides}
 
-\textbf{Iterative Parameter Tuning (Inductive \& Abductive CT):} Using 5 human-labeled lecture videos totaling 3.6\,hours, we swept the detection threshold $t$. At the literature-suggested $t=2$, over-segmentation dropped $\text{F}_1$ to \textbf{0.28}; raising to $t=27$ missed subtle slide edits ($\text{F}_1 = \mathbf{0.43}$). The sweep peaked cleanly at \textbf{$t=8$ ($\text{F}_1 = 0.91$)}. During testing on 22 videos, anomalous short-segment outputs led to \textit{abductive root-cause debugging}, uncovering an unapplied 2\,s minimum-duration filter and demonstrating that $t=8$ is an inductive rule specific to slide lectures (on camera+screencast videos, $t=8$ produced 688 vs.\ 3 cuts).
+\textbf{Tough problem.} We need units to search. Individual frames are too many to read, but if we cut too coarsely we miss small slide edits, such as a new bullet point.
 
-In a parallel inductive experiment (\texttt{src/ocr/benchmark/}), we evaluated \texttt{PP-StructureV3} across five input resolutions on 50 OmniDocBench slide pages (Figure~\ref{fig:res_ablation}). Accuracy remained essentially flat from Original ($\sim$1500p) down to 720p and 480p (BoW $\text{F}_1$: $85.6\%$ clean vs.\ $85.7\%$ at 720p; Formula similarity: $65.5\%$ clean vs.\ $65.2\%$ at 720p), while median latency dropped \textbf{2.6$\times$} from \textbf{21.81\,s/img} to \textbf{8.30\,s/img} at 720p (and \textbf{7.95\,s/img} at 480p). At 240p, tiny superscripts and subscripts degraded formula similarity to $59.4\%$, identifying \textbf{720p} as the Pareto-optimal operational ceiling.
+\textbf{Options at the start.}
+\begin{itemize}
+    \item \textit{Sample one frame per second:} simple, but 3,600 frames per hour, each needing OCR at 8--20\,s on CPU.
+    \item \textit{Dual trigger} (image hash change \textit{and} a pause in speech, from one research branch): lecturers often pause mid-slide while writing or thinking, which adds extra cuts.
+    \item \textit{Content-change detector} (PySceneDetect): cuts where a frame differs enough from the previous one.
+\end{itemize}
+
+\textbf{Choice and trade-off.} We chose the content-change detector because slide lectures are piecewise constant (Pattern~1). We kept the dual trigger as an option for animation and screencast videos, where there are no slides. The cost of this choice is a threshold that has to be tuned.
+
+\begin{table}[H]
+\centering
+\caption{Iterations for cutting a video into slides, measured against human-labelled slide changes (5 lectures, 3.6\,h).}
+\label{tab:s1}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}c Y >{\raggedright\arraybackslash}p{2.4cm} Y@{}}
+\toprule
+\textbf{Round} & \textbf{What we observed} & \textbf{CT step} & \textbf{Change and result} \\
+\midrule
+1 & The default threshold from the LPM dataset paper ($t = 2$) cuts on tiny changes. & Algorithm design & Baseline: $\text{F}_1 = 0.28$. \\
+2 & Too many cuts at $t = 2$, too few at $t = 27$. & Pattern, inductive & Threshold sweep: $\text{F}_1$ 0.28 / \textbf{0.91} / 0.43 at $t$ = 2 / \textbf{8} / 27, so $t = 8$. \\
+3 & At 2\,fps, oddly short segments appeared. & Abductive (root cause) & The minimum segment length was never applied. Fixed: $\text{F}_1$ at 2\,fps rose from 0.80 to 0.89. \\
+4 & On 22 videos, the same $t = 8$ gave 688 segments on one screencast but 3 on another. & Decomposition (data-driven) & No single threshold fits every type, so each video type became its own sub-problem (Table~\ref{tab:video_types}). \\
+5 & Repeated slides were read again by OCR. & Pattern & Reuse OCR when the keyframe hash is within 4 bits of the previous one. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Still open.} The minimum segment length is again not taking effect in the current code: 5 of the 20 segments in our two demo lectures are shorter than 5\,s, the shortest 0.5\,s. The code divides the minimum by the frame skip, but PySceneDetect counts it in real video frames. Video types other than slide lectures still use $t = 8$.
+
+% ============================================================================
+\subsection{Reading slide text and formulas}
+
+\textbf{Tough problem.} A fast text reader runs on a student laptop but cannot read formulas; models that read everything well need a large GPU.
+
+\textbf{Options at the start} (from our week-4 OCR research):
+\begin{itemize}
+    \item \textit{PP-OCRv6} text reader: fast on CPU, no formula support.
+    \item \textit{PP-StructureV3}: detects the layout first, then uses a separate reader for text and for formulas; small (S) or medium (M) formula model.
+    \item \textit{Chandra OCR 2}, a vision-language OCR model: most accurate, but needs a GPU with at least 12\,GB, runs in practice only on Linux, and its licence limits use beyond research.
+\end{itemize}
+
+\textbf{Choice and trade-off.} We ruled out Chandra OCR 2 by reasoning from our constraints (deductive): it cannot run on a student laptop. Among the CPU options we measured accuracy against time on 300 benchmark images (Table~\ref{tab:s2}) and chose PP-StructureV3 with the small formula model. It gives up 5.3 points of formula similarity against the medium model, and in exchange it runs about twice as fast.
+
+\begin{table}[H]
+\centering
+\caption{Iterations for reading slide text and formulas on the OmniDocBench slide benchmark (CPU; p50 = median seconds per image).}
+\label{tab:s2}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}c Y >{\raggedright\arraybackslash}p{2.4cm} Y@{}}
+\toprule
+\textbf{Round} & \textbf{What we observed} & \textbf{CT step} & \textbf{Change and result} \\
+\midrule
+1 & PP-OCRv6 flattens every formula into broken text. & Algorithm design & Baseline: word F1 76.7\%, formula similarity \textbf{0\%}, 2.71\,s. \\
+2 & Slide text comes in types: paragraphs, formulas, tables. & Pattern 2, classification & Layout-first PP-StructureV3 (S): word F1 85.4\%, formulas \textbf{63.4\%}, 10.73\,s. \\
+3 & Would a bigger formula model pay off? & Inductive (measure) & Medium model: formulas 68.7\% (+5.3), but 20.41\,s (about 2$\times$). Kept S. \\
+4 & Most of the time went into large images. & Inductive (sweep) & Five resolutions: accuracy flat down to 720p, median time 21.81\,s $\rightarrow$ \textbf{8.30\,s} (2.6$\times$); 240p loses formulas (59.4\%). \\
+5 & Every keyframe was run through the model twice, once for text and once for figures. & Abductive, abstraction & One shared pass serves OCR and figure detection, and repeated slides copy the previous result (13 slides needed 12 passes in one demo lecture). \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \begin{figure}[H]
 \centering
 \begin{subfigure}[t]{0.31\textwidth}
     \centering
     \includegraphics[width=\linewidth]{../week05-presentation/figures/res_Original.png}
-    \caption{Original ($\sim$1500p): p50 = 21.81\,s/img, Form.\ sim = 65.5\%.}
+    \caption{Original: 21.81\,s, formulas 65.5\%.}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}
     \centering
     \includegraphics[width=\linewidth]{../week05-presentation/figures/res_720p.png}
-    \caption{720p (Selected target): p50 = 8.30\,s/img, Form.\ sim = 65.2\%.}
+    \caption{720p: 8.30\,s, formulas 65.2\%.}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}
     \centering
     \includegraphics[width=\linewidth]{../week05-presentation/figures/res_240p.png}
-    \caption{240p (Too blurry): Form.\ sim drops to 59.4\%.}
+    \caption{240p: formulas drop to 59.4\%.}
 \end{subfigure}
-\caption{Visual comparison of mathematical formula legibility (\texttt{odb\_formula\_001}) across tested resolutions.}
+\caption{The same formula at three input resolutions (round 4).}
 \label{fig:res_ablation}
 \end{figure}
 
-\subsection{Iteration 2: OCR Formula Routing and ASR Weighted Model Selection}
-\textbf{Tough Problem:} Standard OCR runs fast on CPU, but completely fails on mathematical lecture slides; conversely, large Vision-Language OCR models require multi-GPU infrastructure.
+\textbf{The same method for speech.} We chose the speech recogniser with an explicit weighted score ($0.45 \cdot \text{accuracy} + 0.40 \cdot \text{speed} + 0.15 \cdot \text{memory}$) over OpenAI Whisper, PhoWhisper, and paid cloud APIs. The winner, faster-whisper \texttt{small}, runs on CPU (\texttt{int8}) or GPU (\texttt{float16}).
 
-\textbf{Iterative Trade-off Analysis:} In our 300-image benchmark (\texttt{src/ocr/benchmark/results/report.md}), text-only \texttt{PP-OCRv6\_small} achieved $76.7\%$ BoW $\text{F}_1$ in $2.71$\,s/img (1,602\,MB RAM), but scored \textbf{0.0\% formula similarity} because equations were flattened into broken plain text (CER $0.76$). Switching to \texttt{PP-StructureV3} with layout-routed \texttt{PP-FormulaNet\_plus-S} raised BoW $\text{F}_1$ to \textbf{85.4\%}, lowered CER to \textbf{0.23}, and achieved \textbf{63.4\% formula similarity} ($10.73$\,s/img p50, 2,811\,MB RAM). Upgrading to the medium formula model (\texttt{ppstructurev3\_m}) increased formula similarity to $68.7\%$ (+5.3\,pp) at the cost of nearly \textbf{2$\times$ median latency} ($20.41$\,s/img p50, $72.98$\,s p95). We therefore kept \texttt{PP-FormulaNet\_plus-S} as default (with \texttt{OCR\_FORMULA\_MODEL=L} configurable) and eliminated 50\% redundant compute in \texttt{orchestrator.py} by caching one \texttt{PP-StructureV3} inference per slide across both Module~3 (OCR) and Module~4 (figures), plus skipping inference via \texttt{dHash64} reuse ($\le 4$ Hamming bits) on repeated slides.
+\textbf{Still open.} The app does not yet resize keyframes to 720p before OCR, so round 4's speed-up is measured but not used.
 
-For \textbf{Module~2 (ASR)}, our team evaluated candidate engines using an explicit weighted decision score ($0.45 \cdot \text{Accuracy} + 0.40 \cdot \text{Speed} + 0.15 \cdot \text{Memory}$), choosing \textbf{\texttt{faster-whisper}} (\texttt{small}, CTranslate2 \texttt{float16} on CUDA / \texttt{int8} on CPU, \texttt{beam\_size=1}, Silero VAD) over standard OpenAI Whisper (removed unused package in cleanup commit \texttt{L2}), PhoWhisper (deferred with Vietnamese), and paid cloud ASR APIs.
+% ============================================================================
+\subsection{Matching prompts to slides}
 
-\subsection{Iteration 3: From MiniLM to SigLIP~2, Out-of-Domain Gates, and Visual Dilution}
-This module underwent four concrete CT refinement cycles driven by live failure analysis:
-\begin{enumerate}
-    \item \textbf{Iteration 3a (Text-Only $\rightarrow$ Multimodal Representation):} v1 used \texttt{all-MiniLM-L6-v2} (384-d) over concatenated OCR+ASR text. During integration, pure diagram slides with sparse text had near-empty vectors and failed visual queries. We migrated Module~5 system-wide to \textbf{Google SigLIP~2} (\path{google/siglip2-base-patch16-224}, 768-d shared vision-language space, \path{adr/module-5-siglip2-multimodal-embedding.md}).
-    \item \textbf{Iteration 3b (Solving the 64-Token Context Wall):} Testing SigLIP~2 on real lectures triggered runtime exceptions because concatenated OCR+ASR reached up to 453 tokens against SigLIP~2's strict 64-token position embedding limit. Naive truncation would discard spoken commentary or slide body text. We engineered \textbf{overlapping sliding-window chunking} (40-word windows, 10-word overlap) with \textbf{OCR-weighted mean pooling} ($0.60\,\mathbf{v}_{\text{ocr}} + 0.40\,\mathbf{v}_{\text{asr}}$) fused 50/50 with the ViT keyframe vector $\mathbf{v}_{\text{vis}}$.
-    \item \textbf{Iteration 3c (Eliminating Out-of-Domain Confidence Hallucination):} Our browser QA audit (\texttt{CRIT-02}) caught out-of-domain prompts (e.g., \textit{``calculus derivatives''} on a linguistics video) returning 90--96\% confidence because \texttt{ReciprocalRankFusionRanker} normalized scores relative to $\max S(s)$ and clamped confidence to $[0.40, 0.99]$, while \texttt{DefaultVLMVerifier} approved everything. We fixed this in four coordinated steps: (i) unified stopword/filler-word tokenization (\texttt{text\_tokenizer.py}), (ii) a 4-way \textbf{content-word relevance gate} (\texttt{MIN\_TERM\_COVERAGE = 0.5}, \texttt{MIN\_MATCHED\_TERMS = 2}, \texttt{RANKER\_DENSE\_MIN\_COSINE = 0.60}, figure+term, or quoted OCR match), (iii) absolute score floor \texttt{MIN\_ABSOLUTE\_SCORE = 0.30} and $\text{conf\_scale} = \min(1.0, \max S(s))$, and (iv) explicit zero-overlap rejection in \texttt{PerceptualVisualVerifier} and structured YES/NO parsing in \texttt{FastVLMVerifier}.
-    \item \textbf{Iteration 3d (Diagnosing Visual Dilution in Fusion):} A subsequent live audit on \texttt{LIN101: Typology 1} (\texttt{temp/qa-accuracy-report.md}) passed 4/5 queries but failed Query~\#2 (\textit{``IPA vowel chart triangle with front and back vowels''}): target Slide~13 (2 OCR words, dense sim $\approx 0.88 \Rightarrow 1.76$) was outscored $5.3\times$ by adjacent Slide~14 (140 spoken words, BM25 $\approx 14.80$, total $15.70$ vs.\ $2.96$). This revealed an unnormalized scale mismatch between unbounded BM25Plus scores ($[0, 20+]$) and bounded cosine similarities ($[-1, 1]$), plus 20:1 speech-to-OCR token dominance---yielding a concrete v1.1 calibration blueprint (Min-Max normalization and $3\times$ OCR boosting).
-\end{enumerate}
+\textbf{Tough problem.} A prompt can describe what was said, what was written, or what was drawn. One representation has to match all three.
 
-\subsection{Iteration 4: Concurrency, Progressive Indexing, Effort Budgeting, and Chart Reading}
-\textbf{Tough Problems:} Early Docker runs froze the search API while ingesting a video, forced users to wait minutes before any search worked, risked thermal throttling on student laptops, and missed text inside plotted charts.
-
-\textbf{Iterative Engineering Fixes:}
+\textbf{Options at the start.}
 \begin{itemize}
-    \item \textbf{Event-Loop Offloading:} Diagnosed that synchronous PySceneDetect/Whisper/PaddleOCR calls inside async background tasks blocked FastAPI's event loop; wrapped all CPU-heavy stages in \texttt{asyncio.to\_thread}.
-    \item \textbf{Progressive Atomic Indexing \& SSE:} Replaced the all-or-nothing commit with 5 incremental stages (\texttt{segmenting} $\rightarrow$ \texttt{visual\_indexing} $\rightarrow$ \texttt{transcribing} $\rightarrow$ \texttt{ocr} $\rightarrow$ \texttt{finalizing}) publishing atomic versioned indices and streaming live progress over Server-Sent Events (\texttt{GET /jobs/\{id\}/events}). Partially indexed segments skip text-only gates (\texttt{partial\_segment\_ids}) so visual SigLIP~2 search works seconds after segmentation.
-    \item \textbf{Hardware Effort Budgeting:} Added user-selectable per-job effort levels (\texttt{low}=25\%, \texttt{balanced}=50\%, \texttt{high}=75\%, \texttt{max}=100\% CPU threads; \texttt{ASR\_SHARE=0.4}) in \texttt{app/core/hardware.py}.
-    \item \textbf{Opt-In Chart Processing:} Integrated the team's \texttt{chart\_processor} (\texttt{USE\_CHART\_PROCESSOR=1}) using DocLayNet YOLOv8n + optional VLM extractors (\texttt{qwen2-vl}, \texttt{smol-vlm}, \texttt{deplot}), merging overlapping regions at $\text{IoU} \ge 0.5$ while rejecting canned demo fallback outputs.
+    \item \textit{Keyword search only}: exact, but misses paraphrases.
+    \item \textit{Text embeddings} of slide text and speech (MiniLM, 384-d): matches meaning, but only of text.
+    \item \textit{Image--text embeddings} (SigLIP~2, 768-d): one space for keyframes and prompts.
+    \item \textit{Send the whole video to a large multimodal model}, as Ask Gemini does: rejected after our competitor tests, where it missed on-screen text and returned the wrong graph.
 \end{itemize}
+
+\textbf{Choice and trade-off.} We began with keyword search plus MiniLM, the cheapest working version, and changed it each time a failure showed us a new pattern. SigLIP~2 costs about 700\,MB more model weight and twice the vector size, in exchange for finding slides that have little text.
 
 \begin{table}[H]
 \centering
-\caption{Summary of architectural and algorithmic trade-offs across iteration cycles.}
+\caption{Iterations for matching prompts to slides.}
+\label{tab:s3}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}c Y >{\raggedright\arraybackslash}p{2.4cm} Y@{}}
+\toprule
+\textbf{Round} & \textbf{What we observed} & \textbf{CT step} & \textbf{Change and result} \\
+\midrule
+1 & Diagram slides had almost no text, so their MiniLM vectors were near-empty and visual prompts could not find them. & Pattern 6, abductive & Replaced MiniLM with SigLIP~2, which also embeds the keyframe image. \\
+2 & SigLIP~2 crashed on real slides: \textit{``sequence length: 178 and max\_position\_embeddings: 64''} (server log). & Abductive & Two options: cut the text at 64 tokens (loses speech or slide text) or split it into windows. Chose windows of 40 words, overlapping by 10. \\
+3 & Speech has several times more words than slide text, so it drowned out the slide in the averaged vector. & Pattern 5 & Weighted slide text 0.6 and speech 0.4, then fused 50/50 with the image vector. \\
+4 & Exact on-screen phrases need exact matching. & Pattern 3 & Kept BM25 next to vectors: $S = \text{BM25} + 2 \cos$, $\times 1.25$ for a quoted phrase. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Still open.} We have no retrieval-accuracy number before and after these rounds, because the labelled query set was never built. Two weaknesses remain. First, BM25 is unbounded while cosine is at most 1, so a speech-heavy slide can outrank the diagram the user asked for (Section~\ref{sec:evaluation}). Second, SigLIP~2 cosines are bunched together (0.61--0.69 in our worked example), so the 0.60 cosine threshold barely filters.
+
+% ============================================================================
+\subsection{Saying ``not found''}
+
+\textbf{Tough problem.} When a prompt is about something that is not in the lecture, the system must return nothing instead of the closest wrong slide.
+
+\textbf{Options at the start.} A fixed confidence threshold; a relevance check on the words the prompt and the slide share; or asking a vision-language model to confirm each candidate.
+
+\textbf{Choice and trade-off.} We combined all three in order of cost: cheap deterministic word and score checks for every candidate, then one Gemini request for the top 10. The trade-off is extra delay (about 2--13\,s per search with Gemini in our logs) in exchange for rejecting look-alikes that the cheap checks let through.
+
+\begin{table}[H]
+\centering
+\caption{Iterations for saying ``not found''.}
+\label{tab:s4}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}c Y >{\raggedright\arraybackslash}p{2.4cm} Y@{}}
+\toprule
+\textbf{Round} & \textbf{What we observed} & \textbf{CT step} & \textbf{Change and result} \\
+\midrule
+1 & \textit{``calculus derivatives''} on a linguistics lecture returned hits at 90--96\% confidence. & Abductive (root cause) & Three causes: confidence was relative to the best hit (so the top hit always scored 0.99), filler words matched every slide, and both verifiers approved everything. \\
+2 & A rule should hold for every prompt, not be tuned per case. & Deductive, algorithm & Shared stopword and filler list, a relevance gate on content words, a 0.30 score floor, and a verifier check for zero word overlap. Off-topic prompts now return 0 hits (automated tests). \\
+3 & Gemini's free tier returned 429 and 503 errors, and one request per candidate was slow. & Algorithm design & All 10 candidates in one request; a ladder of 4 Gemini models with cooldowns and a 45\,s budget; a local check if none answers. In our logs, a 503 moved the request to the next model, and \textit{``ResNet''} on the hash-table lecture had all 11 candidates rejected over 2 rounds. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Still open.} We have not measured a ``not found'' rate over a set of off-topic prompts, and the cosine threshold needs tuning (see the previous problem).
+
+% ============================================================================
+\subsection{Waiting for indexing}
+
+\textbf{Tough problem.} Indexing a lecture takes minutes on a laptop CPU. During that time the app must stay usable, and the user wants to start searching as early as possible.
+
+\textbf{Options at the start.} Index everything, then make the video searchable; or publish the index in stages and search whatever is ready (Pattern~4). Separately: run several videos at once, or queue them.
+
+\textbf{Choice and trade-off.} We publish in stages and queue jobs one at a time. The cost is more complex index versioning, in exchange for search that starts after about a quarter of the indexing time. This was not one decision but a chain of eight fixes over 11 days, each started by a problem we observed (Figure~\ref{fig:s5_timeline}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    date/.style={font=\sffamily\scriptsize\bfseries, anchor=east, color=NavyPrimary},
+    dot/.style={circle, fill=BlueAccent, inner sep=2pt},
+    obs/.style={font=\scriptsize, anchor=west, text width=6.0cm, align=left},
+    fix/.style={font=\scriptsize, anchor=west, text width=6.4cm, align=left, color=TealAccent!60!black},
+    hd/.style={font=\sffamily\scriptsize\bfseries, anchor=west, color=SlateMuted}
+]
+\node[hd] at (0.3,0.55) {Observed problem};
+\node[hd] at (6.6,0.55) {Fix and result};
+\draw[BorderLight, very thick] (0,0.2) -- (0,-7.5);
+\foreach \y/\d/\o/\f in {
+  0/{Nov 19}/{The API froze while a video was being indexed.}/{Heavy stages moved off the server's event loop into worker threads.},
+  -0.95/{Nov 21}/{The first search after a restart waited about 45\,s.}/{Load SigLIP~2 once when the server starts.},
+  -1.9/{Nov 21}/{Two uploads at once could crash the shared OCR model or mix up results (shown by a test).}/{Jobs take turns on the shared OCR model.},
+  -2.85/{Nov 25}/{Every keyframe went through the OCR model twice.}/{One pass per keyframe, shared by OCR and figure detection.},
+  -3.8/{Nov 25}/{Uploads were saved on the event loop with no format or size check.}/{Uploads are checked and streamed to disk in 1\,MiB chunks off the event loop.},
+  -4.75/{Nov 27}/{Users could not search until the whole video was indexed.}/{Index published after each stage, with live progress and CPU effort levels: searchable by image at 128 of 508\,s.},
+  -5.7/{Nov 30}/{Every search reloaded each video's index and rebuilt BM25.}/{Each index loaded once and reused until a new version is published.},
+  -6.65/{Nov 30}/{In a test with 8 uploads, a search waited 18\,s for a free thread.}/{Jobs queue, one at a time, on their own thread pool.}} {
+  \node[dot] at (0,\y) {};
+  \node[date] at (-0.2,\y) {\d};
+  \node[obs] at (0.3,\y) {\o};
+  \node[fix] at (6.6,\y) {\f};
+}
+\end{tikzpicture}
+\caption{Waiting for indexing as a chain of observed problems and fixes (dates from the commit history). Each fix came from tracing a symptom back to its cause (abductive reasoning).}
+\label{fig:s5_timeline}
+\end{figure}
+
+\textbf{Still open.} Segmenting is the first stage and nothing can be searched before it ends; in the measured run it took about 2 minutes of the 8.5 minutes in total. The ``before'' state of most fixes was recorded as a symptom, not as a number.
+
+% ============================================================================
+\subsection{Summary of trade-offs}
+
+\begin{table}[H]
+\centering
+\caption{The main trade-offs we accepted.}
 \label{tab:tradeoffs}
 \small
 \renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{@{}l Y Y Y@{}}
 \toprule
-\textbf{Decision Area} & \textbf{Rejected Alternative} & \textbf{Adopted Solution} & \textbf{Primary Trade-off} \\
+\textbf{Decision} & \textbf{Rejected} & \textbf{Adopted} & \textbf{What we gave up} \\
 \midrule
-Slide Segmentation & 1\,fps sampling; dual-trigger ASR pause & PySceneDetect ($t=8$, 2\,fps) + \texttt{dHash64} & Tuned for slide lectures; screencasts need adaptive $t$. \\
-OCR & Text-only \texttt{PP-OCRv6}; \texttt{PP-FormulaNet\_plus-M} & \texttt{PP-StructureV3} (\texttt{PP-OCRv6} + \texttt{FormulaNet-S}) & Trades 5.3\,pp formula sim for $\sim$2$\times$ faster CPU latency. \\
-Dense Embedding & Text-only 384-d \texttt{all-MiniLM-L6-v2} & Multimodal 768-d \textbf{SigLIP~2} (40-w chunks) & +710\,MB weights \& $2\times$ vector size ($\sim$150\,KB/hr) for visual recall. \\
-Ingestion UX & Blocking batch index at job end & Progressive atomic index + SSE + effort cap & Slightly more complex index versioning for instant visual search. \\
+Slide units & 1\,fps sampling; dual trigger & Content-change detector, $t = 8$ & Tuned for slide lectures only \\
+Slide reading & PP-OCRv6; medium formula model; Chandra OCR 2 & PP-StructureV3, small formula model & 5.3 points of formula similarity \\
+Representation & Text-only MiniLM; whole-video LLM & SigLIP~2 + BM25 & Larger model and vectors \\
+Not found & Relative confidence & Gate + floor + Gemini check & 2--13\,s of verification per search \\
+Indexing & One index at the end & Staged publishing + job queue & More complex index versioning \\
 \bottomrule
 \end{tabularx}
 \end{table}
