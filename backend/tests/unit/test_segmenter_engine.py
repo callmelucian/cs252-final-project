@@ -13,8 +13,11 @@ import pytest
 from app.schemas.pipeline import SegmentRecord
 from app.pipeline.ingestion.segmenter import (
     DefaultVisualSegmenter,
+    FastVisualSegmenter,
     PHashVisualSegmenter,
     PySceneDetectVisualSegmenter,
+    _enforce_max_duration,
+    _grid_diff,
     dhash64,
     _hamming,
     _phash_hex,
@@ -163,11 +166,68 @@ def test_select_keyframe_index():
 
 
 def test_orchestrator_segmenter_env_flag():
-    """Verify orchestrator dynamically switches segmenter stage according to USE_REAL_SEGMENTER."""
+    """Verify orchestrator dynamically switches segmenter stage according to USE_REAL_SEGMENTER & SEGMENTER_BACKEND."""
     with patch.dict(os.environ, {"USE_REAL_SEGMENTER": "0"}):
         stage = get_default_segmenter_stage()
         assert isinstance(stage, DefaultVisualSegmenter)
 
-    with patch.dict(os.environ, {"USE_REAL_SEGMENTER": "1"}):
-        stage_real = get_default_segmenter_stage()
-        assert isinstance(stage_real, PySceneDetectVisualSegmenter)
+    with patch.dict(os.environ, {"USE_REAL_SEGMENTER": "1", "SEGMENTER_BACKEND": "fast"}):
+        stage_fast = get_default_segmenter_stage()
+        assert isinstance(stage_fast, FastVisualSegmenter)
+
+    with patch.dict(os.environ, {"USE_REAL_SEGMENTER": "1", "SEGMENTER_BACKEND": "pyscenedetect"}):
+        stage_psd = get_default_segmenter_stage()
+        assert isinstance(stage_psd, PySceneDetectVisualSegmenter)
+
+
+def test_fast_segmenter_detects_slides_ignores_corner_pip_and_enforces_max_duration(tmp_path):
+    """
+    FastVisualSegmenter detects slide transitions on a synthetic lecture video,
+    ignores small localized presenter webcam motion, and enforces max_duration.
+    """
+    import asyncio
+    import cv2
+
+    video_path = tmp_path / "lecture_pip.mp4"
+    fps, w, h = 10, 320, 180
+    out = cv2.VideoWriter(str(video_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    # 2 slides x 12s each, with a noisy corner PiP (bottom-right 40x30) blinking every frame
+    slide_colors = [(20, 20, 20), (230, 230, 230)]
+    for i in range(24 * fps):
+        frame = np.full((h, w, 3), slide_colors[i // (12 * fps)], dtype=np.uint8)
+        pip_val = 255 if (i % 2 == 0) else 0
+        frame[h - 30 : h, w - 40 : w] = pip_val
+        out.write(frame)
+    out.release()
+
+    kf_dir = tmp_path / "kf_fast"
+    seen = []
+    seg = FastVisualSegmenter(threshold=8.0, sample_fps=2.0)
+    with patch("shutil.which", return_value=None):  # exercise OpenCV fallback deterministically
+        records = asyncio.run(
+            seg.process(
+                video_path=video_path,
+                keyframe_dir=kf_dir,
+                video_id="vid_fast",
+                min_duration=5.0,
+                max_duration=10.0,
+                progress_callback=lambda d, t, u, m: seen.append((d, t, u, m)),
+            )
+        )
+
+    # 2 slides of 12s split by max_duration=10s -> 4 segments (no false PiP cuts)
+    assert len(records) == 4
+    assert all(r.end_time - r.start_time <= 10.01 for r in records)
+    assert all(Path(r.keyframe_path).exists() for r in records)
+    assert all(len(r.keyframe_hash) == 16 for r in records)
+    assert seen and seen[-1][0] == pytest.approx(100.0)
+
+
+def test_grid_diff_and_enforce_max_duration():
+    prev = np.zeros((180, 320), dtype=np.uint8)
+    cur = prev.copy()
+    cur[140:180, 260:320] = 255  # small corner PiP change (< 10% of frame)
+    cell_pct, global_mad = _grid_diff(prev, cur)
+    assert cell_pct < 5.0
+    assert global_mad < 15.0
+    assert _enforce_max_duration([0.0, 250.0], 100.0) == [0.0, 83.33, 166.67, 250.0]
