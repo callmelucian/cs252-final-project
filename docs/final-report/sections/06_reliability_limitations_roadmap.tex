@@ -1,0 +1,28 @@
+\section{Reliability, Safeguards, Limitations, and Roadmap}
+\label{sec:reliability_roadmap}
+
+\subsection{Reliability, Validation, and Security Safeguards (R7)}
+To prevent silent corruption, resource exhaustion, and unsafe data exposure, we engineered explicit defensive boundaries across the stack:
+\begin{itemize}
+    \item \textbf{Upload Validation \& Bounded Streaming:} \texttt{video\_service.py} restricts uploads to verified lecture formats (\texttt{.mp4}, \texttt{.mkv}, \texttt{.mov}, \texttt{.webm}), enforces \texttt{max\_upload\_bytes} (1\,GB default in both Nginx \texttt{client\_max\_body\_size} and FastAPI), and streams uploads to disk off the event loop.
+    \item \textbf{Storage Confinement \& Range Safety:} \texttt{app/core/paths.py} anchors all media paths to \texttt{UPLOADS\_DIR} and \texttt{KEYFRAMES\_DIR}, preventing directory traversal, while \texttt{media.py} returns standard HTTP \texttt{416 Range Not Satisfiable} for malformed or out-of-bounds byte-range seeks.
+    \item \textbf{Graceful Failure Isolation \& Cancellation:} Once Stage~1 segmentation succeeds, downstream ASR, OCR, or visual failures no longer abort the entire lecture; the job completes as \texttt{completed\_with\_errors} while preserving already indexed modalities. Deleting a video mid-ingestion triggers clean cancellation (\texttt{IngestionCancelled}) via fresh-session existence checks.
+    \item \textbf{API Hardening, Secret Hygiene \& Prompt Safety:} \texttt{CORS\_ORIGINS} restricts allowed browser origins; \texttt{/metadata/import} and \texttt{/metadata/export} are disabled unless \texttt{ENABLE\_ADMIN\_ENDPOINTS=1}; API keys (\texttt{GEMINI\_API\_KEY}) live strictly in gitignored \texttt{.env} files (\path{adr/environment-configuration-and-secret-management.md}). User prompts never trigger arbitrary code execution or SQL interpolation; Gemini verification outputs are constrained to Pydantic schemas (\texttt{\_GeminiBatchVerdict}) behind deterministic relevance gating and per-request timeouts (\texttt{20\,s} per call, \texttt{45\,s} ladder budget).
+\end{itemize}
+
+\subsection{Honest Assessment of Current Limitations}
+In accordance with engineering transparency, five gaps remain in the current codebase:
+\begin{enumerate}
+    \item \textbf{Unnormalized Hybrid Fusion (Visual Dilution):} As quantified in the \texttt{LIN101} audit (Section~\ref{sec:evaluation}), \texttt{BM25 + 2.0 $\times$ dense} leaves unbounded BM25 scores dominant over bounded cosine similarities on speech-heavy slides, and \texttt{RANKER\_DENSE\_MIN\_COSINE = 0.60} requires empirical recalibration against real SigLIP~2 distributions.
+    \item \textbf{Soft-Only Figure Filtering \& Online Deduplication:} \texttt{QuerySchema.figure\_type} currently applies a multiplicative boost ($\times 1.20$) rather than a hard constraint filter, and \texttt{keyframe\_hash} deduplication accelerates offline OCR reuse but does not yet collapse repeated slides or resolve \textit{``N-th occurrence''} queries during online ranking.
+    \item \textbf{720p OCR Pre-Downscaling Flag:} While our benchmark proved 720p reduces OCR latency $2.6\times$ without accuracy loss, automatic pre-downscaling before \texttt{PP-StructureV3} is not yet wired into the production OCR wrapper.
+    \item \textbf{Full Retrieval Benchmark Pending:} Although the retrieval format spec and harness (\path{test_eval_search.py}) exist, the full 150--200 query benchmark (measuring Hit@1, Hit@5, and MRR against Twelve Labs) and a formal Phase-2 student user study remain future validation work.
+    \item \textbf{Screencast Sensitivity \& Single-User Scope:} Fixed PySceneDetect threshold $t=8$ over-segments screencast+camera recordings, and the frontend login gate is a single-user demo interface rather than multi-tenant authentication.
+\end{enumerate}
+
+\subsection{Future Roadmap}
+\begin{itemize}
+    \item \textbf{v1.1 (Immediate Calibration):} Implement Min-Max normalized hybrid score fusion with adaptive visual weighting ($w_{\text{dense}} = 0.75$ for figure queries), $3\times$ OCR boosting in BM25 index synthesis, 720p keyframe downscaling prior to OCR, and online \texttt{keyframe\_hash} duplicate grouping.
+    \item \textbf{v1.5 (Evaluation \& MoSCoW Should-Have):} Execute the 200-query benchmark across Quantum Physics, Linguistics, and CS lectures against Twelve Labs; implement the \textbf{cost-ladder early exit} (ingesting captions/chapters first); and add grounded LLM moment summarization using extracted OCR + ASR context.
+    \item \textbf{v2.0 (Multilingual \& Adaptive):} Enable Vietnamese lecture support by integrating the benchmarked PhoWhisper ASR and SenOCR-Vi models, introduce automatic video-category classification to select per-type segmentation thresholds, and deploy multi-user authentication.
+\end{itemize}
