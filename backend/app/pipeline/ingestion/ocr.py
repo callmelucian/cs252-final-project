@@ -664,6 +664,33 @@ def _remap_crop_bbox(bbox: List[float], crop_box: Tuple[int, int, int, int], ful
     ]
 
 
+def _overlaps_previous_text(
+    prev_res: Dict[str, Any],
+    changed: Tuple[float, float, float, float],
+    min_block_share: float = 0.2,
+) -> bool:
+    """
+    Whether a changed region (normalized x1, y1, x2, y2) covers text the previous slide
+    already had: at least min_block_share of some text block's area lies inside it.
+    Page-sized fallback blocks (no real position) count as covering everything.
+    """
+    cx1, cy1, cx2, cy2 = changed
+    for block in prev_res.get("blocks") or []:
+        if not getattr(block, "text", "").strip():
+            continue
+        bx1, by1, bx2, by2 = block.bbox
+        area = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+        if area >= 0.9:
+            return True
+        if area <= 0.0:
+            continue
+        ix = max(0.0, min(cx2, bx2) - max(cx1, bx1))
+        iy = max(0.0, min(cy2, by2) - max(cy1, by1))
+        if ix * iy >= min_block_share * area:
+            return True
+    return False
+
+
 def _merge_incremental_result(
     prev_res: Dict[str, Any],
     crop_res: Dict[str, Any],
@@ -844,6 +871,14 @@ class _PPStructureV3Singleton:
 
         ys, xs = np.where(mask)
         if ys.size == 0 or xs.size == 0:
+            return None
+        # Only new content in empty space can be merged. If the change lands on text the
+        # previous slide already had (a word edited in place), merging would keep the old
+        # line as ghost text, so OCR the whole slide instead.
+        changed_norm = (
+            xs.min() / 320.0, ys.min() / 180.0, (xs.max() + 1) / 320.0, (ys.max() + 1) / 180.0
+        )
+        if _overlaps_previous_text(prev_res, changed_norm):
             return None
         pad = 24
         x1 = max(0, int(xs.min() * cur_w / 320.0) - pad)

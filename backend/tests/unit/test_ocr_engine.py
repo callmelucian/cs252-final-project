@@ -349,7 +349,9 @@ def test_incremental_diff_ocr_crops_added_bullet_and_rejects_erasure(tmp_path, m
             seen_shapes.append(inp.shape[:2])
             return [SimpleNamespace(markdown="New Bullet Point", json={})]
         seen_shapes.append("full")
-        return [SimpleNamespace(markdown="Header Title", json={})]
+        # Real PP-StructureV3 output places each text block; the header sits at the top.
+        header = {"block_label": "text", "block_bbox": [60, 40, 600, 110], "block_content": "Header Title"}
+        return [SimpleNamespace(markdown="Header Title", json={"res": {"parsing_res_list": [header]}})]
 
     mock_engine = MagicMock()
     mock_engine.predict.side_effect = fake_predict
@@ -435,3 +437,57 @@ def test_parse_ppstructure_result_harvests_table_text_from_overall_ocr():
     assert "AxisTick" not in parsed["full_text"]  # chart noise excluded
     assert parsed["figures"][0].type == FigureType.TABLE
     assert parsed["figures"][0].table_data == "Row1\n99%"
+
+
+def test_incremental_diff_ocr_reocrs_whole_slide_when_text_is_edited_in_place(tmp_path, monkeypatch):
+    """A word changed inside existing text must not leave the old line behind as ghost text."""
+    import asyncio
+    import cv2
+    import numpy as np
+    from types import SimpleNamespace
+
+    img1_path = tmp_path / "seg_001.jpg"
+    img2_path = tmp_path / "seg_002.jpg"
+
+    slide1 = np.full((720, 1280, 3), 255, dtype=np.uint8)
+    cv2.putText(slide1, "Header Title", (60, 100), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 0, 0), 4)
+    cv2.imwrite(str(img1_path), slide1)
+
+    # Same layout, but the header text is replaced in place (small change, < OCR_DIFF_MAX_RATIO).
+    slide2 = np.full((720, 1280, 3), 255, dtype=np.uint8)
+    cv2.putText(slide2, "Hidden Tables", (60, 100), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 0, 0), 4)
+    cv2.imwrite(str(img2_path), slide2)
+
+    full_texts = iter(["Header Title", "Hidden Tables"])
+    calls = []
+
+    def fake_predict(inp):
+        if isinstance(inp, np.ndarray):
+            calls.append("crop")
+            return [SimpleNamespace(markdown="Hidden Tables", json={})]
+        calls.append("full")
+        text = next(full_texts)
+        block = {"block_label": "text", "block_bbox": [60, 40, 600, 110], "block_content": text}
+        return [SimpleNamespace(markdown=text, json={"res": {"parsing_res_list": [block]}})]
+
+    mock_engine = MagicMock()
+    mock_engine.predict.side_effect = fake_predict
+
+    monkeypatch.setenv("OCR_DEVICE", "cpu")
+    monkeypatch.setenv("OCR_FORMULA_MODEL", "S")
+    monkeypatch.setenv("OCR_DIFF_MAX_RATIO", "0.18")
+    _PPStructureV3Singleton._engine = mock_engine
+    _PPStructureV3Singleton._loaded_formula_model = "S"
+    _PPStructureV3Singleton._loaded_device = "cpu"
+    _PPStructureV3Singleton._loaded_text_tier = None
+    _PPStructureV3Singleton._loaded_layout_model = None
+    _PPStructureV3Singleton._cache.clear()
+    _PPStructureV3Singleton._prev_slides.clear()
+
+    ocr = PPStructureV3OCREngine()
+    asyncio.run(ocr.process(str(img1_path), slide_index=1))
+    r2 = asyncio.run(ocr.process(str(img2_path), slide_index=2))
+
+    assert calls == ["full", "full"]  # the edit overlapped existing text: no crop merge
+    assert r2.full_text == "Hidden Tables"
+    assert "Header Title" not in r2.full_text
