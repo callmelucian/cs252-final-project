@@ -1,5 +1,6 @@
 """Search over videos that are still being indexed (progressive indexing)."""
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 
 from app.pipeline.retrieval.ranker import ReciprocalRankFusionRanker
@@ -102,5 +103,7 @@ def test_image_verifier_receives_text_less_partial_candidates():
     ))
     # Stored keyframe paths are relative to KEYFRAMES_DIR; the verifier gets the absolute file.
     from app.core.database import KEYFRAMES_DIR
-    assert _ImageVerifier.seen == [str(KEYFRAMES_DIR / "kf.jpg")]
+    # Compare resolved paths: on Windows the temp dir may be spelled in 8.3 short form
+    # (C:\Users\MRMINH~1) in KEYFRAMES_DIR but long form (C:\Users\MR MINH) once resolved.
+    assert [Path(p).resolve() for p in _ImageVerifier.seen] == [(KEYFRAMES_DIR / "kf.jpg").resolve()]
     assert hits[0].reason == "Looks right." and hits[0].partial_index and hits[0].indexed_modalities == ["visual"]
