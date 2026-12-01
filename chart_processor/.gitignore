@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .coverage
 .venv
+output/
 Test_Sample/
 build/
 dist/

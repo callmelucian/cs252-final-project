@@ -15,7 +15,7 @@ from chart_processor.core.memory import setup_vram_guardrail, clear_cuda_cache
 from chart_processor.core.image_ops import to_bgr_array, annotate_detections
 from chart_processor.modules.frame_curator.selector import FrameCurator
 from chart_processor.modules.frame_curator.models.yolo_person import YOLOPersonDetector
-from chart_processor.modules.detector.yolo_layout import YOLOLayoutDetector
+from chart_processor.modules.detector import create_detector
 from chart_processor.modules.extractor.crop_manager import CropManager
 from chart_processor.modules.extractor.engines import QwenVLExtractor, SmolVLMExtractor, DePlotExtractor
 from chart_processor.modules.schema_bridge.validator import build_segment_figure_record
@@ -58,8 +58,8 @@ class ChartProcessingPipeline:
         )
 
         # Initialize Module 2 (Detector)
-        self.detector = YOLOLayoutDetector(
-            model_name="yolov8n.pt",
+        self.detector = create_detector(
+            detector_model=self.settings.models.detector_model,
             device=self.device,
             conf_threshold=self.settings.thresholds.det_conf,
             target_classes=self.settings.thresholds.target_classes,
@@ -67,7 +67,7 @@ class ChartProcessingPipeline:
         )
 
         # Initialize Module 3 (Extractor & Crop Manager)
-        output_dir = Path(self.settings.paths.output_dir)
+        output_dir = self.settings.paths.get_resolved_output_dir()
         self.crop_manager = CropManager(
             max_pixels=self.settings.resolution.extraction_max_pixels,
             save_crops=self.settings.paths.save_crops,

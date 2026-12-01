@@ -30,6 +30,6 @@ thresholds:
     - "flowchart"
 
 paths:
-  output_dir: "./output"
+  output_dir: "output"                 # Resolved relative to chart_processor package root
   save_crops: true
   log_level: "INFO"

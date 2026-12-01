@@ -29,11 +29,11 @@ def process(
         help="Path to lecture slide image file or video segment.",
         exists=True,
     ),
-    output_dir: Path = typer.Option(
-        Path("./output"),
+    output_dir: Optional[Path] = typer.Option(
+        None,
         "--output",
         "-o",
-        help="Directory to write output JSON and visual reports.",
+        help="Directory to write output JSON and visual reports (defaults to chart_processor/output).",
     ),
     gpu_cap: float = typer.Option(
         0.70,
@@ -48,7 +48,7 @@ def process(
     detector_model: str = typer.Option(
         "yolo",
         "--detector-model",
-        help="Layout detector model.",
+        help="Layout detector strategy: 'yolo', 'doclaynet', 'pp-doclayout', or 'two-stage'.",
     ),
     curator_method: str = typer.Option(
         "auto",
@@ -86,7 +86,8 @@ def process(
     settings.sampling.curator_method = curator_method
     settings.resolution.detection_max_size = detection_max_size
     settings.resolution.extraction_max_pixels = extraction_max_pixels
-    settings.paths.output_dir = str(output_dir)
+    if output_dir is not None:
+        settings.paths.output_dir = str(output_dir)
     settings.paths.save_crops = save_crops
 
     console.print(f"[bold cyan]Starting Chart Processor Pipeline...[/bold cyan]")
@@ -113,7 +114,7 @@ def process(
         table.add_row("Searchable Text", fig.get("searchable_text", "")[:80] + "...")
 
     console.print(table)
-    console.print(f"[bold green]Complete![/bold green] Results saved to: [underline]{output_dir}[/underline]")
+    console.print(f"[bold green]Complete![/bold green] Results saved to: [underline]{pipeline.output_dir}[/underline]")
 
 
 def main():

@@ -39,10 +39,24 @@ class ThresholdsConfig(BaseModel):
     target_classes: List[str] = Field(default_factory=lambda: ["chart", "diagram", "table", "flowchart"])
 
 
+PACKAGE_ROOT = Path(__file__).resolve().parents[3]
+
+
 class PathsConfig(BaseModel):
-    output_dir: str = Field(default="./output")
+    output_dir: str = Field(default="output")
     save_crops: bool = Field(default=True)
     log_level: str = Field(default="INFO")
+
+    def get_resolved_output_dir(self) -> Path:
+        """Resolve output_dir relative to chart_processor package root if not absolute."""
+        out = Path(self.output_dir)
+        if out.is_absolute():
+            return out
+        # Normalize relative path so it always resolves inside PACKAGE_ROOT
+        if str(out).startswith("chart_processor"):
+            parts = out.parts[1:]
+            return PACKAGE_ROOT.joinpath(*parts) if parts else PACKAGE_ROOT
+        return PACKAGE_ROOT / out
 
 
 class PipelineSettings(BaseModel):
