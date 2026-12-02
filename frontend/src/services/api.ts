@@ -159,7 +159,16 @@ export interface BackendPipelineStageInfo {
   detail?: string | null;
 }
 
+export interface BackendAIProviderInfo {
+  id: 'gemini' | 'claude' | 'none';
+  label: string;
+  available: boolean;
+  model?: string | null;
+  unavailable_reason?: string | null;
+}
+
 export interface BackendSystemInfo {
+  ai_providers?: BackendAIProviderInfo[];
   cpu_count: number;
   default_effort: EffortLevel;
   max_upload_bytes: number;
@@ -335,13 +344,16 @@ export const notebookApi = {
     );
   },
 
-  // One Gemini request per call (the server refuses a second one for the same notebook while it runs).
-  async createStudyNote(notebookId: string): Promise<BackendStudyNote> {
+  // One AI request per call (the server refuses a second one for the same notebook while it runs).
+  async createStudyNote(
+    notebookId: string,
+    aiProvider?: 'gemini' | 'claude' | 'none'
+  ): Promise<BackendStudyNote> {
     const res = await apiClient.post<BackendStudyNote>(
       `/notebooks/${encodeURIComponent(notebookId)}/study-note`,
       undefined,
       // Long Markdown answers, possibly after climbing the model ladder.
-      { timeout: 180000 }
+      { timeout: 180000, params: { ai_provider: aiProvider } }
     );
     return res.data;
   },
@@ -503,7 +515,8 @@ export const videoApi = {
     target: BackendSearchTarget,
     maxResults: number = 5,
     minConfidence: number = 0.4,
-    enableVerification: boolean = true
+    enableVerification: boolean = true,
+    aiProvider?: 'gemini' | 'claude' | 'none'
   ): Promise<BackendSearchResponse> {
     const res = await apiClient.post<BackendSearchResponse>(
       '/search',
@@ -513,6 +526,7 @@ export const videoApi = {
         max_results: maxResults,
         min_confidence: minConfidence,
         enable_vlm_verification: enableVerification,
+        ai_provider: aiProvider,
       },
       {
         // AI verification may climb the Gemini model ladder (busy/out-of-quota models): allow up to 90s.

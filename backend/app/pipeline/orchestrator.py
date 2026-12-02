@@ -53,6 +53,8 @@ from app.pipeline.ingestion.embedder import BaseDenseEmbedder, DefaultDenseEmbed
 from app.pipeline.retrieval.intent_parser import BaseIntentParser, DefaultIntentParser
 from app.pipeline.retrieval.retrievers import LexicalSearchEngine, DenseVectorSearchEngine
 from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankFusionRanker
+from app.pipeline.retrieval.claude_verifier import ClaudeVerifier
+from app.pipeline.retrieval.providers import select_verifier
 from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier, VerificationItem
 from app.schemas.pipeline import VLMVerificationRecord
 from app.schemas.common import TERMINAL_JOB_STATUSES
@@ -1124,7 +1126,7 @@ class PipelineOrchestrator:
         t_search_start = time.perf_counter()
         logger.info(
             f"[Search Request] Prompt: '{req.query}' | Target: {req.target.describe()} | "
-            f"max_results={req.max_results} | min_conf={req.min_confidence} | vlm={req.enable_vlm_verification}"
+            f"max_results={req.max_results} | min_conf={req.min_confidence} | vlm={req.enable_vlm_verification} | ai={req.ai_provider or 'default'}"
         )
 
         # Step 1: Parse natural language prompt
@@ -1309,7 +1311,7 @@ class PipelineOrchestrator:
             if not batch:
                 break
             rounds_run += 1
-            hits = (await self._verify_candidates(db, req, batch, partial_video_ids, modalities_by_video))[:req.max_results]
+            hits = (await self._verify_candidates(db, req, batch, partial_video_ids, modalities_by_video, warnings))[:req.max_results]
             if hits:
                 break
             if round_idx + 1 < max_rounds and len(candidates) > (round_idx + 1) * batch_size:
@@ -1370,6 +1372,7 @@ class PipelineOrchestrator:
         candidates,
         partial_video_ids: Optional[Set[str]] = None,
         modalities_by_video: Optional[Dict[str, List[str]]] = None,
+        warnings: Optional[List[str]] = None,
     ) -> List[SearchHit]:
         """Verify one round of candidates and build the hits that pass verification and the cutoff."""
         partial_video_ids = partial_video_ids or set()
@@ -1382,7 +1385,8 @@ class PipelineOrchestrator:
 
         # A slide of a video still being indexed may have no OCR/ASR text yet. A text-only
         # verifier would reject it for "no overlap", so it is returned unverified instead.
-        sees_images = bool(getattr(self.verifier, "sees_images", False))
+        verifier = select_verifier(self.verifier, req.ai_provider)
+        sees_images = bool(getattr(verifier, "sees_images", False))
         unverifiable = [
             seg.video_id in partial_video_ids and not (seg.ocr_text or seg.asr_transcript) and not sees_images
             for _, seg in cand_segs
@@ -1390,7 +1394,7 @@ class PipelineOrchestrator:
 
         vlm_results: List[Optional[VLMVerificationRecord]] = [None] * len(cand_segs)
         to_verify = [i for i, skip in enumerate(unverifiable) if not skip]
-        if req.enable_vlm_verification and self.verifier is not None and to_verify:
+        if req.enable_vlm_verification and verifier is not None and to_verify:
             items = [
                 VerificationItem(
                     keyframe_image=str(resolve_stored_path(cand_segs[i][1].keyframe_path, KEYFRAMES_DIR) or ""),
@@ -1399,12 +1403,16 @@ class PipelineOrchestrator:
                 )
                 for i in to_verify
             ]
-            if isinstance(self.verifier, BaseVLMVerifier):
+            if isinstance(verifier, ClaudeVerifier):
+                results, warning = await verifier.verify_with_warning(items, req.query)
+                if warning and warnings is not None and warning not in warnings:
+                    warnings.append(warning)
+            elif isinstance(verifier, BaseVLMVerifier):
                 # One call for all candidates (a single API request for API-backed verifiers).
-                results = list(await self.verifier.process_batch(items, req.query))
+                results = list(await verifier.process_batch(items, req.query))
             else:
                 results = [
-                    await self.verifier.process(
+                    await verifier.process(
                         keyframe_image=it.keyframe_image,
                         raw_prompt=req.query,
                         ocr_context=it.ocr_context,

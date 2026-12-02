@@ -22,3 +22,5 @@ sentence-transformers>=3.0.0
 
 # Module 10: VLM Verifier (Gemini via the google-genai SDK)
 google-genai>=1.0.0
+# Optional Claude verifier (Settings > AI model)
+anthropic>=0.80.0

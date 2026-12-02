@@ -281,8 +281,8 @@
     \node[part] (f) at (-4.4,-1.2) {\textbf{Frontend}\\upload, search, player};
     \node[part] (b) at (0,-1.2) {\textbf{Backend}\\API, jobs, pipelines};
     \node[part] (d) at (4.4,-1.2) {\textbf{Storage}\\database, search index, files};
-    \node[pipe] (o) at (-2.3,-3.1) {\textbf{Indexing} (once per video)\\M1 find slides \quad M2 speech to text\\M3 read slide text \quad M4 find figures\\M5 turn into vectors};
-    \node[pipe] (n) at (2.3,-3.1) {\textbf{Search} (once per question)\\M6 understand question\\M7 keyword search \quad M8 meaning search\\M9 rank \quad M10 double-check};
+    \node[pipe] (o) at (-2.5,-3.4) {\textbf{Indexing} (once per video)\\find slides\\speech to text\\read slide text\\find figures\\turn into vectors};
+    \node[pipe] (n) at (2.5,-3.4) {\textbf{Search} (once per question)\\understand question\\keyword search\\meaning search\\rank\\double-check};
     \draw[edge] (s.south) -- ++(0,-0.3) -| (f.north);
     \draw[edge] (s.south) -- (b.north);
     \draw[edge] (s.south) -- ++(0,-0.3) -| (d.north);
@@ -438,9 +438,9 @@
     \draw[muted] (0,-3.95) -- (100,-3.95);
     \foreach \x in {0,25,50,75,100} \node[font=\tiny,color=muted] at (\x,-4.4) {\x\%};
     \node[font=\tiny,color=muted,anchor=east] at (-1,-4.4) {indexing time (avg.\ of 5 lectures)};
-    \foreach \x/\an/\y/\lbl/\ex in {33/north east/-4.9/{by picture}/{``blue triangle with DL tasks''},
-                                 66/north east/-4.9/{+ by speech}/{``explains tone sandhi''},
-                                 100/north east/-4.9/{+ by slide text}/{``I do not want to pet it''}} {
+    \foreach \x/\an/\y/\lbl/\ex in {33/north east/-4.9/{by picture}/{``Blue callout box summarizing key ideas''},
+                                 66/north east/-4.9/{+ by speech}/{``Explains reason to use hashing''},
+                                 100/north east/-4.9/{+ by slide text}/{``Formula for the Dirac equation''}} {
       \draw[accent,thick,dashed] (\x,0.4) -- (\x,\y+0.3);
       \node[font=\scriptsize\bfseries,color=accent,anchor=\an,align=center] at (\x,\y)
         {\lbl\\[-0.2em]{\tiny\mdseries\color{ink}\ex}};
@@ -1036,11 +1036,11 @@
     \toprule
     \textbf{Module} & \textbf{What it does} & \textbf{Tool} \\
     \midrule
-    Find slides & cut the video where the picture changes & PySceneDetect \\
-    Speech to text & every word with its time & faster-whisper \\
-    Read slides & text and formulas, region by region & PP-StructureV3 \\
-    Find figures & charts, tables, images on the slide & PP-StructureV3 \\
-    Vectors & picture + text $\rightarrow$ 768 numbers & SigLIP~2 \\
+    Slide extractor & Cut the video where the picture changes & PySceneDetect \\
+    Speech to text & Extract texts from speech with matched timestamp & faster-whisper \\
+    Slide reader & Convert texts and formulas from the video to text & PP-StructureV3 \\
+    Find figures & Extract and understand charts, tables, images on the slide & PP-StructureV3 \\
+    Vectors & Extracted data $\rightarrow$ 768 numbers & SigLIP~2 \\
     \bottomrule
   \end{tabularx}
 \end{frame}
@@ -1053,16 +1053,15 @@
     \toprule
     \textbf{Module} & \textbf{What it does} & \textbf{Tool} \\
     \midrule
-    Understand & figure type, quoted text, position & rules \\
-    Keywords & slides with the same words & BM25 \\
-    Meaning & slides close in meaning & FAISS \\
-    Rank & combine scores, filter, confidence & rules \\
-    Double-check & look at the top 10 slides & Gemini (local fallback) \\
+    Extracting query keywords & Extract figure type, quoted text, position & rules + BM25 \\
+    Meaning & Slides close in semantic meaning & FAISS \\
+    Rank & Combine scores, filter, confidence & rules \\
+    Double-check & Look at the top 10 slides & Claude \& Gemini (local fallback) \\
     \bottomrule
   \end{tabularx}
   \par\vspace{0.6em}
   {\small AI is used only to \alert{perceive} (speech, text, pictures) and to \alert{double-check};
-  everything else is rules.}
+  everything else is pre-determined rules.}
 \end{frame}
 
 \begin{frame}{Data and storage}
@@ -1112,50 +1111,50 @@
 % =====================================================
 % 5. TESTING & EVALUATION
 % =====================================================
-\usesection{secProcess}{Testing \& evaluation}
-\divider{Testing \& evaluation}{Module tests \textperiodcentered{} end-to-end test \textperiodcentered{} automated tests}
+% \usesection{secProcess}{Testing \& evaluation}
+% \divider{Testing \& evaluation}{Module tests \textperiodcentered{} end-to-end test \textperiodcentered{} automated tests}
 
-\begin{frame}{Module tests}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \stepname{Reading slides} {\small (300 images)}
-      \begin{itemize}\small
-        \item words read correctly: \alert{85\%}
-        \item formulas: \alert{63\%}
-        \item 720p images: \alert{2.6$\times$} faster, same accuracy
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \stepname{Finding slide changes} {\small (5 lectures, 3.6\,h)}
-      \begin{itemize}\small
-        \item match with human-marked changes: \alert{91\%}
-        \item best threshold: \alert{8}
-      \end{itemize}
-    \end{column}
-  \end{columns}
-\end{frame}
+% \begin{frame}{Module tests}
+%   \begin{columns}[T]
+%     \begin{column}{0.48\textwidth}
+%       \stepname{Reading slides} {\small (300 images)}
+%       \begin{itemize}\small
+%         \item words read correctly: \alert{85\%}
+%         \item formulas: \alert{63\%}
+%         \item 720p images: \alert{2.6$\times$} faster, same accuracy
+%       \end{itemize}
+%     \end{column}
+%     \begin{column}{0.48\textwidth}
+%       \stepname{Finding slide changes} {\small (5 lectures, 3.6\,h)}
+%       \begin{itemize}\small
+%         \item match with human-marked changes: \alert{91\%}
+%         \item best threshold: \alert{8}
+%       \end{itemize}
+%     \end{column}
+%   \end{columns}
+% \end{frame}
 
-\begin{frame}{Automated tests and goals}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \stepname{Automated tests}
-      \begin{itemize}\small
-        \item backend: \alert{286 passed} (unit, integration, end-to-end)
-        \item frontend: type check, \alert{0 errors}
-        \item tests use fake models, so they run anywhere
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \stepname{Against our goals}
-      \begin{itemize}\small
-        \item slide text $\ge$ 80\%: \textcolor{good}{85\%}
-        \item slide changes $\ge$ 85\%: \textcolor{good}{91\%}
-        \item under 2\,s: \textcolor{good}{yes} without the Gemini check
-        \item off-topic questions: \textcolor{good}{no answer} in tests
-      \end{itemize}
-    \end{column}
-  \end{columns}
-\end{frame}
+% \begin{frame}{Automated tests and goals}
+%   \begin{columns}[T]
+%     \begin{column}{0.48\textwidth}
+%       \stepname{Automated tests}
+%       \begin{itemize}\small
+%         \item backend: \alert{286 passed} (unit, integration, end-to-end)
+%         \item frontend: type check, \alert{0 errors}
+%         \item tests use fake models, so they run anywhere
+%       \end{itemize}
+%     \end{column}
+%     \begin{column}{0.48\textwidth}
+%       \stepname{Against our goals}
+%       \begin{itemize}\small
+%         \item slide text $\ge$ 80\%: \textcolor{good}{85\%}
+%         \item slide changes $\ge$ 85\%: \textcolor{good}{91\%}
+%         \item under 2\,s: \textcolor{good}{yes} without the Gemini check
+%         \item off-topic questions: \textcolor{good}{no answer} in tests
+%       \end{itemize}
+%     \end{column}
+%   \end{columns}
+% \end{frame}
 
 {\setbeamertemplate{footline}{}
 \begin{frame}[c]

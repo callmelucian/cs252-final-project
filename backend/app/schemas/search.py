@@ -36,6 +36,8 @@ class SearchRequest(BaseModel):
     max_results: int = Field(default=5, ge=1, le=20)
     min_confidence: float = Field(default=0.40, ge=0.0, le=1.0)
     enable_vlm_verification: bool = True
+    # AI model that verifies results; omitted = the server's configured verifier.
+    ai_provider: Optional[Literal["gemini", "claude", "none"]] = None
 
 class QuerySchema(BaseModel):
     """Parsed query. Every field is applied by retrieval:

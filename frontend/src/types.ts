@@ -125,9 +125,13 @@ export interface UserProfile {
 }
 
 /** Per-browser search preferences (Settings modal). The upload effort level is stored separately. */
+export type AIProvider = 'gemini' | 'claude' | 'none';
+
 export interface PipelinePreferences {
   /** Send ranked candidates to the AI verifier (Gemini, or the local text check without a key). */
   enableVerification: boolean;
+  /** AI model for result verification and study notes; 'none' keeps everything on the server. */
+  aiProvider: AIProvider;
   /** Maximum number of matching moments per search (backend limit: 20). */
   maxResults: 5 | 10 | 20;
 }

@@ -1108,7 +1108,8 @@ export const App: React.FC = () => {
         target,
         pipelinePreferences.maxResults,
         0.4,
-        pipelinePreferences.enableVerification
+        pipelinePreferences.enableVerification,
+        pipelinePreferences.aiProvider
       );
       if (searchId !== latestSearchId.current) return;
 
@@ -1368,14 +1369,17 @@ export const App: React.FC = () => {
     if (generatingNoteIds.has(notebook.id)) return;
     if (
       notebook.hasNote &&
-      !window.confirm(`Replace the study note of "${notebook.name}"? This sends one request to the AI model.`)
+      !window.confirm(
+        `Replace the study note of "${notebook.name}"?` +
+          (pipelinePreferences.aiProvider === 'none' ? '' : ' This sends one request to the AI model.')
+      )
     ) {
       return;
     }
     setGeneratingNoteIds((prev) => new Set(prev).add(notebook.id));
     showToast(`Writing a study note for "${notebook.name}"… this can take up to a minute.`);
     try {
-      const note = studyNoteFromBackend(await notebookApi.createStudyNote(notebook.id));
+      const note = studyNoteFromBackend(await notebookApi.createStudyNote(notebook.id, pipelinePreferences.aiProvider));
       setStudyNote(note);
       showToast(
         note.aiGenerated

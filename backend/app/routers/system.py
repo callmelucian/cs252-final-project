@@ -71,6 +71,14 @@ class StorageInfo(BaseModel):
     disk_total_bytes: Optional[int] = None
 
 
+class AIProviderInfo(BaseModel):
+    id: str  # gemini, claude, none
+    label: str
+    available: bool
+    model: Optional[str] = None
+    unavailable_reason: Optional[str] = None
+
+
 class SystemInfo(BaseModel):
     cpu_count: int
     default_effort: EffortLevel
@@ -78,6 +86,7 @@ class SystemInfo(BaseModel):
     allowed_extensions: List[str]
     pipeline: List[PipelineStageInfo]
     storage: StorageInfo
+    ai_providers: List[AIProviderInfo] = []
 
 
 def _dir_size(root: Path) -> int:
@@ -155,6 +164,13 @@ def pipeline_info() -> List[PipelineStageInfo]:
     return stages
 
 
+def _ai_providers() -> List[AIProviderInfo]:
+    from app.pipeline.orchestrator import default_orchestrator
+    from app.pipeline.retrieval.providers import provider_options
+
+    return [AIProviderInfo(**o) for o in provider_options(default_orchestrator.verifier)]
+
+
 @router.get(
     "/info",
     response_model=SystemInfo,
@@ -180,6 +196,7 @@ def get_system_info(db: Session = Depends(get_db)):
         max_upload_bytes=max_upload_bytes(),
         allowed_extensions=list(ALLOWED_VIDEO_EXTENSIONS),
         pipeline=pipeline_info(),
+        ai_providers=_ai_providers(),
         storage=StorageInfo(
             videos=db.query(VideoModel.id).count(),
             used_bytes=used,
