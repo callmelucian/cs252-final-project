@@ -121,3 +121,57 @@ class JobStageModel(Base):
     finished_at = Column(DateTime, nullable=True)
 
     job = relationship("JobModel", back_populates="stages")
+
+
+class NotebookModel(Base):
+    """A study notebook: video moments the user saved from search results.
+
+    The latest AI study note generated from the notebook is stored on the row
+    (study_note_*), so it can be shown again without another model call.
+    """
+    __tablename__ = "notebooks"
+
+    id = Column(String(64), primary_key=True, default=lambda: generate_id("nb"))
+    name = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    study_note_markdown = Column(Text, nullable=True)
+    study_note_engine = Column(String(64), nullable=True)  # Gemini model name, or "offline-outline"
+    study_note_ai_generated = Column(Boolean, default=False)
+    study_note_generated_at = Column(DateTime, nullable=True)
+    study_note_item_count = Column(Integer, default=0)  # moments the note was built from
+
+    items = relationship(
+        "NotebookItemModel",
+        back_populates="notebook",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="NotebookItemModel.added_at",
+    )
+
+
+class NotebookItemModel(Base):
+    """One saved video moment.
+
+    Reprocessing a video replaces its segments (new segment ids), so a moment is
+    identified by video_id + time range; segment_id is only the id at the time it was
+    saved. Search-time context (query, reason, snippets) is kept as a snapshot. Deleting
+    the video deletes its saved moments (FK cascade).
+    """
+    __tablename__ = "notebook_items"
+
+    id = Column(String(64), primary_key=True, default=lambda: generate_id("nbi"))
+    notebook_id = Column(String(64), ForeignKey("notebooks.id", ondelete="CASCADE"), nullable=False, index=True)
+    video_id = Column(String(64), ForeignKey("videos.id", ondelete="CASCADE"), nullable=False)
+    segment_id = Column(String(64), nullable=True)
+    start_time = Column(Float, nullable=False)
+    end_time = Column(Float, nullable=False)
+    query = Column(Text, nullable=True)
+    reason = Column(Text, nullable=True)
+    slide_snippet = Column(Text, nullable=True)
+    speech_snippet = Column(Text, nullable=True)
+    added_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    notebook = relationship("NotebookModel", back_populates="items")
+    video = relationship("VideoModel")

@@ -1,1 +1,8 @@
-from app.models.db_models import CorpusModel, VideoModel, SegmentModel, JobModel
+from app.models.db_models import (
+    CorpusModel,
+    VideoModel,
+    SegmentModel,
+    JobModel,
+    NotebookModel,
+    NotebookItemModel,
+)

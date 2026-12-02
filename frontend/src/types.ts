@@ -144,3 +144,58 @@ export function isServerVideo(video: VideoItem): boolean {
 export function isSearchable(video: VideoItem): boolean {
   return video.status === 'ready' || (video.status === 'processing' && !!video.searchable);
 }
+
+/** Summary of a notebook's stored study note. */
+export interface StudyNoteInfo {
+  engine: string;
+  aiGenerated: boolean;
+  generatedAt: string;
+  itemCount: number;
+}
+
+/** A notebook of saved video moments (Notebooks drawer, "Add to notebook" menu). */
+export interface NotebookSummary {
+  id: string;
+  name: string;
+  description?: string;
+  itemCount: number;
+  updatedAt?: string;
+  studyNote?: StudyNoteInfo;
+}
+
+export interface NotebookMoment {
+  id: string;
+  notebookId: string;
+  videoId: string;
+  videoTitle: string;
+  segmentId?: string;
+  timestamp: number;
+  endTimestamp: number;
+  thumbnailUrl?: string;
+  query?: string;
+  reason?: string;
+  slideSnippet?: string;
+  speechSnippet?: string;
+  addedAt: string;
+}
+
+export interface NotebookDetail extends NotebookSummary {
+  items: NotebookMoment[];
+}
+
+export interface StudyNote {
+  notebookId: string;
+  notebookName: string;
+  markdown: string;
+  engine: string;
+  /** False: a model-free outline of the moments, not an AI note (see `warning`). */
+  aiGenerated: boolean;
+  generatedAt: string;
+  itemCount: number;
+  warning?: string;
+}
+
+/** Key of a saved moment, used to show which notebooks already hold a search hit. */
+export function momentKey(videoId: string, segmentId?: string | null, timestamp?: number): string {
+  return segmentId ? `${videoId}|${segmentId}` : `${videoId}@${timestamp ?? 0}`;
+}

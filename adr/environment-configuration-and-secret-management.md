@@ -49,7 +49,7 @@ We decompose the project's configuration space into five functional tiers based 
   * `OCR_FORMULA_MODEL`: LaTeX formula detection variant (`S` or `L`, default: `S`).
   * `OCR_REUSE_MAX_HAMMING`, `PADDLE_PDX_CACHE_HOME`, `EMBEDDER_MODEL`, `EMBEDDING_DIM`: see the table below.
   * `FFMPEG`: Optional path override for the FFmpeg binary.
-* **Tier 4b: Retrieval & Verification Tuning**: `RANKER_DENSE_MIN_COSINE`, `SEARCH_VERIFY_BATCH_SIZE`, `SEARCH_MAX_VERIFY_ROUNDS`, `GEMINI_MODELS`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_S`, `GEMINI_LADDER_BUDGET_S`, `GEMINI_BUSY_COOLDOWN_S`.
+* **Tier 4b: Retrieval & Verification Tuning**: `RANKER_DENSE_MIN_COSINE`, `SEARCH_VERIFY_BATCH_SIZE`, `SEARCH_MAX_VERIFY_ROUNDS`, `GEMINI_MODELS`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_S`, `GEMINI_LADDER_BUDGET_S`, `GEMINI_BUSY_COOLDOWN_S`, `STUDY_NOTE_TIMEOUT_S`, `STUDY_NOTE_MAX_IMAGES`, `STUDY_NOTE_LADDER_BUDGET_S`.
 * **Tier 4c: API Safety (demo, no user auth)**: `CORS_ORIGINS`, `ENABLE_ADMIN_ENDPOINTS`, `MAX_UPLOAD_BYTES`.
 * **Tier 4d: Frontend (Vite build time)**: `VITE_USE_MOCK`.
 * **Tier 5: External Cloud Credentials & Secrets (SENSITIVE)**:
@@ -60,7 +60,7 @@ We decompose the project's configuration space into five functional tiers based 
 * **Public Template Pattern (`.env.example`)**: A sanitized, well-commented template containing all safe defaults is tracked in version control, providing immediate developer onboarding (`cp .env.example .env`).
 * **Secret Isolation Pattern**: Real environment files (`.env`, `.env.*`) are ignored by `.gitignore` (with explicit unignore exception `!.env.example`), preventing accidental commits of private credentials to Git.
 * **Fail-Safe Defaults Pattern**: Every environment access in code provides an operational, zero-config default fallback (`os.getenv("KEY", default_value)`). The application runs out of the box without requiring manual `.env` file creation.
-* **Graceful Cloud Degradation Pattern**: When optional cloud credentials (`GEMINI_API_KEY`) are omitted or unavailable, dependent stages automatically degrade to local offline equivalents (`PerceptualVisualVerifier`) rather than failing requests.
+* **Graceful Cloud Degradation Pattern**: When optional cloud credentials (`GEMINI_API_KEY`) are omitted or unavailable, dependent stages automatically degrade to local offline equivalents (`PerceptualVisualVerifier`) rather than failing requests. Notebook study notes degrade to a model-free outline of the saved moments, flagged with `ai_generated: false` and a `warning`.
 
 #### 3. Abstraction
 * **Unified Environment Loader**: Both `backend/app/core/database.py` and `backend/main.py` encapsulate `dotenv.load_dotenv()`, resolving `.env` from either `backend/.env` or repository root `.env` without polluting business logic.
@@ -135,6 +135,9 @@ We implement the following configuration and secret management architecture:
 | `GEMINI_TIMEOUT_S` | Verifier | **Safe / Public** | `20` | Per-request timeout (s) |
 | `GEMINI_LADDER_BUDGET_S` | Verifier | **Safe / Public** | `45` | Time budget for climbing the whole ladder (s) |
 | `GEMINI_BUSY_COOLDOWN_S` | Verifier | **Safe / Public** | `60` | How long a model that answered 503/504 is skipped (s) |
+| `STUDY_NOTE_TIMEOUT_S` | Notebooks | **Safe / Public** | `90` | Per-request timeout of a study-note generation (s) |
+| `STUDY_NOTE_MAX_IMAGES` | Notebooks | **Safe / Public** | `8` | Slide keyframes sent with a study-note request (0 = text only) |
+| `STUDY_NOTE_LADDER_BUDGET_S` | Notebooks | **Safe / Public** | `150` | Time budget for climbing the model ladder for one study note (s) |
 | `CORS_ORIGINS` | API Safety | **Safe / Public** | `http://localhost:3000,http://localhost:5173` | Allowed browser origins (`*` = any, then without credentials) |
 | `ENABLE_ADMIN_ENDPOINTS` | API Safety | **Safe / Public** | `0` | Enables admin/dev endpoints (metadata import); otherwise they return 403 |
 | `MAX_UPLOAD_BYTES` | API Safety | **Safe / Public** | `1073741824` (1 GiB) | Max upload size; keep nginx `client_max_body_size` (1G) in sync |

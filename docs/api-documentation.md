@@ -32,6 +32,7 @@
    - [Reindex Video](#43-reindex-video)
 5. [Search & Navigation Engine](#5-search--navigation-engine)
    - [Execute Search Query](#51-execute-search-query)
+5a. [Notebooks & Study Notes](#5a-notebooks--study-notes)
 6. [Media Streaming & Static Assets](#6-media-streaming--static-assets)
    - [Stream Video](#61-stream-video)
    - [Get Keyframe Thumbnail](#62-get-keyframe-thumbnail)
@@ -672,6 +673,65 @@ When a prompt refers to content not present in the searched videos, or confidenc
 
 ---
 
+## 5a. Notebooks & Study Notes
+
+A notebook collects video moments (search hits) the user wants to study; the server can turn
+them into an AI-written Markdown study note. Notebook ids start with `nb_`, item ids with `nbi_`.
+
+| Method | Path | Body | Response |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/notebooks` | `{"name", "description"?}` | `201` notebook |
+| `GET` | `/notebooks` | | `{"total", "items": [notebook]}`, oldest first |
+| `GET` | `/notebooks/{notebook_id}` | | notebook + `"items": [moment]` (order added) |
+| `PATCH` | `/notebooks/{notebook_id}` | `{"name"?, "description"?}` | notebook |
+| `DELETE` | `/notebooks/{notebook_id}` | | `204`; deletes its moments and note, never videos |
+| `POST` | `/notebooks/{notebook_id}/items` | see below | `201` moment |
+| `DELETE` | `/notebooks/{notebook_id}/items/{item_id}` | | `204` |
+| `POST` | `/notebooks/{notebook_id}/study-note` | | study note (generates and stores it, replacing the previous one) |
+| `GET` | `/notebooks/{notebook_id}/study-note` | | the stored study note |
+
+**Notebook**: `notebook_id`, `name`, `description`, `item_count`, `created_at`, `updated_at`,
+`study_note` (`null`, or `{"engine", "ai_generated", "generated_at", "item_count"}`).
+
+**Add a moment**: the fields of a `SearchHit` (5.1), plus the query that found it:
+```json
+{
+  "video_id": "vid_9f8a2c1b",
+  "segment_id": "seg_004",
+  "timestamp": 360.0,
+  "end_timestamp": 540.0,
+  "query": "VGG convolutional filters",
+  "reason": "Gemini: the slide compares VGG-16 and VGG-19.",
+  "slide_snippet": "VGGNet Comparison: 16 and 19 layers",
+  "speech_snippet": "Now looking at VGG..."
+}
+```
+The moment response adds `item_id`, `notebook_id`, `video_title`, `keyframe_thumbnail_url` and `added_at`.
+A moment is tied to its video: deleting the video removes it from every notebook. After a
+reprocess (new segment ids) the moment is matched to the segment covering its time range.
+
+**Study note** (`POST`): the server sends each moment's slide text (OCR), lecturer speech (ASR),
+figure descriptions and up to `STUDY_NOTE_MAX_IMAGES` slide keyframes to Gemini (the
+`GEMINI_MODELS` ladder; **one request per call**, more only when a model fails) and stores the
+Markdown answer. Without a Gemini key, or when every model fails, it stores a model-free outline
+of the moments instead and says why:
+```json
+{
+  "notebook_id": "nb_1a2b3c4d",
+  "notebook_name": "Midterm review - CNNs",
+  "markdown": "# Convolutional networks
+...",
+  "engine": "gemini-3.5-flash-lite",
+  "ai_generated": true,
+  "generated_at": "2026-12-02T03:15:47",
+  "item_count": 2,
+  "warning": null
+}
+```
+The UI renders `markdown` and offers it as a `.md` download.
+
+---
+
 ## 6. Media Streaming & Static Assets
 
 ### 6.1 Stream Video
@@ -740,6 +800,13 @@ When a non-2xx status code is returned by the application, the JSON body contain
 | `404 Not Found` | `JOB_NOT_FOUND` | Unknown `job_id`. |
 | `404 Not Found` | `FILE_NOT_FOUND` | The video's file is missing on disk (stream, metadata extract). |
 | `404 Not Found` | `KEYFRAME_NOT_FOUND` | No keyframe image for the given segment. |
+| `400 Bad Request` | `NOTEBOOK_EMPTY` | Study note requested for a notebook without moments. |
+| `404 Not Found` | `NOTEBOOK_NOT_FOUND` | Unknown `notebook_id`. |
+| `404 Not Found` | `NOTEBOOK_ITEM_NOT_FOUND` | Unknown `item_id` in that notebook. |
+| `404 Not Found` | `SEGMENT_NOT_FOUND` | Adding a moment whose `segment_id` is not in the video. |
+| `404 Not Found` | `STUDY_NOTE_NOT_FOUND` | `GET` study note before one was created. |
+| `409 Conflict` | `NOTEBOOK_ITEM_EXISTS` | That moment is already in the notebook. |
+| `409 Conflict` | `STUDY_NOTE_IN_PROGRESS` | A study note for that notebook is already being generated. |
 | `409 Conflict` | `JOB_IN_PROGRESS` | Reprocess, reindex or metadata import while the video has a queued or running job. |
 | `409 Conflict` | `REINDEX_IN_PROGRESS` | Reindex while another reindex of the same video is running. |
 | `413 Content Too Large` | `VIDEO_TOO_LARGE` | Upload larger than `MAX_UPLOAD_BYTES`. |
