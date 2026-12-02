@@ -1045,6 +1045,29 @@ export const App: React.FC = () => {
     showToast(`Moved ${movedIds.size} ${movedIds.size === 1 ? 'lecture' : 'lectures'} to target folder`);
   };
 
+  // Drag-and-drop in the sidebar: move one lecture to another folder (null = Uncategorized).
+  const handleMoveVideoToFolder = async (video: VideoItem, targetFolderId: string | null) => {
+    const folderIdSet = new Set(folders.map((f) => f.id));
+    const currentFolderId = video.corpusId && folderIdSet.has(video.corpusId) ? video.corpusId : null;
+    if (currentFolderId === targetFolderId) return;
+    const targetName =
+      targetFolderId === null ? 'Uncategorized' : folders.find((f) => f.id === targetFolderId)?.name ?? 'folder';
+
+    if (isServerVideo(video)) {
+      try {
+        await videoApi.updateVideo(video.id, { corpus_id: targetFolderId });
+      } catch (err) {
+        console.error('Failed to move lecture:', err);
+        showToast(`Could not move "${video.title}": ${describeApiError(err)}`);
+        return;
+      }
+    }
+    setVideos((prev) =>
+      prev.map((v) => (v.id === video.id ? { ...v, corpusId: targetFolderId || undefined } : v))
+    );
+    showToast(`Moved "${video.title}" to ${targetName}`);
+  };
+
   const handleExportFolder = (folderId: string | null, folderName: string) => {
     const folderIdSet = new Set(folders.map((f) => f.id));
     const items = videos.filter((v) =>
@@ -1501,6 +1524,11 @@ export const App: React.FC = () => {
               onSelectVideo={handleSelectVideo}
               onToggleCheck={handleToggleCheck}
               onToggleFolderCheck={handleToggleFolderCheck}
+              onMoveVideo={(video, folderId) => {
+                if (requireAuth('move lecture videos')) {
+                  void handleMoveVideoToFolder(video, folderId);
+                }
+              }}
               onDeleteVideo={(video) => {
                 if (requireAuth('delete lecture videos')) {
                   void handleDeleteVideo(video);

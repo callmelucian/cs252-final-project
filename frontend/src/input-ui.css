@@ -391,6 +391,21 @@
   background: rgba(24, 24, 27, 0.2);
 }
 
+/* Drag-and-drop: the folder a lecture will be moved into, and the lecture being dragged. */
+.corpus-folder-card.is-drop-target {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+}
+
+.sidebar-lecture-item[draggable='true'] {
+  cursor: grab;
+}
+
+.sidebar-lecture-item.is-dragging {
+  opacity: 0.45;
+}
+
 .corpus-folder-header {
   display: flex;
   align-items: center;
