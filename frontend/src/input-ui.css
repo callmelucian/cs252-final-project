@@ -15,8 +15,8 @@
   --ui-text-secondary: #d4d4d8;
   --ui-text-muted: #a1a1aa;
   --ui-text-dim: #71717a;
-  --font-ui-sans: 'IBM Plex Mono', monospace;
-  --font-ui-serif: 'IBM Plex Mono', monospace;
+  --font-ui-sans: 'Google Sans Flex', system-ui, sans-serif;
+  --font-ui-serif: 'Google Sans Flex', system-ui, sans-serif;
   --font-ui-mono: 'IBM Plex Mono', monospace;
 }
 
@@ -87,10 +87,10 @@
 
 .brand-title {
   font-family: var(--font-ui-sans);
-  font-size: 23px;
+  font-size: 17px;
   font-weight: 500;
   line-height: 1.35;
-  letter-spacing: -0.45px;
+  letter-spacing: -0.3px;
   color: #f4f4f5;
   margin: 0;
 }
@@ -105,12 +105,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 13px;
+  padding: 6px 12px;
   border-radius: 8px;
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
   color: #ffffff;
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
   cursor: pointer;
@@ -205,14 +205,14 @@
 
 .sidebar-upload-btn {
   flex: 1;
-  min-height: 38px;
+  min-height: 34px;
   height: auto;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: 8px;
   background: #ffffff;
   color: #000000;
   border: none;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
   display: inline-flex;
@@ -275,14 +275,14 @@
 
 .sidebar-filter-input {
   width: 100%;
-  min-height: 38px;
+  min-height: 34px;
   height: auto;
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
   padding: 7px 13px 8px 33px;
   color: #ffffff;
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.35;
   outline: none;
@@ -311,7 +311,7 @@
   background: transparent;
   border: none;
   color: var(--ui-text-dim);
-  font-size: 16px;
+  font-size: 12px;
   line-height: 1.35;
   cursor: pointer;
   padding: 0;
@@ -430,7 +430,7 @@
 }
 
 .corpus-folder-name {
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
   color: #e4e4e7;
@@ -446,7 +446,7 @@
 
 .corpus-folder-count {
   font-family: var(--font-ui-mono);
-  font-size: 15px;
+  font-size: 12px;
   line-height: 1.35;
   color: var(--ui-text-dim);
   flex-shrink: 0;
@@ -516,7 +516,7 @@
 }
 
 .lecture-item-title {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.35;
   color: #e4e4e7;
@@ -531,7 +531,7 @@
 
 .lecture-item-duration {
   font-family: var(--font-ui-mono);
-  font-size: 15px;
+  font-size: 12px;
   line-height: 1.35;
   color: var(--ui-text-dim);
 }
@@ -605,7 +605,7 @@
 }
 
 .capacity-label {
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
   color: var(--ui-text-muted);
@@ -613,7 +613,7 @@
 
 .capacity-value {
   font-family: var(--font-ui-mono);
-  font-size: 17px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
   color: var(--ui-text-secondary);
@@ -673,7 +673,7 @@
 
 .canvas-title {
   font-family: var(--font-ui-serif);
-  font-size: 23px;
+  font-size: 18px;
   font-weight: 400;
   line-height: 1.35;
   letter-spacing: 0.45px;
@@ -683,20 +683,20 @@
 }
 
 .canvas-heading-dot {
-  font-size: 17px;
+  font-size: 13px;
   color: var(--ui-text-dim);
 }
 
 .canvas-subtitle {
-  font-size: 17px;
-  line-height: 1.35;
+  font-size: 15px;
+  line-height: 1.5;
   color: var(--ui-text-muted);
   margin: 0;
 }
 
 .canvas-results-count {
   font-family: var(--font-ui-mono);
-  font-size: 16px;
+  font-size: 12px;
   line-height: 1.35;
   letter-spacing: 0.55px;
   text-transform: uppercase;
@@ -721,7 +721,7 @@
 }
 
 .scope-label {
-  font-size: 16px;
+  font-size: 13px;
   line-height: 1.35;
   color: var(--ui-text-dim);
 }
@@ -729,9 +729,9 @@
 .scope-chip {
   border: 1px solid var(--ui-border);
   border-radius: 4px;
-  padding: 3px 9px;
+  padding: 2px 8px;
   font-family: var(--font-ui-mono);
-  font-size: 16px;
+  font-size: 12px;
   line-height: 1.35;
   color: var(--ui-text-secondary);
 }
@@ -743,16 +743,21 @@
 .sort-dropdown-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: rgba(24, 24, 27, 0.5);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
   padding: 4px 10px;
   color: #ffffff;
-  font-size: 17px;
+  font-size: 13px;
   line-height: 1.35;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sort-dropdown-btn svg {
+  flex-shrink: 0;
+  color: var(--ui-text-muted);
 }
 
 .sort-dropdown-btn:hover {
@@ -880,7 +885,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 17px;
+  font-size: 14px;
   line-height: 1.35;
   color: rgba(255, 255, 255, 0.8);
   margin: 0;
@@ -905,8 +910,8 @@
 }
 
 .discovery-card-reason {
-  font-size: 17px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.5;
   color: rgba(255, 255, 255, 0.9);
   margin: 0;
 }
@@ -923,8 +928,8 @@
 
 .discovery-snippet-line {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.5;
   color: #d4d4d8;
   display: flex;
   align-items: baseline;
@@ -986,7 +991,7 @@
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
   border-radius: 16px;
-  padding: 11px;
+  padding: 8px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1012,10 +1017,10 @@
   border: none;
   outline: none;
   color: #ffffff;
-  font-size: 21px;
-  line-height: 1.35;
+  font-size: 15px;
+  line-height: 1.45;
   resize: none;
-  padding: 8px 4px;
+  padding: 6px 4px;
   max-height: 120px;
 }
 
@@ -1028,8 +1033,8 @@
   color: #000000;
   border: none;
   border-radius: 12px;
-  padding: 10px 20px;
-  font-size: 19px;
+  padding: 8px 16px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
   cursor: pointer;
@@ -1057,8 +1062,8 @@
 
 .search-discovery-canvas .empty-search-desc {
   font-family: var(--font-ui-sans);
-  font-size: 18px;
-  line-height: 1.4;
+  font-size: 15px;
+  line-height: 1.5;
   color: var(--ui-text-muted);
 }
 
@@ -1809,8 +1814,8 @@
   color: #000000;
   border: none;
   border-radius: 8px;
-  padding: 7px 14px;
-  font-size: 17px;
+  padding: 6px 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
   cursor: pointer;
@@ -2621,4 +2626,11 @@
 .lecture-action-btn.reprocess-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+/* Headings use bold Plus Jakarta Sans. #app raises specificity above the per-component
+   title rules (e.g. .login-title, .search-discovery-canvas .empty-search-title). */
+#app :is(h1, h2, h3, h4, h5, h6, .empty-search-title, .empty-entries-title) {
+  font-family: var(--font-heading);
+  font-weight: 700;
 }

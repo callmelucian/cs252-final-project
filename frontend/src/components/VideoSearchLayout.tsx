@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { ArrowUpDown } from 'lucide-react';
 import type { CorpusFolder, SearchHitItem, SearchSortMode, VideoItem } from '../types';
-import sortChevronSvg from '../assets/figma/sort-chevron.svg';
 import arrowRightSvg from '../assets/figma/arrow-right.svg';
 import promptSearchSvg from '../assets/figma/prompt-search.svg';
 
@@ -206,7 +206,7 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
             title="Change result sort order"
           >
             <span>{SORT_LABELS[sortMode]}</span>
-            <img src={sortChevronSvg} width={12} height={12} alt="" />
+            <ArrowUpDown size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       </div>

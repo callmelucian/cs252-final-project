@@ -1,10 +1,31 @@
+/* Typography: Plus Jakarta Sans for headings, Google Sans Flex for paragraph/body text,
+   IBM Plex Mono for monospace roles. Both sans fonts are OFL (licences in assets/fonts/)
+   and subset to Latin + Vietnamese. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('./assets/fonts/PlusJakartaSans-Variable.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Google Sans Flex';
+  src: url('./assets/fonts/GoogleSansFlex-Variable.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-stretch: 25% 151%;
+  font-style: oblique 0deg 10deg;
+  font-display: swap;
+}
+
 :root {
   --bg-color: #0b0b0b;
   --panel-bg: #171717;
   --panel-border: rgba(255, 255, 255, 0.1);
-  --font-serif: 'IBM Plex Mono', monospace;
-  --font-sans: 'IBM Plex Mono', monospace;
+  --font-serif: 'Google Sans Flex', system-ui, sans-serif;
+  --font-sans: 'Google Sans Flex', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
+  --font-heading: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 * {
@@ -14,7 +35,7 @@
 }
 
 html, body, button, input, textarea, select {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 html, body {
@@ -1755,7 +1776,7 @@ html, body {
 
 .content-meta-status {
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 14px;
   color: rgba(255, 255, 255, 0.6);
   white-space: nowrap;
   text-align: right;
@@ -1807,7 +1828,7 @@ html, body {
 
 .empty-entries-desc {
   font-family: var(--font-serif);
-  font-size: 18.2px;
+  font-size: 15px;
   line-height: 1.6;
   color: rgba(255, 255, 255, 0.5);
   max-width: 340px;
@@ -1873,9 +1894,9 @@ html, body {
 
 .card-summary-text {
   font-family: var(--font-serif);
-  font-size: 20px;
+  font-size: 16px;
   color: #ffffff;
-  line-height: 1.35;
+  line-height: 1.5;
   word-break: break-word;
 }
 
@@ -1885,15 +1906,18 @@ html, body {
   top: 24px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  line-height: 1.45;
   background: linear-gradient(90deg, #ffffff 0%, #e8e8e8 100%);
   border: 1px solid rgba(255, 255, 255, 0.6);
   color: #101010;
-  padding: 12px 26px;
-  border-radius: 24px;
+  padding: 10px 18px;
+  border-radius: 14px;
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.2px;
+  letter-spacing: 0;
   box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.45);
   animation: toastSlideDown 3s forwards;
   z-index: 9999;
