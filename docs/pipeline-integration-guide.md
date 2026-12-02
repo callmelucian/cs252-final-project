@@ -284,7 +284,7 @@ The default orchestrator dynamically selects stage implementations based on envi
 | `USE_REAL_SEGMENTER` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches visual segmentation from default mock to `PySceneDetectVisualSegmenter` (ndhuy PySceneDetect ContentDetector). |
 | `SEGMENTER_THRESHOLD` | `8.0` | Positive float | Scene change threshold for PySceneDetect ContentDetector (higher = fewer cuts). |
 | `USE_REAL_ASR` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches ASR from default mock to `FasterWhisperASREngine` (faster-whisper CTranslate2). |
-| `ASR_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` | Whisper model size variant. |
+| `ASR_MODEL` | `distil-small.en` (`ASR_LANGUAGE=en`), else `small` | `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo`, `distil-small.en` | Whisper model size variant. |
 | `ASR_DEVICE` | `cuda` | `cpu`, `cuda`, `gpu` | Computation device for ASR. Gracefully falls back to `cpu` if CUDA is requested but unavailable on the host. |
 | `ASR_LANGUAGE` | `en` | `en`, `vi`, `auto`, etc. | Transcription language for speech recognition. Defaults to `"en"`. Set to `"auto"` for automatic language detection. |
 | `USE_REAL_OCR` | `0` | `0`, `1`, `true`, `false` | When set to `1` or `true`, switches `ocr` and `figures` stages to use real PaddleOCR `PP-StructureV3` models. |

@@ -257,7 +257,7 @@ flowchart LR
 ```
 
 1. **Slide segmentation** (runs concurrently with ASR): PySceneDetect `ContentDetector` on frames sampled at `sample_fps`; one keyframe per segment is grabbed 1 s before its end (full resolution) and hashed with a 64-bit dHash (`keyframe_hash`).
-2. **Speech-to-Text (ASR)**: faster-whisper (`ASR_MODEL`, default `small`) produces word-level timestamps, partitioned into each slide's `[start_time, end_time]`. A slide with no words keeps an empty transcript.
+2. **Speech-to-Text (ASR)**: faster-whisper (`ASR_MODEL`, default `distil-small.en` for English, `small` otherwise) produces word-level timestamps, partitioned into each slide's `[start_time, end_time]`. A slide with no words keeps an empty transcript.
 3. **OCR + formulas**: PP-StructureV3 (`PP-OCRv6_small_det/rec`, `PP-FormulaNet_plus-S/L`) extracts slide text and LaTeX formulas. A slide whose dHash is within `OCR_REUSE_MAX_HAMMING` bits of the previous slide reuses its results.
 4. **Figure detection**: layout boxes labelled chart/table/image/diagram from the same PP-StructureV3 inference (OCR and figures run back to back per slide and share one cached result).
 5. **Embedding & dual indexing**: SigLIP2 (`google/siglip2-base-patch16-224`, 768-d) embeds the slide text and keyframe; FAISS and BM25Plus indices are rebuilt per video. Canonical `metadata.json` is exported.

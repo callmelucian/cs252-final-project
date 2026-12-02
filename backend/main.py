@@ -25,8 +25,14 @@ run_schema_migrations(engine)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Preload heavy models (USE_REAL_EMBEDDER=1) before serving the first request."""
-    from app.pipeline.orchestrator import default_orchestrator, fail_interrupted_jobs, preload_models
+    """Preload heavy models: the search embedder before serving the first request, the
+    OCR and ASR models in the background (uploads that arrive first wait for them)."""
+    from app.pipeline.orchestrator import (
+        default_orchestrator,
+        fail_interrupted_jobs,
+        preload_ingestion_models,
+        preload_models,
+    )
 
     try:
         fail_interrupted_jobs()
@@ -36,6 +42,10 @@ async def lifespan(_app: FastAPI):
         await asyncio.to_thread(preload_models, default_orchestrator)
     except Exception as exc:  # never block startup; the embedder loads lazily / falls back
         logger.warning(f"[Startup] Model preload failed, will load on first use: {exc}")
+    # Not awaited: search works while OCR/ASR load. Keep a reference so it is not collected.
+    _app.state.ingestion_preload = asyncio.create_task(
+        asyncio.to_thread(preload_ingestion_models, default_orchestrator)
+    )
     yield
 
 
