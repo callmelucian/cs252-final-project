@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ArrowUpDown } from 'lucide-react';
-import type { CorpusFolder, SearchHitItem, SearchSortMode, VideoItem } from '../types';
+import type { CorpusFolder, NotebookSummary, SearchHitItem, SearchSortMode, VideoItem } from '../types';
+import { momentKey } from '../types';
+import { AddToNotebookMenu } from './AddToNotebookMenu';
 import arrowRightSvg from '../assets/figma/arrow-right.svg';
 import promptSearchSvg from '../assets/figma/prompt-search.svg';
 
@@ -22,7 +24,15 @@ export interface VideoSearchLayoutProps {
   isSearching?: boolean;
   onSearch: (query: string) => void;
   onSelectResult: (hit: SearchHitItem) => void;
+  /** Notebooks offered by each result's "Add to notebook" menu; omit to hide the menu. */
+  notebooks?: NotebookSummary[];
+  /** momentKey(video, segment) -> ids of the notebooks that already hold that moment. */
+  savedMoments?: Map<string, Set<string>>;
+  onAddToNotebook?: (hit: SearchHitItem, notebookId: string) => Promise<void>;
+  onCreateNotebookAndAdd?: (hit: SearchHitItem, name: string) => Promise<void>;
 }
+
+const NO_NOTEBOOKS = new Set<string>();
 
 const SEARCH_STAGES: { after: number; text: string }[] = [
   { after: 0, text: 'Finding candidate moments in slides and speech…' },
@@ -87,6 +97,10 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   isSearching = false,
   onSearch,
   onSelectResult,
+  notebooks = [],
+  savedMoments,
+  onAddToNotebook,
+  onCreateNotebookAndAdd,
 }) => {
   const [inputValue, setInputValue] = useState(query || '');
   const [sortMode, setSortMode] = useState<SearchSortMode>('confidence_desc');
@@ -352,17 +366,27 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                       <span className="evidence-values">{evidenceList}</span>
                     </div>
 
-                    <button
-                      type="button"
-                      className="discovery-jump-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectResult(hit);
-                      }}
-                    >
-                      <span>Jump to {matchedTime}</span>
-                      <img src={arrowRightSvg} width={12} height={12} alt="" />
-                    </button>
+                    <div className="discovery-card-actions">
+                      {onAddToNotebook && onCreateNotebookAndAdd && (
+                        <AddToNotebookMenu
+                          notebooks={notebooks}
+                          savedIn={savedMoments?.get(momentKey(hit.videoId, hit.segmentId, hit.timestamp)) ?? NO_NOTEBOOKS}
+                          onAdd={(notebookId) => onAddToNotebook(hit, notebookId)}
+                          onCreateAndAdd={(name) => onCreateNotebookAndAdd(hit, name)}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className="discovery-jump-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectResult(hit);
+                        }}
+                      >
+                        <span>Jump to {matchedTime}</span>
+                        <img src={arrowRightSvg} width={12} height={12} alt="" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>

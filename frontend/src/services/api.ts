@@ -230,6 +230,128 @@ export type BackendSearchTarget =
   | { type: 'videos'; ids: string[] }
   | { type: 'corpus'; id: string };
 
+export interface BackendStudyNoteInfo {
+  engine: string;
+  ai_generated: boolean;
+  generated_at: string;
+  item_count: number;
+}
+
+export interface BackendNotebook {
+  notebook_id: string;
+  name: string;
+  description?: string | null;
+  item_count: number;
+  created_at: string;
+  updated_at: string;
+  study_note?: BackendStudyNoteInfo | null;
+}
+
+export interface BackendNotebookListResponse {
+  total: number;
+  items: BackendNotebook[];
+}
+
+export interface BackendNotebookItem {
+  item_id: string;
+  notebook_id: string;
+  video_id: string;
+  video_title: string;
+  segment_id?: string | null;
+  timestamp: number;
+  end_timestamp: number;
+  keyframe_thumbnail_url?: string | null;
+  query?: string | null;
+  reason?: string | null;
+  slide_snippet?: string | null;
+  speech_snippet?: string | null;
+  added_at: string;
+}
+
+export interface BackendNotebookDetail extends BackendNotebook {
+  items: BackendNotebookItem[];
+}
+
+export interface BackendNotebookItemCreate {
+  video_id: string;
+  segment_id?: string;
+  timestamp: number;
+  end_timestamp: number;
+  query?: string;
+  reason?: string;
+  slide_snippet?: string;
+  speech_snippet?: string;
+}
+
+export interface BackendStudyNote {
+  notebook_id: string;
+  notebook_name: string;
+  markdown: string;
+  engine: string;
+  /** False: a model-free outline (no Gemini key, or every model failed); `warning` says why. */
+  ai_generated: boolean;
+  generated_at: string;
+  item_count: number;
+  warning?: string | null;
+}
+
+/** Notebooks of saved video moments and their AI study notes. */
+export const notebookApi = {
+  async list(): Promise<BackendNotebookListResponse> {
+    const res = await apiClient.get<BackendNotebookListResponse>('/notebooks');
+    return res.data;
+  },
+
+  async create(name: string, description?: string): Promise<BackendNotebook> {
+    const res = await apiClient.post<BackendNotebook>('/notebooks', { name, description });
+    return res.data;
+  },
+
+  async get(notebookId: string): Promise<BackendNotebookDetail> {
+    const res = await apiClient.get<BackendNotebookDetail>(`/notebooks/${encodeURIComponent(notebookId)}`);
+    return res.data;
+  },
+
+  async update(notebookId: string, patch: { name?: string; description?: string | null }): Promise<BackendNotebook> {
+    const res = await apiClient.patch<BackendNotebook>(`/notebooks/${encodeURIComponent(notebookId)}`, patch);
+    return res.data;
+  },
+
+  async remove(notebookId: string): Promise<void> {
+    await apiClient.delete(`/notebooks/${encodeURIComponent(notebookId)}`);
+  },
+
+  async addItem(notebookId: string, item: BackendNotebookItemCreate): Promise<BackendNotebookItem> {
+    const res = await apiClient.post<BackendNotebookItem>(
+      `/notebooks/${encodeURIComponent(notebookId)}/items`,
+      item
+    );
+    return res.data;
+  },
+
+  async removeItem(notebookId: string, itemId: string): Promise<void> {
+    await apiClient.delete(
+      `/notebooks/${encodeURIComponent(notebookId)}/items/${encodeURIComponent(itemId)}`
+    );
+  },
+
+  // One Gemini request per call (the server refuses a second one for the same notebook while it runs).
+  async createStudyNote(notebookId: string): Promise<BackendStudyNote> {
+    const res = await apiClient.post<BackendStudyNote>(
+      `/notebooks/${encodeURIComponent(notebookId)}/study-note`,
+      undefined,
+      // Long Markdown answers, possibly after climbing the model ladder.
+      { timeout: 180000 }
+    );
+    return res.data;
+  },
+
+  async getStudyNote(notebookId: string): Promise<BackendStudyNote> {
+    const res = await apiClient.get<BackendStudyNote>(`/notebooks/${encodeURIComponent(notebookId)}/study-note`);
+    return res.data;
+  },
+};
+
 export const videoApi = {
   // List all corpora / folders
   async listCorpora(): Promise<BackendCorpusListResponse> {

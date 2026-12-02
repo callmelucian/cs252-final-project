@@ -9,8 +9,12 @@ import type {
   UserProfile,
   PipelinePreferences,
   IndexingProgress,
+  NotebookDetail,
+  NotebookMoment,
+  NotebookSummary,
+  StudyNote,
 } from './types';
-import { isSearchable, isServerVideo, LOCAL_UPLOAD_ID_PREFIX } from './types';
+import { isSearchable, isServerVideo, LOCAL_UPLOAD_ID_PREFIX, momentKey } from './types';
 import { INITIAL_VIDEOS, INITIAL_SEARCH_HITS } from './data';
 import { MainHeader } from './components/MainHeader';
 import { VideoList } from './components/VideoList';
@@ -22,14 +26,20 @@ import { LoginPage } from './components/LoginPage';
 import { AuthGateModal } from './components/AuthGateModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ReprocessModal } from './components/ReprocessModal';
+import { NotebooksDrawer } from './components/NotebooksDrawer';
+import { StudyNoteModal } from './components/StudyNoteModal';
 import { mockAuthService } from './services/auth';
 import {
+  notebookApi,
   videoApi,
   watchJob,
   TERMINAL_JOB_STATUSES,
   type BackendHardwareInfo,
   type BackendIndexState,
   type BackendJobStatusResponse,
+  type BackendNotebook,
+  type BackendNotebookItem,
+  type BackendStudyNote,
   type BackendSegmentSummary,
   type BackendSystemInfo,
   type EffortLevel,
@@ -127,6 +137,61 @@ function progressFromJob(job: BackendJobStatusResponse): IndexingProgress {
     effort: job.effort ?? undefined,
     cpuThreads: job.cpu_threads?.total,
   };
+}
+
+function notebookFromBackend(nb: BackendNotebook): NotebookSummary {
+  return {
+    id: nb.notebook_id,
+    name: nb.name,
+    description: nb.description ?? undefined,
+    itemCount: nb.item_count,
+    updatedAt: nb.updated_at,
+    studyNote: nb.study_note
+      ? {
+          engine: nb.study_note.engine,
+          aiGenerated: nb.study_note.ai_generated,
+          generatedAt: nb.study_note.generated_at,
+          itemCount: nb.study_note.item_count,
+        }
+      : undefined,
+  };
+}
+
+function momentFromBackend(it: BackendNotebookItem): NotebookMoment {
+  return {
+    id: it.item_id,
+    notebookId: it.notebook_id,
+    videoId: it.video_id,
+    videoTitle: it.video_title,
+    segmentId: it.segment_id ?? undefined,
+    timestamp: it.timestamp,
+    endTimestamp: it.end_timestamp,
+    thumbnailUrl: it.keyframe_thumbnail_url ?? undefined,
+    query: it.query ?? undefined,
+    reason: it.reason ?? undefined,
+    slideSnippet: it.slide_snippet ?? undefined,
+    speechSnippet: it.speech_snippet ?? undefined,
+    addedAt: it.added_at,
+  };
+}
+
+function studyNoteFromBackend(n: BackendStudyNote): StudyNote {
+  return {
+    notebookId: n.notebook_id,
+    notebookName: n.notebook_name,
+    markdown: n.markdown,
+    engine: n.engine,
+    aiGenerated: n.ai_generated,
+    generatedAt: n.generated_at,
+    itemCount: n.item_count,
+    warning: n.warning ?? undefined,
+  };
+}
+
+function apiErrorCode(err: unknown): string | undefined {
+  const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+  if (detail && typeof detail === 'object' && 'code' in detail) return String((detail as { code: unknown }).code);
+  return undefined;
 }
 
 /** A video that can be checked for search: searchable on the server (not a local preview). */
@@ -231,6 +296,16 @@ export const App: React.FC = () => {
 
   // Manage Corpus Drawer State
   const [isCorpusDrawerOpen, setIsCorpusDrawerOpen] = useState<boolean>(false);
+
+  // Notebooks of saved moments and their study notes
+  const [notebooks, setNotebooks] = useState<NotebookSummary[]>([]);
+  // momentKey(video, segment) -> notebooks holding it (drives "Add to notebook" checkmarks)
+  const [savedMoments, setSavedMoments] = useState<Map<string, Set<string>>>(() => new Map());
+  const [isNotebooksOpen, setIsNotebooksOpen] = useState<boolean>(false);
+  const [openNotebookId, setOpenNotebookId] = useState<string | null>(null);
+  const [notebookRefreshToken, setNotebookRefreshToken] = useState<number>(0);
+  const [generatingNoteIds, setGeneratingNoteIds] = useState<Set<string>>(() => new Set());
+  const [studyNote, setStudyNote] = useState<StudyNote | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -355,6 +430,59 @@ export const App: React.FC = () => {
       })
       .catch((err) => console.warn('Hardware effort levels unavailable:', err));
     refreshSystemInfo();
+  }, []);
+
+  const refreshNotebooks = async () => {
+    try {
+      const res = await notebookApi.list();
+      setNotebooks(res.items.map(notebookFromBackend));
+    } catch (err) {
+      console.warn('Notebooks unavailable:', err);
+    }
+  };
+
+  const markSaved = (key: string, notebookId: string, saved: boolean) => {
+    setSavedMoments((prev) => {
+      const next = new Map(prev);
+      const set = new Set(next.get(key) ?? []);
+      if (saved) set.add(notebookId);
+      else set.delete(notebookId);
+      if (set.size > 0) next.set(key, set);
+      else next.delete(key);
+      return next;
+    });
+  };
+
+  const bumpNotebookView = () => setNotebookRefreshToken((t) => t + 1);
+
+  useEffect(() => {
+    // Notebooks and which moments they hold (for the checkmarks on search results).
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await notebookApi.list();
+        if (cancelled) return;
+        setNotebooks(res.items.map(notebookFromBackend));
+        const details = await Promise.allSettled(res.items.map((nb) => notebookApi.get(nb.notebook_id)));
+        if (cancelled) return;
+        const map = new Map<string, Set<string>>();
+        details.forEach((d) => {
+          if (d.status !== 'fulfilled') return;
+          d.value.items.forEach((it) => {
+            const key = momentKey(it.video_id, it.segment_id, it.timestamp);
+            const set = map.get(key) ?? new Set<string>();
+            set.add(it.notebook_id);
+            map.set(key, set);
+          });
+        });
+        setSavedMoments(map);
+      } catch (err) {
+        console.warn('Notebooks unavailable:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleEffortChange = (level: EffortLevel) => {
@@ -1034,16 +1162,17 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleSelectSearchResult = async (hit: SearchHitItem) => {
+  const handleSelectSearchResult = async (hit: SearchHitItem, pool: SearchHitItem[] = searchResults) => {
     // Match by id only: two lectures can share a title.
     const target = videos.find((v) => v.id === hit.videoId);
 
-    const matchingHitsForThisVideo = searchResults
+    const matchingHitsForThisVideo = pool
       .filter((h) => h.videoId === hit.videoId)
       .sort((a, b) => a.timestamp - b.timestamp);
 
     const entries: TimestampEntry[] = matchingHitsForThisVideo.map((h) => {
-      const confPct = Math.round(h.confidence > 1 ? h.confidence : h.confidence * 100);
+      // Notebook moments carry no confidence (-1): the preview then shows none.
+      const confPct = h.confidence < 0 ? -1 : Math.round(h.confidence > 1 ? h.confidence : h.confidence * 100);
       return {
         id: h.segmentId,
         timestamp: formatSecondsToTimeString(h.timestamp),
@@ -1107,6 +1236,174 @@ export const App: React.FC = () => {
     showToast(`Jumped to [${formatSecondsToTimeString(hit.timestamp)}]: ${hit.videoTitle}`);
   };
 
+  // Notebook Callbacks
+  const addHitToNotebook = async (hit: SearchHitItem, notebook: { id: string; name: string }) => {
+    const key = momentKey(hit.videoId, hit.segmentId, hit.timestamp);
+    try {
+      await notebookApi.addItem(notebook.id, {
+        video_id: hit.videoId,
+        segment_id: hit.segmentId || undefined,
+        timestamp: hit.timestamp,
+        end_timestamp: Math.max(hit.endTimestamp || hit.timestamp, hit.timestamp),
+        query: searchQuery || undefined,
+        reason: hit.reason || undefined,
+        slide_snippet: hit.evidence?.slideSnippet || undefined,
+        speech_snippet: hit.evidence?.speechSnippet || undefined,
+      });
+      markSaved(key, notebook.id, true);
+      setNotebooks((prev) => prev.map((n) => (n.id === notebook.id ? { ...n, itemCount: n.itemCount + 1 } : n)));
+      if (openNotebookId === notebook.id) bumpNotebookView();
+      showToast(`Saved ${formatSecondsToTimeString(hit.timestamp)} of "${hit.videoTitle}" to "${notebook.name}"`);
+    } catch (err) {
+      if (apiErrorCode(err) === 'NOTEBOOK_ITEM_EXISTS') {
+        markSaved(key, notebook.id, true);
+        showToast(`Already in "${notebook.name}"`);
+        return;
+      }
+      console.error('Could not add moment to notebook:', err);
+      showToast(`Could not add to notebook: ${describeApiError(err)}`);
+    }
+  };
+
+  const handleAddToNotebook = async (hit: SearchHitItem, notebookId: string) => {
+    if (!requireAuth('save moments to notebooks')) return;
+    const nb = notebooks.find((n) => n.id === notebookId);
+    if (nb) await addHitToNotebook(hit, nb);
+  };
+
+  const handleCreateNotebook = async (name: string): Promise<NotebookSummary | null> => {
+    try {
+      const created = notebookFromBackend(await notebookApi.create(name));
+      setNotebooks((prev) => [...prev, created]);
+      return created;
+    } catch (err) {
+      console.error('Could not create notebook:', err);
+      showToast(`Could not create notebook: ${describeApiError(err)}`);
+      return null;
+    }
+  };
+
+  const handleCreateNotebookAndAdd = async (hit: SearchHitItem, name: string) => {
+    if (!requireAuth('save moments to notebooks')) return;
+    const created = await handleCreateNotebook(name);
+    if (created) await addHitToNotebook(hit, created);
+  };
+
+  const handleRenameNotebook = async (notebookId: string, name: string) => {
+    try {
+      const updated = notebookFromBackend(await notebookApi.update(notebookId, { name }));
+      setNotebooks((prev) => prev.map((n) => (n.id === notebookId ? updated : n)));
+      showToast(`Renamed notebook to "${updated.name}"`);
+    } catch (err) {
+      showToast(`Could not rename notebook: ${describeApiError(err)}`);
+    }
+  };
+
+  const handleDeleteNotebook = async (notebookId: string) => {
+    const nb = notebooks.find((n) => n.id === notebookId);
+    const confirmed = window.confirm(
+      `Delete notebook "${nb?.name || notebookId}" with its saved moments and study note? Videos are not affected.`
+    );
+    if (!confirmed) return;
+    try {
+      await notebookApi.remove(notebookId);
+    } catch (err) {
+      showToast(`Could not delete notebook: ${describeApiError(err)}`);
+      return;
+    }
+    setNotebooks((prev) => prev.filter((n) => n.id !== notebookId));
+    setSavedMoments((prev) => {
+      const next = new Map<string, Set<string>>();
+      prev.forEach((set, key) => {
+        const rest = new Set([...set].filter((id) => id !== notebookId));
+        if (rest.size > 0) next.set(key, rest);
+      });
+      return next;
+    });
+    if (openNotebookId === notebookId) setOpenNotebookId(null);
+    if (studyNote?.notebookId === notebookId) setStudyNote(null);
+    showToast(`Deleted notebook "${nb?.name || ''}"`);
+  };
+
+  const loadNotebook = async (notebookId: string): Promise<NotebookDetail> => {
+    const d = await notebookApi.get(notebookId);
+    const detail: NotebookDetail = { ...notebookFromBackend(d), items: d.items.map(momentFromBackend) };
+    // Keep the list's count and note summary in step with what the server returned.
+    setNotebooks((prev) => prev.map((n) => (n.id === notebookId ? notebookFromBackend(d) : n)));
+    return detail;
+  };
+
+  const handleRemoveMoment = async (moment: NotebookMoment) => {
+    try {
+      await notebookApi.removeItem(moment.notebookId, moment.id);
+    } catch (err) {
+      showToast(`Could not remove moment: ${describeApiError(err)}`);
+      return;
+    }
+    markSaved(momentKey(moment.videoId, moment.segmentId, moment.timestamp), moment.notebookId, false);
+    bumpNotebookView();
+    showToast(`Removed ${formatSecondsToTimeString(moment.timestamp)} of "${moment.videoTitle}"`);
+  };
+
+  const momentToHit = (m: NotebookMoment, rank: number): SearchHitItem => ({
+    hitRank: rank,
+    videoId: m.videoId,
+    videoTitle: m.videoTitle,
+    segmentId: m.segmentId || `${m.videoId}@${m.timestamp}`,
+    timestamp: m.timestamp,
+    endTimestamp: m.endTimestamp,
+    confidence: -1,
+    reason: m.reason || m.query || '',
+    matchedModalities: [],
+    keyframeThumbnailUrl: m.thumbnailUrl,
+    evidence: { slideSnippet: m.slideSnippet, speechSnippet: m.speechSnippet },
+  });
+
+  const handleOpenMoment = (moment: NotebookMoment, all: NotebookMoment[]) => {
+    const pool = all.map((m, i) => momentToHit(m, i + 1));
+    void handleSelectSearchResult(momentToHit(moment, 0), pool);
+  };
+
+  const handleCreateStudyNote = async (notebook: { id: string; name: string; hasNote: boolean }) => {
+    if (generatingNoteIds.has(notebook.id)) return;
+    if (
+      notebook.hasNote &&
+      !window.confirm(`Replace the study note of "${notebook.name}"? This sends one request to the AI model.`)
+    ) {
+      return;
+    }
+    setGeneratingNoteIds((prev) => new Set(prev).add(notebook.id));
+    showToast(`Writing a study note for "${notebook.name}"… this can take up to a minute.`);
+    try {
+      const note = studyNoteFromBackend(await notebookApi.createStudyNote(notebook.id));
+      setStudyNote(note);
+      showToast(
+        note.aiGenerated
+          ? `Study note ready for "${notebook.name}"`
+          : `AI note unavailable — saved an outline of "${notebook.name}" instead`
+      );
+      void refreshNotebooks();
+      bumpNotebookView();
+    } catch (err) {
+      console.error('Study note request failed:', err);
+      showToast(`Could not create the study note: ${describeApiError(err)}`);
+    } finally {
+      setGeneratingNoteIds((prev) => {
+        const next = new Set(prev);
+        next.delete(notebook.id);
+        return next;
+      });
+    }
+  };
+
+  const handleViewStudyNote = async (notebook: NotebookSummary) => {
+    try {
+      setStudyNote(studyNoteFromBackend(await notebookApi.getStudyNote(notebook.id)));
+    } catch (err) {
+      showToast(`Could not load the study note: ${describeApiError(err)}`);
+    }
+  };
+
   const requireAuth = (actionLabel: string): boolean => {
     if (currentUser) return true;
     setIsAuthGateOpen(true);
@@ -1126,6 +1423,8 @@ export const App: React.FC = () => {
     setCurrentUser(null);
     setIsSettingsModalOpen(false);
     setIsCorpusDrawerOpen(false);
+    setIsNotebooksOpen(false);
+    setStudyNote(null);
     setIsUploadModalOpen(false);
     setIsAuthGateOpen(true);
     showToast('Signed out of workspace');
@@ -1168,6 +1467,12 @@ export const App: React.FC = () => {
             onOpenManageCorpus={() => {
               if (requireAuth('manage corpus folders')) {
                 setIsCorpusDrawerOpen(true);
+              }
+            }}
+            onOpenNotebooks={() => {
+              if (requireAuth('use notebooks')) {
+                void refreshNotebooks();
+                setIsNotebooksOpen(true);
               }
             }}
             onOpenSettings={() => {
@@ -1216,7 +1521,11 @@ export const App: React.FC = () => {
               warnings={searchWarnings}
               isSearching={isSearching}
               onSearch={handleSearch}
-              onSelectResult={handleSelectSearchResult}
+              onSelectResult={(hit) => void handleSelectSearchResult(hit)}
+              notebooks={notebooks}
+              savedMoments={savedMoments}
+              onAddToNotebook={handleAddToNotebook}
+              onCreateNotebookAndAdd={handleCreateNotebookAndAdd}
             />
           </div>
 
@@ -1256,6 +1565,38 @@ export const App: React.FC = () => {
             onBulkMoveVideos={handleBulkMoveVideos}
             onExportFolder={handleExportFolder}
             onClose={() => setIsCorpusDrawerOpen(false)}
+          />
+
+          <NotebooksDrawer
+            isOpen={isNotebooksOpen}
+            notebooks={notebooks}
+            openNotebookId={openNotebookId}
+            onOpenNotebook={setOpenNotebookId}
+            loadNotebook={loadNotebook}
+            refreshToken={notebookRefreshToken}
+            generatingIds={generatingNoteIds}
+            onCreateNotebook={async (name) => {
+              const created = await handleCreateNotebook(name);
+              if (created) showToast(`Created notebook: ${created.name}`);
+            }}
+            onRenameNotebook={handleRenameNotebook}
+            onDeleteNotebook={handleDeleteNotebook}
+            onRemoveMoment={handleRemoveMoment}
+            onOpenMoment={handleOpenMoment}
+            onCreateStudyNote={(nb) =>
+              void handleCreateStudyNote({ id: nb.id, name: nb.name, hasNote: Boolean(nb.studyNote) })
+            }
+            onViewStudyNote={(nb) => void handleViewStudyNote(nb)}
+            onClose={() => setIsNotebooksOpen(false)}
+          />
+
+          <StudyNoteModal
+            note={studyNote}
+            isGenerating={studyNote ? generatingNoteIds.has(studyNote.notebookId) : false}
+            onRegenerate={(note) =>
+              void handleCreateStudyNote({ id: note.notebookId, name: note.notebookName, hasNote: true })
+            }
+            onClose={() => setStudyNote(null)}
           />
 
           <SettingsModal

@@ -58,6 +58,10 @@ services:
       # Tried in order (same as DEFAULT_GEMINI_LADDER in app/pipeline/retrieval/verifier.py).
       - GEMINI_MODELS=${GEMINI_MODELS:-gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash,gemini-3.5-flash}
       - GEMINI_TIMEOUT_S=${GEMINI_TIMEOUT_S:-20}
+      # Notebook study notes (one Gemini request per click; see backend/.env.example).
+      - STUDY_NOTE_TIMEOUT_S=${STUDY_NOTE_TIMEOUT_S:-90}
+      - STUDY_NOTE_MAX_IMAGES=${STUDY_NOTE_MAX_IMAGES:-8}
+      - STUDY_NOTE_LADDER_BUDGET_S=${STUDY_NOTE_LADDER_BUDGET_S:-150}
     volumes:
       - ./backend/data:/app/data
       - ./backend/uploads:/app/uploads

@@ -1,4 +1,5 @@
 import React from 'react';
+import { NotebookPen } from 'lucide-react';
 import brandIconSvg from '../assets/figma/brand-icon.svg';
 import manageCorpusSvg from '../assets/figma/manage-corpus.svg';
 import settingsSvg from '../assets/figma/settings.svg';
@@ -6,6 +7,7 @@ import settingsSvg from '../assets/figma/settings.svg';
 export interface MainHeaderProps {
   isAuthenticated?: boolean;
   onOpenManageCorpus: () => void;
+  onOpenNotebooks?: () => void;
   onOpenSettings?: () => void;
   onGoToLogin?: () => void;
 }
@@ -13,6 +15,7 @@ export interface MainHeaderProps {
 export const MainHeader: React.FC<MainHeaderProps> = ({
   isAuthenticated = true,
   onOpenManageCorpus,
+  onOpenNotebooks,
   onOpenSettings,
   onGoToLogin,
 }) => {
@@ -35,6 +38,13 @@ export const MainHeader: React.FC<MainHeaderProps> = ({
             onClick={onGoToLogin}
           >
             Sign In
+          </button>
+        )}
+
+        {onOpenNotebooks && (
+          <button type="button" className="manage-corpus-btn" onClick={onOpenNotebooks}>
+            <NotebookPen size={14} aria-hidden="true" />
+            <span>Notebooks</span>
           </button>
         )}
 
