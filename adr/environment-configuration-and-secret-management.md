@@ -42,7 +42,7 @@ We decompose the project's configuration space into five functional tiers based 
 * **Tier 4: Pipeline Stage Toggles & Model Hyperparameters**:
   * `USE_REAL_SEGMENTER`, `USE_REAL_ASR`, `USE_REAL_OCR`, `USE_REAL_EMBEDDER`, `USE_REAL_VERIFIER`: Boolean flags (`0` / `1`) controlling mock vs. real engine injection.
   * `SEGMENTER_THRESHOLD`: Scene cut detection sensitivity (default: `8.0`).
-  * `ASR_MODEL`: Faster-Whisper weight variant (default: `small`, multilingual).
+  * `ASR_MODEL`: Faster-Whisper weight variant (default: `distil-small.en` when `ASR_LANGUAGE=en`, otherwise multilingual `small`).
   * `ASR_DEVICE`: ASR inference device (`cuda` or `cpu`, default: `cuda` with automatic CPU fallback).
   * `ASR_BEAM_SIZE`, `ASR_VAD_FILTER`, `ASR_LANGUAGE`: decoding settings (defaults `1`, `1`, `en`).
   * `OCR_DEVICE`: OCR compute target (`cuda` or `cpu`, default: `cuda` with automatic CPU fallback).
@@ -103,20 +103,30 @@ We implement the following configuration and secret management architecture:
 | `CHART_DEVICE` | Hyperparameter | **Safe / Public** | `cpu` | Device for chart_processor models |
 | `CHART_MIN_CONFIDENCE` | Hyperparameter | **Safe / Public** | `0.20` | Minimum layout confidence for a figure region |
 | `CHART_PROCESSOR_SRC` / `CHART_LAYOUT_WEIGHTS` | Paths | **Safe / Public** | repo `chart_processor/src`, `chart_processor/models/yolov8n_doclaynet.pt` | Where the package and its layout weights are |
-| `SEGMENTER_THRESHOLD` | Hyperparameter | **Safe / Public** | `8.0` | PySceneDetect scene change threshold |
-| `ASR_MODEL` | Hyperparameter | **Safe / Public** | `small` | faster-whisper model (multilingual; `*.en` variants are English-only) |
+| `SEGMENTER_BACKEND` | Hyperparameter | **Safe / Public** | `fast` | Segmenter implementation: `fast` (1-pass low-res grid diff) or `pyscenedetect` |
+| `SEGMENTER_THRESHOLD` | Hyperparameter | **Safe / Public** | `8.0` | Slide scene change threshold |
+| `SEGMENTER_SAMPLE_FPS` | Hyperparameter | **Safe / Public** | `2.0` | Frame sampling rate (fps) for `FastVisualSegmenter` |
+| `ASR_MODEL` | Hyperparameter | **Safe / Public** | `distil-small.en` (`en`) / `small` | faster-whisper model; unset picks `distil-small.en` for `ASR_LANGUAGE=en`, else multilingual `small` (`*.en` variants are English-only) |
+| `ASR_CONDITION_ON_PREVIOUS_TEXT` | Hyperparameter | **Safe / Public** | off for `distil-*`, else on | Prompt each 30 s window with the previous text; Distil-Whisper skips passages with it on |
 | `ASR_DEVICE` | Compute Target | **Safe / Public** | `cuda` | ASR device (`cuda` / `cpu`); falls back to CPU when CUDA is unusable |
 | `ASR_BEAM_SIZE` | Hyperparameter | **Safe / Public** | `1` | Beam size (1 = greedy) |
 | `ASR_VAD_FILTER` | Hyperparameter | **Safe / Public** | `1` | Silero VAD skips silence |
 | `ASR_LANGUAGE` | Hyperparameter | **Safe / Public** | `en` | Spoken audio transcription language |
 | `OCR_DEVICE` | Compute Target | **Safe / Public** | `cuda` | OCR device (`cuda` / `cpu`); falls back to CPU when Paddle has no CUDA |
 | `OCR_FORMULA_MODEL` | Hyperparameter | **Safe / Public** | `S` | `PP-FormulaNet_plus-S` / `-L` |
+| `OCR_MAX_SIDE` | Hyperparameter | **Safe / Public** | `1280` | Keyframes are resized in memory for OCR to fit this long side and 9/16 of it on the short side (`1280` = 720p; `0` disables) |
+| `OCR_TABLE_RECOGNITION` | Hyperparameter | **Safe / Public** | `0` | Enable PP-StructureV3 table structure sub-model (`1` populates `table_data`; `0` keeps flat text) |
+| `OCR_REGION_DETECTION` | Hyperparameter | **Safe / Public** | `0` | Enable PP-StructureV3 region detection sub-model |
+| `OCR_TEXT_TIER` | Hyperparameter | **Safe / Public** | `tiny` (CPU) / `small` (CUDA) | PP-OCRv6 text det/rec tier (`tiny`, `small`, `medium`) |
+| `OCR_LAYOUT_MODEL` | Hyperparameter | **Safe / Public** | `PP-DocLayout_plus-L` | Layout model for PP-StructureV3 (`-S`/`-M` optional overrides) |
+| `OCR_DIFF_MAX_RATIO` | Hyperparameter | **Safe / Public** | `0.18` | Max changed pixel ratio for incremental crop OCR on consecutive slides (`0` disables) |
 | `OCR_REUSE_MAX_HAMMING` | Hyperparameter | **Safe / Public** | `4` | Max dHash distance for a slide to reuse the previous slide's OCR (negative disables) |
 | `PADDLE_PDX_CACHE_HOME` | Path | **Safe / Public** | PaddleX default (`cache/paddlex` in the template, `/app/cache/paddlex` in Docker) | PaddleOCR/PaddleX model download cache (read by PaddleX) |
 | `EMBEDDER_MODEL` | Hyperparameter | **Safe / Public** | `google/siglip2-base-patch16-224` | SigLIP 2 checkpoint |
 | `EMBEDDING_DIM` | Informational | **Safe / Public** | `768` | Documents the index dimension; not read by the code (the dimension comes from the embedder) |
 | `FFMPEG` | Path Override | **Safe / Public** | `None` (System PATH) | Path to external FFmpeg binary (keyframe grabbing; OpenCV fallback) |
 | `INGESTION_MAX_CONCURRENT_JOBS` | Compute Budget | **Safe / Public** | `1` | Ingestion jobs that run at once; later jobs wait as `queued` (ingestion has its own thread pool, so search is not blocked) |
+| `PRELOAD_INGESTION_MODELS` | Compute Budget | **Safe / Public** | `1` | Load the real OCR and ASR models in the background at server start, with the default effort level's thread budget; `0` loads them on the first upload |
 | `RANKER_DENSE_MIN_COSINE` | Retrieval | **Safe / Public** | `0.60` | Dense cosine that alone passes the relevance gate |
 | `SEARCH_VERIFY_BATCH_SIZE` | Retrieval | **Safe / Public** | `10` | Candidates per verification request (never fewer than `max_results`) |
 | `SEARCH_MAX_VERIFY_ROUNDS` | Retrieval | **Safe / Public** | `2` | Verification rounds when a batch yields no hit |

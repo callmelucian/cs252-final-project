@@ -96,6 +96,32 @@ MOCK_SPEECH_DATA = [
 ]
 
 
+# Default when ASR_MODEL is unset. distil-small.en (Distil-Whisper, 166M params) is about
+# twice as fast as small on CPU with close English accuracy, but it only knows English,
+# so any other ASR_LANGUAGE (or "auto") keeps the multilingual small model.
+DEFAULT_ASR_MODEL_EN = "distil-small.en"
+DEFAULT_ASR_MODEL_MULTILINGUAL = "small"
+
+
+def default_asr_model() -> str:
+    lang = os.getenv("ASR_LANGUAGE", "en").strip().lower()
+    return DEFAULT_ASR_MODEL_EN if lang == "en" else DEFAULT_ASR_MODEL_MULTILINGUAL
+
+
+def condition_on_previous_text(model_size: str) -> bool:
+    """
+    Whether each 30 s window is decoded with the previous window's text as a prompt.
+    Distil-Whisper models were trained without that prompt: with it on, distil-small.en
+    skipped whole passages and looped on a 4-minute lecture (227 of 449 words); with it
+    off it matched small.en on 98% of words. So it is off for distil-* models and on
+    (faster-whisper's default) otherwise. ASR_CONDITION_ON_PREVIOUS_TEXT overrides.
+    """
+    raw = os.getenv("ASR_CONDITION_ON_PREVIOUS_TEXT")
+    if raw is not None and raw.strip():
+        return raw.strip().lower() in ("1", "true", "yes", "on")
+    return not model_size.strip().lower().startswith("distil")
+
+
 def resolve_asr_device(requested: Optional[str] = None) -> str:
     """
     Resolve computation device for faster-whisper.
@@ -186,7 +212,7 @@ class FasterWhisperASREngine(BaseASREngine):
         model_size: Optional[str] = None,
         device: Optional[str] = None,
     ) -> None:
-        self._model_size = (model_size or os.getenv("ASR_MODEL", "small")).strip()
+        self._model_size = (model_size or os.getenv("ASR_MODEL") or default_asr_model()).strip()
         self._device = resolve_asr_device(device)
         self._model: Any = None
         self._cpu_threads: Optional[int] = None  # CPU threads the loaded model uses (None: library default)
@@ -294,6 +320,7 @@ class FasterWhisperASREngine(BaseASREngine):
             language=target_lang,
             beam_size=beam_size,
             vad_filter=vad_filter,
+            condition_on_previous_text=condition_on_previous_text(self._model_size),
         )
 
         words: List[TimedWordRecord] = []
