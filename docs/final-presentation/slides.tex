@@ -7,11 +7,12 @@
 
 \usepackage[T5,T1]{fontenc}
 \usepackage{lmodern}
+\usepackage{amssymb}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,calc,shapes.callouts,shapes.geometric}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.callouts,shapes.geometric,decorations.pathreplacing}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 
@@ -139,7 +140,7 @@
   \begin{enumerate}\setlength{\itemsep}{0.7em}
     \item \textcolor{secAnalysis}{\textbf{Problem definition}}: what we build, formal specification, how existing tools compare
     \item \textcolor{secCT}{\textbf{Four pillars of CT}}: decomposition, pattern recognition, abstraction, algorithm design
-    \item \textcolor{secIter}{\textbf{Iterative CT}}: five hard problems and how we solved them step by step
+    \item \textcolor{secIter}{\textbf{Iterative CT improvements}}: five hard problems and how we solved them round by round
     \item \textcolor{secDesign}{\textbf{System design}}: how the pieces fit together
     \item \textcolor{secProcess}{\textbf{Testing \& evaluation}}: how well it works
   \end{enumerate}
@@ -324,7 +325,7 @@
   \renewcommand{\arraystretch}{1.25}
   \begin{tabular}{@{}l r l@{}}
     \toprule
-    \textbf{Kind of video} & \textbf{Changes per 10 min} & \textbf{What we do} \\
+    \textbf{Kind of video} & \textbf{Changes per 10 min} & \textbf{Handling} \\
     \midrule
     Slide lectures (biology, CS) & 6--25 & \alert{our main target} \\
     Animations (3Blue1Brown) & 53--200 & separate problem \\
@@ -394,38 +395,69 @@
 \end{frame}
 
 \begin{frame}{Pattern 2}
-  \claim{Slide text \textbf{usually} comes in a few kinds of region, and each kind needs a \textbf{different reader}.}
-  \begin{columns}[T]
-    \begin{column}{0.56\textwidth}
-      \small\setlength{\patlabelw}{3.0cm}
-      \patbody{OCR benchmark on 300 slide images.}
-               {A plain reader breaks every formula. Reading the layout first fixes formulas and improves plain text too.}
-               {Find the regions first, then give each kind \alert{its own reader}: formula $\rightarrow$ \LaTeX,
-                table or chart $\rightarrow$ figure.}
-    \end{column}
-    \begin{column}{0.40\textwidth}
-      \centering
-      \begin{tikzpicture}
-        \begin{axis}[xbar, width=\linewidth, height=3.6cm, bar width=8pt, xmin=0, xmax=115,
-            symbolic y coords={Words, Formulas}, ytick=data, enlarge y limits=0.45,
-            tick label style={font=\scriptsize}, axis x line=none, axis y line*=left,
-            nodes near coords={\pgfmathprintnumber{\pgfplotspointmeta}\%},
-            every node near coord/.append style={font=\scriptsize},
-            legend style={font=\scriptsize, draw=none, at={(0.5,1.03)}, anchor=south, legend columns=-1},
-            area legend, reverse legend]
-          \addplot[fill=accent!60, draw=accent] coordinates {(63.4,Formulas) (85.4,Words)};
-          \addplot[fill=black!15, draw=muted] coordinates {(0,Formulas) (76.7,Words)};
-          \legend{layout first, plain reader}
-        \end{axis}
-      \end{tikzpicture}
-      \par{\scriptsize\color{muted} formula similarity and word F$_1$}
-    \end{column}
-  \end{columns}
+  \claim{\small Slide text \textbf{often} comes in known formats: plain text, formulas, tables. Different models in the
+  OCR family give \textbf{different accuracies and computational costs} depending on the format.}
+  \vspace{-0.3em}
+  \footnotesize
+  \patbody{OCR benchmark on 300 slide images (50 lecture slides, several qualities) on CPU.}
+           {Plain reader: 2.7\,s/image, \alert{0\%} on formulas. Layout first + small formula model: \alert{63\%},
+            10.7\,s. Medium formula model: 69\%, but 20.4\,s.}
+           {Detect the layout first, then send each region to the reader for its format:}
+  \vspace{-0.6em}
+  \centering
+  \begin{tikzpicture}[node distance=0.12cm and 0.5cm,
+      st/.style={box,font=\scriptsize,minimum height=0.7cm,inner sep=2pt},
+      br/.style={plain,font=\scriptsize,text width=4.6cm,minimum height=0.45cm,inner sep=2pt,align=left}]
+    \node[st,text width=1.2cm] (k) {Slide picture};
+    \node[st,right=of k,text width=2.3cm] (l) {Layout detection\\{\tiny find the regions}};
+    \node[br,right=0.8cm of l] (f) {\textbf{Formula} $\rightarrow$ \LaTeX{} \hfill{\tiny formula reader}};
+    \node[br,above=of f] (t) {\textbf{Plain text} $\rightarrow$ text \hfill{\tiny text reader}};
+    \node[br,below=of f] (tb) {\textbf{Table, chart, image} $\rightarrow$ typed figure};
+    \node[st,right=0.8cm of f,text width=1.9cm] (o) {Slide text +\\formulas + figures};
+    \draw[arr] (k) -- (l);
+    \foreach \n in {t,f,tb} {\draw[arr] (l.east) -- (\n.west); \draw[arr] (\n.east) -- (o.west);}
+  \end{tikzpicture}
 \end{frame}
 
 \begin{frame}{Pattern 3}
+  \claim{\small A query can \textbf{often} be answered using \textbf{multiple input sources}, while each takes
+  \textbf{very different} times to extract. Most prompts in our scope are simple lookups of a topic, phrase, or figure.}
+  \vspace{-0.3em}
+  \centering
+  % Averages over 5 indexing runs (job logs), as % of each run's total indexing time:
+  % slides found 26%, picture vectors done 33%, speech done 66%, slide text done 100%.
+  \begin{tikzpicture}[x=0.098cm, y=0.36cm]
+    \foreach \lbl/\a/\b/\r/\c in {Find slide changes/0/26/0/black!30,
+                                  Slide pictures/26/33/1/accent!70,
+                                  Speech to text/0/66/2/accent!45,
+                                  Read slide text/33/100/3/accent!25} {
+      \fill[\c] (\a,-\r) rectangle (\b,-\r-0.7);
+      \node[anchor=east,font=\scriptsize] at (-1,-\r-0.35) {\lbl};
+    }
+    \node[font=\tiny,color=muted,anchor=west] at (34,-3.35) {published every 10 slides};
+    \draw[muted] (0,-3.95) -- (100,-3.95);
+    \foreach \x in {0,25,50,75,100} \node[font=\tiny,color=muted] at (\x,-4.4) {\x\%};
+    \node[font=\tiny,color=muted,anchor=east] at (-1,-4.4) {indexing time (avg.\ of 5 lectures)};
+    \foreach \x/\an/\y/\lbl/\ex in {33/north east/-4.9/{by picture}/{``blue triangle with DL tasks''},
+                                 66/north east/-4.9/{+ by speech}/{``explains tone sandhi''},
+                                 100/north east/-4.9/{+ by slide text}/{``I do not want to pet it''}} {
+      \draw[accent,thick,dashed] (\x,0.4) -- (\x,\y+0.3);
+      \node[font=\scriptsize\bfseries,color=accent,anchor=\an,align=center] at (\x,\y)
+        {\lbl\\[-0.2em]{\tiny\mdseries\color{ink}\ex}};
+    }
+  \end{tikzpicture}
+  \par\vspace{0.3em}
+  \raggedright\footnotesize\setlength{\patlabelw}{2.7cm}
+  \patrow{How we found it:}{Timed each indexing stage of 5 lectures on a laptop CPU (job logs).}
+  \vspace{-0.6em}
+  \patrow{Observation:}{Per slide: picture 0.6--1.3\,s, text 3--54\,s. Speech: 0.8--3.4$\times$ the video length.}
+  \vspace{-0.6em}
+  \patrow{Action:}{Publish the index after each source, \alert{cheapest first}; search whatever is ready.}
+\end{frame}
+
+\begin{frame}{Pattern 4}
   \claim{Questions \textbf{usually} follow one template: a \textbf{topic}, plus optional
-  \textbf{quoted text}, \textbf{figure type}, and \textbf{position} in the lecture.}
+  \textbf{quoted text}, \textbf{figure type}, or \textbf{position} in the lecture.}
   \centering
   {\small $\text{``the}\ \underbrace{\text{bar chart}}_{\text{\color{accent}figure type}}\
    \underbrace{\text{comparing}\ \text{\textbf{\texttt{"VGG-19"}}}}_{\text{\color{accent}quoted text}}\
@@ -433,51 +465,12 @@
    \underbrace{\text{in the second half}}_{\text{\color{accent}position}}\text{''}$}
   \par\vspace{0.7em}
   \raggedright\footnotesize
-  \patbody{Went through our test questions (6 types) and the failures of Ask Gemini and Twelve Labs.}
-           {Every question is a topic with 0--3 of the optional parts. Tools that search only by meaning
-            missed quoted on-screen words: Gemini said such a phrase ``does not appear anywhere''.}
+  \patbody{Split all 27 test questions we wrote (evaluation runs, demos, proposal) into these parts.}
+           {Every question is a topic with \alert{at most one} extra part: 14 topic only, 10 with a figure type,
+            2 with quoted text, 1 with a position. 26 of 27 are lookups, not reasoning.}
            {Split each question into these parts by rules; each part drives one step:
             topic $\rightarrow$ \alert{keyword + meaning} search; quoted text $\rightarrow$ score $\times$1.25;
             figure type $\rightarrow$ $\times$1.2; position $\rightarrow$ keep only that half of the lecture.}
-\end{frame}
-
-\begin{frame}{Pattern 4}
-  \claim{\normalsize A query can \textbf{often} be answered using \textbf{multiple input sources}, while each takes
-  \textbf{very different} times to extract. Most prompts in our scope are simple lookups of a topic, phrase, or figure.}
-  \begin{columns}[T]
-    \begin{column}{0.40\textwidth}
-      \footnotesize\setlength{\patlabelw}{2.7cm}
-      \patbody{Timed each indexing stage of 5 lectures (laptop CPU).}
-               {Per slide: picture 0.6--1.3\,s, text 3--54\,s. Speech: 0.8--3.4$\times$ video length.}
-               {Publish the index after each source, \alert{cheapest first}.}
-    \end{column}
-    \begin{column}{0.58\textwidth}
-      \centering
-      % One bar per lecture, scaled to total indexing time; colour = what can be searched.
-      % (picture ready, speech ready, all done) in seconds, from the job logs.
-      \begin{tikzpicture}[x=0.0028cm, y=0.52cm]
-        \foreach \name/\p/\s/\t/\r in {%
-            Dirac (17\,min)/140/838/1020/0,
-            Heaps (3.5\,min)/128/378/508/1,
-            Hash tables (4\,min)/147/412/546/2,
-            Double-slit (4.5\,min)/207/207/482/3,
-            Linear algebra (5\,min)/971/972/1736/4} {
-          \fill[black!12] (0,-\r) rectangle (\p,-\r-0.6);
-          \fill[accent!30] (\p,-\r) rectangle (\s,-\r-0.6);
-          \fill[accent!65] (\s,-\r) rectangle (\t,-\r-0.6);
-          \node[anchor=east, font=\scriptsize] at (-15,-\r-0.3) {\name};
-          \node[anchor=west, font=\scriptsize, color=muted] at (\t+15,-\r-0.3) {\pgfmathparse{int(100*(\p/\t))}\pgfmathresult\%};
-        }
-        \draw[muted] (0,0.15) -- (0,-4.75);
-        \foreach \x in {0,600,1200} \node[font=\tiny, color=muted] at (\x,-5.0) {\x\,s};
-        \foreach \c/\lbl/\x in {black!12/not searchable yet/0, accent!30/by picture/780, accent!65/+ speech/1280} {
-          \fill[\c] (\x,-5.55) rectangle ++(45,-0.3);
-          \node[font=\tiny, anchor=west] at (\x+50,-5.7) {\lbl};
-        }
-        \node[font=\tiny, color=muted, anchor=west] at (0,-6.2) {\%: share of indexing time before the first search};
-      \end{tikzpicture}
-    \end{column}
-  \end{columns}
 \end{frame}
 
 \begin{frame}{Pattern 5}
@@ -485,21 +478,21 @@
   \begin{columns}[T]
     \begin{column}{0.58\textwidth}
       \small
-      \patbody{Counted the words per slide in our indexed lectures.}
-               {5--6$\times$ more spoken words than written ones.}
+      \patbody{Counted the written and spoken words of every slide in our 5 indexed lectures (231 slides).}
+               {Averaged over the lectures: 31.7 spoken vs.\ 16.9 written words per slide, \alert{3.1$\times$} more speech.}
                {Give slide text \alert{more weight} (60\%) than speech (40\%), so speech does not drown it out.}
     \end{column}
     \begin{column}{0.38\textwidth}
       \centering
       \begin{tikzpicture}
-        \begin{axis}[xbar, width=\linewidth, height=3.2cm, bar width=9pt, xmin=0, xmax=520,
+        \begin{axis}[xbar, width=\linewidth, height=3.2cm, bar width=9pt, xmin=0, xmax=40,
             symbolic y coords={written, spoken}, ytick=data, tick label style={font=\scriptsize},
             nodes near coords, every node near coord/.append style={font=\scriptsize}, axis x line=none,
             axis y line*=left, enlarge y limits=0.5]
-          \addplot[fill=accent!60, draw=accent] coordinates {(74,written) (449,spoken)};
+          \addplot[fill=accent!60, draw=accent] coordinates {(16.9,written) (31.7,spoken)};
         \end{axis}
       \end{tikzpicture}
-      \par{\scriptsize\color{muted} words in one 4-minute lecture}
+      \par{\scriptsize\color{muted} words per slide, average of 5 lectures}
     \end{column}
   \end{columns}
 \end{frame}
@@ -511,7 +504,7 @@
   \renewcommand{\arraystretch}{1.3}
   \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X X@{}}
     \toprule
-    \textbf{Real world} & \textbf{We keep} & \textbf{We drop} \\
+    \textbf{Real-world object} & \textbf{Kept information} & \textbf{Dropped information} \\
     \midrule
     A video     & a list of slides, each with a start and end time & every frame in between \\
     A slide     & one picture, its text, its formulas, its figures & fonts, colours, animations \\
@@ -544,7 +537,7 @@
     1. Start & Begin turning speech into text (with the time of each word) in the background. \\
     2. Find slides & Look at 2 frames per second; when the picture changes enough (threshold 8), a new slide starts.
       Keep one picture per slide, taken 1\,s before the slide ends. \\
-    3. Pictures & Turn each slide picture into a vector (SigLIP~2). \alert{Publish: searchable by picture.} \\
+    3. Pictures & Turn each slide picture into a vector. \alert{Publish: searchable by picture.} \\
     4. Speech & When speech is done, give each word to the slide on screen when it was said. \alert{Publish.} \\
     5. Slide text & Read each slide's text and formulas; a slide identical to the previous one is copied, not re-read.
       \alert{Publish every 10 slides.} \\
@@ -560,12 +553,12 @@
   \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
     \toprule
     1. Understand & Rules find a figure type (``chart'', ``formula''), quoted text, and ``first/second half''. \\
-    2. Find & Take the best slides by \alert{keywords} (BM25) and by \alert{meaning} (vector similarity, FAISS). \\
+    2. Find & Take the best slides by \alert{keywords} and by \alert{meaning} (vector similarity). \\
     3. Score & score = keyword score + 2 $\times$ meaning score; $\times$1.2 if the figure type matches;
       $\times$1.25 if the quoted text is on the slide. \\
     4. Filter & Drop slides that share too few words with the question and are not close in meaning.
       If even the best slide scores too low $\rightarrow$ \alert{``not found''}. \\
-    5. Double-check & Send the top 10 slides to Gemini in one request; drop the ones it rejects.
+    5. Double-check & Send the top 10 slides to an AI model in one request; drop the ones it rejects.
       If it rejects all, try the next 10 (at most twice). \\
     6. Answer & Return the top 5 with time, confidence, and the reason they matched. \\
     \bottomrule
@@ -592,127 +585,419 @@
   \par\vspace{0.6em}
   \raggedright
   {\small Answer: the max-heap slide (0:50) and the formula slide (1:41, $\text{parent}(i) = \lfloor i/2 \rfloor$),
-  in \alert{0.08\,s} without the Gemini check.}
+  in \alert{0.08\,s} without the AI double-check.}
 \end{frame}
 
 % =====================================================
-% 3. ITERATIVE CT
+% 3. ITERATIVE CT IMPROVEMENTS
 % =====================================================
-\usesection{secIter}{Iterative CT}
-\divider{Iterative CT}{Five hard problems \textperiodcentered{} options \textperiodcentered{} trade-offs \textperiodcentered{} rounds}
+\usesection{secIter}{Iterative CT improvements}
+\divider{Iterative CT improvements}{Five hard problems \textperiodcentered{} options \textperiodcentered{} rounds \textperiodcentered{} trade-offs}
 
-\begin{frame}{Five hard problems}
-  \vspace{0.3em}
-  {\small For each one: what were our options, why we chose one, and how it got better each round.}
-  \par\vspace{0.5em}
-  \small
-  \renewcommand{\arraystretch}{1.35}
-  \begin{tabularx}{\textwidth}{@{}>{\leavevmode\bfseries\color{accent}\raggedright\arraybackslash}p{0.34\textwidth} c X@{}}
+% Option row: \opt{\yes or \no or \start}{option}{why}
+\newcommand{\yes}{\textcolor{good}{\large$\checkmark$}}
+\newcommand{\no}{\textcolor{red!65!black}{\large$\times$}}
+\newcommand{\start}{\textcolor{muted}{\large$\circ$}}
+\newenvironment{options}{\small\renewcommand{\arraystretch}{1.2}%
+  \tabularx{\textwidth}{@{}c>{\bfseries\raggedright\arraybackslash}p{4.3cm}X@{}}}{\endtabularx}
+% Round block: \rnd{n}{observed}{changed}{result}
+\newcommand{\rnd}[4]{%
+  \noindent\parbox[t]{1.6cm}{\leavevmode\colorbox{accent}{\scriptsize\bfseries\color{white}Round #1}}%
+  \parbox[t]{\dimexpr\linewidth-1.6cm\relax}{\leavevmode\raggedright
+    {\color{muted}Observed:} #2\\{\color{muted}Changed:} #3\ifx&#4&\else\ \textcolor{accent}{\bfseries$\Rightarrow$ #4}\fi}\par\vspace{0.6em}}
+
+\begin{frame}{Five hard problems, improved round by round}
+  \relax{\small Every problem went around the same loop until the result was good enough.}
+  \par\vspace{0.4em}
+  \centering
+  \begin{tikzpicture}[node distance=0.45cm, st/.style={box,minimum height=0.7cm,text width=2.3cm,font=\scriptsize}]
+    \node[st] (a) {\textbf{Build} a draft};
+    \node[st,right=of a] (b) {\textbf{Measure} it};
+    \node[st,right=of b] (c) {\textbf{Explain} the failure\\(pattern or cause)};
+    \node[st,right=of c] (d) {\textbf{Refine} the draft};
+    \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+    \draw[arr] (d.south) -- ++(0,-0.3) -| (a.south);
+  \end{tikzpicture}
+  \par\vspace{0.9em}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l c X@{}}
     \toprule
     \textbf{Problem} & \textbf{Rounds} & \textbf{Result} \\
     \midrule
-    Cutting a video into slides & 5 & match with human-marked slide changes: 28\% $\rightarrow$ 91\% \\
-    Reading slide text and formulas & 5 & formulas read: 0\% $\rightarrow$ 63\%; 2.6$\times$ faster \\
-    Matching questions to slides & 4 & text-less diagram slides can now be found \\
-    Teach the model to return a ``Not found'' result & 3 & off-topic questions: 90--96\% confidence $\rightarrow$ no answer \\
-    Waiting for indexing & 8 & search starts after $\sim$25\% of the time, not 100\% \\
+    1. Cutting a video into slides & 5 & F$_1$ vs.\ human-marked slide changes: 0.28 $\rightarrow$ 0.91 \\
+    2. Reading slide text and formulas & 5 & formulas read: 0\% $\rightarrow$ 63\%; 2.6$\times$ faster at 720p \\
+    3. Matching questions to slides & 4 & diagram slides without text can now be found \\
+    4. Saying ``not found'' & 3 & off-topic questions: 90--96\% confidence $\rightarrow$ no answer \\
+    5. Waiting for indexing & 8 & first search after $\sim$25\% of the indexing time, not 100\% \\
     \bottomrule
   \end{tabularx}
 \end{frame}
 
-\begin{frame}{Cutting a video into slides}
+% ---------- 1. Cutting a video into slides ----------
+\begin{frame}{1. Cutting a video into slides: options}
+  \claim{\small We need units to search. Single frames are too many to read, but cutting too coarsely misses small edits, like a new bullet point.}
+  \begin{options}
+    \no  & One frame per second & 3,600 frames per hour, each needing 8--20\,s of OCR on a CPU \\
+    \no  & Cut on speech pauses & lecturers pause mid-slide while writing or thinking $\rightarrow$ extra cuts \\
+    \yes & Cut when the picture changes & slides stay still, then jump (Pattern 1); cost: a threshold to tune \\
+  \end{options}
+  \par\vspace{0.4em}
+  \centering
+  \begin{tikzpicture}[x=0.3cm,y=0.8cm]
+    \foreach \i in {0,...,35} \draw[line,fill=black!5] (\i,0.9) rectangle ++(0.75,0.4);
+    \node[left,font=\scriptsize,color=muted] at (0,1.1) {frames};
+    \foreach \a/\b/\n in {0/9/1,9/16/2,16/29/3,29/36/4}
+      \draw[accent,fill=accentlight,rounded corners=2pt] (\a,0) rectangle (\b-0.2,0.5)
+        node[midway,font=\scriptsize\bfseries,color=accent] {slide \n};
+    \node[left,font=\scriptsize,color=muted] at (0,0.25) {units};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{1. Cutting a video into slides: rounds 1--2}
   \begin{columns}[T]
-    \begin{column}{0.52\textwidth}
-      \small
-      \stepname{Options}: one frame per second (3,600 per hour), cut on speech pauses, or cut when the picture changes.
-      \par\vspace{0.5em}
-      \stepname{Rounds}
-      \begin{enumerate}\footnotesize
-        \item Recommended threshold 2: too many cuts
-        \item Tried 2, 8, 27 $\rightarrow$ \alert{8 is best}
-        \item Odd short slides $\rightarrow$ found a missing minimum length
-        \item Screen recordings: 688 vs 3 cuts $\rightarrow$ treat as separate problems
-        \item Repeated slides: copy, don't re-read
-      \end{enumerate}
-    \end{column}
-    \begin{column}{0.44\textwidth}
+    \begin{column}{0.55\textwidth}
       \centering
       \begin{tikzpicture}
-        \begin{axis}[width=\linewidth, height=4.5cm, xlabel={\scriptsize threshold},
-            ylabel={\scriptsize match with humans ($\text{F}_1$)}, xmin=0, xmax=30, ymin=0, ymax=1.05, xtick={2,8,27},
+        \begin{axis}[width=\linewidth, height=3.5cm, xmin=0, xmax=60, ymin=0, ymax=34,
+            xlabel={\scriptsize time (s)}, ylabel={\scriptsize picture change},
+            tick label style={font=\tiny}, ytick=\empty, xtick={0,20,40,60}, clip=false]
+          \addplot+[ycomb, no marks, color=muted, thick] coordinates
+            {(3,3) (5,2.5) (8,4) (15,3) (18,5) (26,3.5) (35,2.6) (39,4.5) (42,3) (52,3.8) (56,2.4)};
+          \addplot+[ycomb, no marks, color=accent, very thick] coordinates {(12,22) (22,11) (30,29) (47,18)};
+          \draw[red!65!black, dashed] (axis cs:0,2) -- (axis cs:60,2) node[right, font=\tiny] {$t=2$};
+          \draw[good, dashed] (axis cs:0,8) -- (axis cs:60,8) node[right, font=\tiny] {$t=8$};
+          \draw[red!65!black, dashed] (axis cs:0,27) -- (axis cs:60,27) node[right, font=\tiny] {$t=27$};
+        \end{axis}
+      \end{tikzpicture}
+      \par{\scriptsize\color{muted} illustration: \textcolor{accent}{slide changes} vs.\ small noise (cursor, animation)}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=\linewidth, height=3.5cm, xlabel={\scriptsize threshold $t$},
+            ylabel={\scriptsize F$_1$ vs.\ human labels}, xmin=0, xmax=30, ymin=0, ymax=1.1, xtick={2,8,27},
             tick label style={font=\scriptsize}, nodes near coords,
             every node near coord/.append style={font=\scriptsize,anchor=south}]
           \addplot[color=accent, mark=*, very thick] coordinates {(2,0.28) (8,0.91) (27,0.43)};
         \end{axis}
       \end{tikzpicture}
+      \par{\scriptsize\color{muted} 5 lectures, 3.6\,h}
+    \end{column}
+  \end{columns}
+  \par\vspace{0.5em}
+  \footnotesize
+  \rnd{1}{the default threshold from the LPM paper ($t=2$) cuts on every tiny change.}{none yet: this is the baseline.}{F$_1$ = 0.28}
+  \rnd{2}{too many cuts at $t=2$, too few at $t=27$.}{tried 2, 8 and 27, kept the best.}{F$_1$ = 0.91 at $t = 8$}
+\end{frame}
+
+\begin{frame}{1. Cutting a video into slides: rounds 3--5}
+  \begin{columns}[T]
+    \begin{column}{0.36\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[ybar, width=\linewidth, height=2.9cm, bar width=16pt, ymin=0, ymax=1.05,
+            symbolic x coords={before, after}, xtick=data, enlarge x limits=0.5,
+            tick label style={font=\scriptsize}, axis y line=none, axis x line*=bottom,
+            nodes near coords, every node near coord/.append style={font=\scriptsize}]
+          \addplot[fill=accent!60, draw=accent] coordinates {(before,0.80) (after,0.89)};
+        \end{axis}
+      \end{tikzpicture}
+      \par{\scriptsize\color{muted} round 3: F$_1$ at 2\,fps}
+    \end{column}
+    \begin{column}{0.60\textwidth}
+      \centering
+      % changes per 10 min, log scale: x = log10(value) * 1.9 cm
+      \begin{tikzpicture}[x=1.9cm, y=0.4cm]
+        \foreach \lbl/\a/\b/\r/\c in {Slide lectures/0.778/1.398/0/accent,
+                                      Animations/1.724/2.301/1/muted,
+                                      Screen + webcam/2.049/2.772/2/muted,
+                                      Code editor only/0/0.477/3/muted} {
+          \fill[\c!60] (\a,-\r) rectangle (\b,-\r-0.6);
+          \node[anchor=east,font=\scriptsize] at (-0.05,-\r-0.3) {\lbl};
+        }
+        \draw[muted] (0,-3.9) -- (3,-3.9);
+        \foreach \x/\l in {0/1,1/10,2/100,3/1000} \node[font=\tiny,color=muted] at (\x,-4.3) {\l};
+      \end{tikzpicture}
+      \par{\scriptsize\color{muted} round 4: slide changes per 10 minutes (log scale), 22 videos}
+    \end{column}
+  \end{columns}
+  \par\vspace{0.6em}
+  \footnotesize
+  \rnd{3}{at 2\,fps, oddly short slides appeared.}{found the cause: the minimum slide length was never applied.}{F$_1$ 0.80 $\rightarrow$ 0.89}
+  \rnd{4}{the same $t = 8$ gave 688 slides on one screen recording and 3 on another.}{each video type became its own sub-problem.}{slide lectures are our target}
+  \rnd{5}{a slide shown again was read again.}{if the keyframe is almost the same, copy its text.}{}
+\end{frame}
+
+% ---------- 2. Reading slide text and formulas ----------
+\begin{frame}{2. Reading slide text and formulas: options}
+  \claim{\small A fast text reader runs on a student laptop but cannot read formulas; models that read everything well need a large GPU.}
+  \begin{options}
+    \start & PP-OCRv6 text reader & fast on CPU, but no formula support: our baseline \\
+    \yes   & PP-StructureV3 (layout first) & a separate reader per region; small or medium formula model \\
+    \no    & Chandra OCR 2 (AI reader) & most accurate, but needs a 12\,GB GPU, Linux, research-only licence: ruled out from our constraints \\
+  \end{options}
+  \par\vspace{0.6em}
+  \raggedright\small
+  Among the CPU options we \alert{measured} accuracy against time on 300 benchmark slide images.
+\end{frame}
+
+\begin{frame}{2. Reading slide text and formulas: rounds 1--3}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=\linewidth, height=4.8cm, xmin=0, xmax=24, ymin=-5, ymax=80,
+            xlabel={\scriptsize seconds per image (CPU)}, ylabel={\scriptsize formulas read correctly (\%)},
+            tick label style={font=\scriptsize}, clip=false]
+          \addplot[only marks, mark=*, mark size=2.5pt, color=muted] coordinates {(2.71,0) (20.41,68.7)};
+          \addplot[only marks, mark=*, mark size=3.5pt, color=accent] coordinates {(10.73,63.4)};
+          \node[font=\scriptsize, anchor=west] at (axis cs:3.3,4) {plain reader};
+          \node[font=\scriptsize\bfseries, color=accent, anchor=north] at (axis cs:10.73,58) {small (chosen)};
+          \node[font=\scriptsize, anchor=north] at (axis cs:20.41,63) {medium};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \footnotesize
+      \vspace{0.3em}
+      \rnd{1}{the plain reader turns every formula into broken text.}{none: baseline.}{0\% formulas, 2.7\,s}
+      \rnd{2}{slide text comes in formats (Pattern 2).}{read the layout first, small formula model.}{63\% formulas, word F$_1$ 77\% $\rightarrow$ 85\%}
+      \rnd{3}{would a bigger formula model pay off?}{measured the medium model.}{+5 points, but 2$\times$ slower: kept small}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Reading slide text and formulas}
-  \relax{\small Options: a fast plain reader, a layout-aware reader (small or medium formula model), or a big AI reader that needs a 12\,GB GPU (ruled out).}
-  \par\vspace{0.8em}
+\begin{frame}{2. Reading slide text and formulas: rounds 4--5}
   \centering
-  \begin{tikzpicture}[node distance=0.5cm, rd/.style={box,minimum height=2.3cm,text width=3.2cm,font=\small}]
-    \node[rd] (a) {\textbf{Round 1}\\plain reader\\[0.4em]{\Large\bfseries\color{accent}0\%}\\formulas read};
-    \node[rd,right=of a] (b) {\textbf{Round 2--3}\\layout-aware, small\\[0.4em]{\Large\bfseries\color{accent}63\%}\\medium: 69\% but 2$\times$ slower};
-    \node[rd,right=of b] (c) {\textbf{Round 4--5}\\720p images, one pass\\[0.4em]{\Large\bfseries\color{accent}2.6$\times$}\\faster, same accuracy};
-    \draw[arr] (a) -- (b); \draw[arr] (b) -- (c);
+  \begin{tabular}{@{}ccc@{}}
+    \includegraphics[width=0.3\textwidth,height=1.5cm,keepaspectratio]{res_Original.png} &
+    \includegraphics[width=0.3\textwidth,height=1.5cm,keepaspectratio]{res_720p.png} &
+    \includegraphics[width=0.3\textwidth,height=1.5cm,keepaspectratio]{res_240p.png} \\
+    {\scriptsize Original: 21.81\,s, formulas 65.5\%} &
+    {\scriptsize \textbf{720p: \textcolor{accent}{8.30\,s}, formulas 65.2\%}} &
+    {\scriptsize 240p: formulas drop to 59.4\%}
+  \end{tabular}
+  \par{\scriptsize\color{muted} the same formula at three input resolutions (round 4)}
+  \par\vspace{0.9em}
+  \raggedright\footnotesize
+  \rnd{4}{most of the time went into large images.}{tried 5 resolutions: accuracy stays flat down to 720p, then drops.}{2.6$\times$ faster at 720p}
+  \rnd{5}{every keyframe went through the model twice, once for text and once for figures.}{one shared pass; a repeated slide copies the previous result.}{13 slides, 12 passes}
+\end{frame}
+
+% ---------- 3. Matching questions to slides ----------
+\begin{frame}{3. Matching questions to slides: options}
+  \claim{\small A question can describe what was \textbf{said}, \textbf{written}, or \textbf{drawn}. One representation has to match all three.}
+  \begin{options}
+    \no    & Keyword search only & exact, but misses questions in other words \\
+    \start & Text vectors (MiniLM) & matches meaning, but of text only: \alert{where we started} (cheapest working version) \\
+    \yes   & Picture + text vectors (SigLIP~2) & slides and questions in one space; cost: $\sim$700\,MB more model \\
+    \no    & Whole video to a big AI model & like Ask Gemini: missed on-screen text in our tests \\
+  \end{options}
+  \par\vspace{0.4em}
+  \raggedright\small
+  We kept keyword search next to the vectors, and changed the design \alert{each time a failure showed a new pattern}.
+\end{frame}
+
+\begin{frame}{3. Matching questions to slides: rounds 1--2}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=2.2cm,keepaspectratio]{figures/diagram-slide-chaining.jpg}
+      \par{\scriptsize\color{muted} a real slide: the text reader found \textbf{0 words}}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      % 110 words of slide text + speech, split into 40-word windows that overlap by 10
+      \begin{tikzpicture}[x=0.055cm, y=0.32cm]
+        \fill[black!12] (0,0) rectangle (110,0.8);
+        \node[font=\scriptsize, anchor=west] at (0,1.4) {one slide: text + speech (178 tokens)};
+        \draw[red!65!black, thick] (64*0.62,-0.2) -- (64*0.62,1.0);
+        \node[font=\tiny, color=red!65!black, anchor=north] at (64*0.62,-0.2) {model limit: 64};
+        \foreach \a/\r in {0/0, 30/1, 60/2, 90/3} {
+          \pgfmathsetmacro{\b}{min(\a+40,110)}
+          \fill[accent!55] (\a,-2.1-\r*0.9) rectangle (\b,-1.5-\r*0.9);
+        }
+        \node[font=\scriptsize, anchor=west] at (0,-5.6) {40-word windows, overlapping by 10};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \par\vspace{0.5em}
+  \footnotesize
+  \rnd{1}{diagram slides have almost no text, so their text vectors were near-empty and could not be found.}{switched to SigLIP~2, which also turns the slide picture into a vector.}{diagram slides findable}
+  \rnd{2}{SigLIP~2 crashed on real slides: text of 178 tokens, model limit 64.}{split the text into overlapping windows instead of cutting it off.}{no crash, nothing lost}
+\end{frame}
+
+\begin{frame}{3. Matching questions to slides: rounds 3--4}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm and 0.9cm,
+      src/.style={plain,font=\scriptsize,text width=1.7cm,minimum height=0.6cm},
+      vec/.style={box,font=\scriptsize,text width=1.9cm,minimum height=0.6cm},
+      wt/.style={font=\scriptsize\bfseries,color=accent,fill=white,inner sep=1pt}]
+    \node[src] (ocr) {Slide text};
+    \node[src,below=of ocr] (asr) {Speech};
+    \node[src,below=0.6cm of asr] (img) {Slide picture};
+    \node[vec,right=1.4cm of $(ocr)!0.5!(asr)$] (tv) {Text vector};
+    \node[vec,right=1.4cm of img] (iv) {Picture vector};
+    \node[vec,right=1.8cm of $(tv)!0.5!(iv)$,text width=2.1cm] (sv) {\textbf{Slide vector}\\(meaning search)};
+    \draw[arr] (ocr) -- node[wt,midway,above,sloped] {0.6} (tv);
+    \draw[arr] (asr) -- node[wt,midway,below,sloped] {0.4} (tv);
+    \draw[arr] (img) -- (iv);
+    \draw[arr] (tv) -- node[wt,midway,above,sloped] {0.5} (sv);
+    \draw[arr] (iv) -- node[wt,midway,below,sloped] {0.5} (sv);
+    \node[vec,right=0.7cm of sv,text width=3.6cm] (score) {score = keywords + 2 $\times$ meaning\\$\times$1.25 if the quoted phrase is on the slide};
+    \draw[arr] (sv) -- (score);
+    \node[src,above=0.5cm of score,text width=2.4cm] (bm) {Keyword index (BM25)};
+    \draw[arr] (bm) -- (score);
   \end{tikzpicture}
+  \par\vspace{0.7em}
+  \raggedright\footnotesize
+  \rnd{3}{speech has several times more words than slide text, so it drowned the slide out (Pattern 5).}{weight slide text 0.6 and speech 0.4, then mix 50/50 with the picture.}{}
+  \rnd{4}{users quote exact words from the screen (Pattern 4).}{keep keyword search next to the vectors and boost slides with the quoted phrase.}{}
+\end{frame}
+
+% ---------- 4. Saying "not found" ----------
+\begin{frame}{4. Saying ``not found'': options}
+  \claim{\small When a question is about something that is not in the lecture, return \textbf{nothing}, not the closest wrong slide.}
+  \begin{options}
+    \yes & A minimum score & cheap, but one number cannot catch everything \\
+    \yes & Check the shared words & cheap and exact: the question and the slide must share content words \\
+    \yes & Ask an AI model (Gemini) to confirm & catches look-alikes, but slow and rate-limited \\
+  \end{options}
+  \par\vspace{0.5em}
+  \centering
+  \begin{tikzpicture}[node distance=0.5cm, st/.style={box,font=\scriptsize,minimum height=0.9cm}]
+    \node[st,text width=2.0cm] (a) {All candidate slides};
+    \node[st,right=of a,text width=2.8cm] (b) {Score + shared-word checks\\{\color{muted}every candidate, cheap}};
+    \node[st,right=of b,text width=2.6cm] (c) {Gemini check\\{\color{muted}top 10, one request}};
+    \node[st,right=of c,text width=2.0cm] (d) {Answers, or\\\textbf{``not found''}};
+    \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+  \end{tikzpicture}
+  \par\vspace{0.3em}
+  {\scriptsize\color{muted} we use all three, cheapest first; cost: 2--13\,s of checking per search}
+\end{frame}
+
+\begin{frame}{4. Saying ``not found'': rounds 1--2}
+  \relax{\small Question \emph{``calculus derivatives''} on a \textbf{linguistics} lecture, which never mentions calculus.}
+  \par\vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \centering
+      \stepname{Before}\par\vspace{0.2em}
+      \begin{tikzpicture}[r/.style={draw=line,rounded corners=2pt,text width=5.2cm,minimum height=0.42cm,font=\scriptsize,anchor=west,align=left}]
+        \foreach \y/\t in {0/top hit, -0.6/2nd hit, -1.2/3rd hit}
+          \node[r] at (0,\y) {\t: a linguistics slide\hfill\textcolor{red!65!black}{\bfseries 90--96\%}};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \stepname{After}\par\vspace{0.2em}
+      \begin{tikzpicture}
+        \node[draw=good,rounded corners=2pt,minimum width=5.4cm,minimum height=1.7cm,font=\small,align=center]
+          {\textcolor{good}{\bfseries No matching moment}\\{\scriptsize\color{muted}0 results}};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
   \par\vspace{0.6em}
-  {\small Trade-off: we kept the \alert{small} model, giving up 5 points of accuracy to be twice as fast.}
-\end{frame}
-
-\begin{frame}{Matching questions to slides}
-  \vspace{0.3em}
-  \centering
-  \begin{tikzpicture}[node distance=0.35cm,
-      st/.style={box,minimum height=1.8cm,text width=2.45cm,font=\scriptsize}]
-    \node[st] (a) {\textbf{Text vectors}\\(MiniLM)\\[3pt]{\color{muted}diagram slides have no text $\rightarrow$ not found}};
-    \node[st,right=of a] (b) {\textbf{Picture + text vectors}\\(SigLIP~2)\\[3pt]{\color{muted}crashed: text too long (178 vs 64 tokens)}};
-    \node[st,right=of b] (c) {\textbf{Split text into 40-word pieces}\\[3pt]{\color{muted}slide text 60\%, speech 40\%}};
-    \node[st,right=of c] (d) {\textbf{+ keyword search}\\[3pt]{\color{muted}exact on-screen words}};
-    \foreach \x/\y in {a/b,b/c,c/d} \draw[arr] (\x) -- (\y);
-  \end{tikzpicture}
-  \par\vspace{1em}
-  \raggedright
-  {\small Each round started from a \alert{failure we observed}, which pointed to a pattern (6, then 5, then 3).}
-\end{frame}
-
-\begin{frame}{Teach the model to return a ``Not found'' result}
-  \vspace{0.3em}
-  \small
-  \renewcommand{\arraystretch}{1.4}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.1}
   \begin{tabularx}{\textwidth}{@{}c X X@{}}
     \toprule
-    \textbf{Round} & \textbf{What we saw} & \textbf{What we changed} \\
+    & \textbf{Cause found (round 1)} & \textbf{Rule added (round 2)} \\
     \midrule
-    1 & ``calculus derivatives'' on a linguistics lecture got answers at \alert{90--96\%} confidence &
-        found why: scores were relative to the best slide, and the checker approved everything \\
-    2 & a rule must work for every question & ignore filler words, require shared words, add a minimum score $\rightarrow$ \alert{no answer} \\
-    3 & Gemini's free tier often refused (rate limits) & send 10 at once, try 4 models in turn, fall back to a local check \\
+    a & confidence was relative to the best slide, so the top hit always scored 0.99 & an absolute minimum score (0.30) \\
+    b & filler words (``the'', ``show me'') matched every slide & ignore filler; require shared \emph{content} words \\
+    c & both checkers approved everything & reject when the question and slide share no words \\
     \bottomrule
   \end{tabularx}
 \end{frame}
 
-\begin{frame}{Waiting for indexing}
-  \relax{\small Indexing one lecture takes minutes on a laptop. We made it usable \alert{one bottleneck at a time}:
-  each row is a real problem we hit, in the order we fixed it.}
-  \par\vspace{0.3em}
+\begin{frame}{4. Saying ``not found'': round 3}
+  \rnd{3}{Gemini's free tier often refused (errors 429 and 503), and one request per candidate was slow.}{one request for all 10 candidates; a ladder of 4 models with cooldowns; a local check if none answers.}{}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm, m/.style={box,font=\scriptsize,minimum height=0.8cm,text width=1.3cm},
+      lab/.style={font=\tiny,color=red!65!black}]
+    \node[plain,font=\scriptsize,text width=2.0cm,minimum height=0.8cm] (q) {10 candidates\\in 1 request};
+    \node[m,right=0.6cm of q] (m1) {Model 1};
+    \node[m,right=0.7cm of m1] (m2) {Model 2};
+    \node[m,right=0.7cm of m2] (m3) {Model 3};
+    \node[m,right=0.7cm of m3] (m4) {Model 4};
+    \node[plain,font=\scriptsize,right=0.6cm of m4,text width=1.3cm,minimum height=0.8cm] (loc) {Local check};
+    \draw[arr] (q) -- (m1);
+    \foreach \a/\b in {m1/m2,m2/m3,m3/m4,m4/loc} \draw[arr] (\a) -- node[lab,above] {busy} (\b);
+    \draw[decorate,decoration={brace,amplitude=4pt,mirror},muted] ([yshift=-0.2cm]m1.south west) -- ([yshift=-0.2cm]m4.south east)
+      node[midway,below=4pt,font=\scriptsize,color=muted] {at most 45\,s in total};
+  \end{tikzpicture}
+  \par\vspace{0.8em}
+  \raggedright\small
+  \stepname{From our logs:} a 503 error moved the request to the next model, and \emph{``ResNet''} on the hash-table
+  lecture had all 11 candidates rejected over 2 rounds $\rightarrow$ \alert{``not found''}.
+\end{frame}
+
+% ---------- 5. Waiting for indexing ----------
+\begin{frame}{5. Waiting for indexing: options}
+  \claim{\small Indexing a lecture takes minutes on a laptop. The app must stay usable, and users want to search as early as possible.}
+  \begin{options}
+    \no  & Index everything, then search & simple, but the user waits for the slowest source \\
+    \yes & Publish after each stage & search whatever is ready (Pattern 3); cost: index versions \\
+    \no  & Index several videos at once & they fight over the CPU and the shared models \\
+    \yes & One video at a time, in a queue & predictable; searches stay fast \\
+  \end{options}
+  \par\vspace{0.4em}
+  \centering
+  % Heaps lecture (3.5 min video): picture search at 128 s, speech at 378 s, done at 508 s
+  \begin{tikzpicture}[x=0.017cm, y=0.5cm]
+    \node[anchor=east,font=\scriptsize] at (-5,-0.3) {before};
+    \fill[black!12] (0,0) rectangle (508,-0.6);
+    \node[anchor=west,font=\scriptsize] at (512,-0.3) {first search at \textbf{508\,s}};
+    \node[anchor=east,font=\scriptsize] at (-5,-1.3) {after};
+    \fill[black!12] (0,-1) rectangle (128,-1.6);
+    \fill[accent!35] (128,-1) rectangle (378,-1.6);
+    \fill[accent!70] (378,-1) rectangle (508,-1.6);
+    \node[anchor=west,font=\scriptsize] at (512,-1.3) {first search at \textbf{\textcolor{accent}{128\,s}}};
+    \node[anchor=west,font=\tiny,color=muted] at (512,-2.0) {one 3.5-min lecture, laptop CPU};
+    \node[font=\tiny,color=muted] at (253,-2.0) {by picture};
+    \node[font=\tiny,color=muted] at (443,-2.0) {+ speech};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{5. Waiting for indexing: rounds 1--8}
+  \relax{\small Not one decision but \alert{8 fixes}, each started by a symptom we traced back to its cause.}
+  \par\vspace{0.4em}
   \scriptsize
-  \renewcommand{\arraystretch}{1.15}
-  \begin{tabularx}{\textwidth}{@{}X X@{}}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X X@{}}
     \toprule
-    \textbf{Problem} & \textbf{Fix} \\
+    \textbf{Goal} & \textbf{Symptom} & \textbf{Fix} \\
     \midrule
-    the app froze while a video was indexed & heavy work moved to background threads \\
-    the first search after a restart took $\sim$45\,s & load the AI model at startup \\
-    two uploads at once could break the text reader & uploads take turns on it \\
-    every slide was read twice & read once, share the result \\
-    uploads were not checked & check format and size, save in small pieces \\
-    no search until the whole video was done & \textcolor{accent}{searchable after each stage} \\
-    every search reloaded the index & load once, reuse \\
-    with 8 uploads, a search waited 18\,s & one indexing job at a time, in a queue \\
+    App stays usable & the app froze while a video was indexed & heavy work moved to background threads \\
+                     & uploads were saved with no format or size check & checked, saved in 1\,MiB pieces \\
+                     & with 8 uploads, a search waited 18\,s & one indexing job at a time, in a queue \\
+    \midrule
+    Searches are fast & the first search after a restart took $\sim$45\,s & load the AI model at startup \\
+                      & every search reloaded the whole index & load once, reuse until it changes \\
+    \midrule
+    Search starts early & no search until the whole video was done & \textcolor{accent}{publish the index after each stage} \\
+                        & every keyframe was read twice by OCR & one shared pass \\
+                        & two uploads at once could crash the shared OCR model & jobs take turns on it \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% ---------- Summary ----------
+\begin{frame}{Trade-offs we accepted}
+  \vspace{0.3em}
+  \small
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X X@{}}
+    \toprule
+    \textbf{Problem} & \textbf{We chose} & \textbf{We gave up} \\
+    \midrule
+    Slide units      & cut when the picture changes, $t = 8$ & tuned for slide lectures only \\
+    Slide reading    & layout first, small formula model & 5 points of formula accuracy \\
+    Matching         & picture + text vectors, plus keywords & a larger model and vectors \\
+    ``Not found''    & score + word checks + Gemini & 2--13\,s of checking per search \\
+    Indexing         & publish in stages, queue jobs & more complex index versions \\
     \bottomrule
   \end{tabularx}
 \end{frame}
