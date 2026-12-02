@@ -31,21 +31,23 @@ class SmolVLMExtractor(BaseExtractor):
         self.offline_mode = offline_mode
         self._model = None
         self._processor = None
+        self._load_attempted = False
 
     def _load_engine(self):
-        if self._model is not None or self.offline_mode:
+        if self._model is not None or self.offline_mode or self._load_attempted:
             return
+        self._load_attempted = True
 
         try:
             import torch
-            from transformers import AutoModelForVision2Seq, AutoProcessor
+            from transformers import AutoModelForImageTextToText, AutoProcessor
 
             try:
                 self._processor = AutoProcessor.from_pretrained(self.model_id, local_files_only=True)
             except Exception:
                 logger.info(f"SmolVLM '{self.model_id}' not found locally; operating in fallback mode.")
                 return
-            self._model = AutoModelForVision2Seq.from_pretrained(
+            self._model = AutoModelForImageTextToText.from_pretrained(
                 self.model_id,
                 torch_dtype=torch.float16 if self.device == "cuda" else torch.float32,
                 device_map="auto" if self.device == "cuda" else None,

@@ -24,8 +24,9 @@ def synthesize_searchable_text(chart_data: ChartData) -> str:
 
     # Axes & Categories
     if chart_data.axes:
-        if chart_data.axes.x_axis and chart_data.axes.x_axis.label:
-            parts.append(f"X-axis: {chart_data.axes.x_axis.label}.")
+        if chart_data.axes.x_axis:
+            if chart_data.axes.x_axis.label:
+                parts.append(f"X-axis: {chart_data.axes.x_axis.label}.")
             if chart_data.axes.x_axis.categories:
                 cats = ", ".join(str(c) for c in chart_data.axes.x_axis.categories[:15])
                 parts.append(f"Categories: {cats}.")

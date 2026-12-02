@@ -33,10 +33,12 @@ class QwenVLExtractor(BaseExtractor):
         self.offline_mode = offline_mode
         self._model = None
         self._processor = None
+        self._load_attempted = False
 
     def _load_engine(self):
-        if self._model is not None or self.offline_mode:
+        if self._model is not None or self.offline_mode or self._load_attempted:
             return
+        self._load_attempted = True
 
         try:
             import torch

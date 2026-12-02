@@ -18,11 +18,12 @@ from chart_processor.schemas.detection import SlideLayoutResult
 logger = logging.getLogger(__name__)
 
 DEFAULT_PROMPTS = [
-    "a mathematical graph, plot, or data chart with axes and curves",
-    "a mathematical equation or handwritten formula on a board",
-    "a person, face, portrait photo, or speaker talking",
-    "plain text slide, title screen, or bullet points",
-    "a website graphic, banner, or logo icon",
+    "a data chart or function graph such as a bar chart, line plot, curve graph, or pie chart",
+    "a geometric diagram, vector arrows on a grid, linear transformation parallelogram, puzzle grid, crossword grid, square tiling, or flowchart",
+    "a mathematical equation, matrix algebra, or handwritten formula",
+    "a person or speaker talking",
+    "plain text slide or title screen",
+    "a website graphic or logo icon",
 ]
 
 
@@ -82,6 +83,8 @@ class TwoStageChartDetector(BaseDetector):
         self._clip_proc = None
         self._clip_model = None
         self._text_embeds = None
+        self.last_stage1_ms: float = 0.0
+        self.last_stage2_ms: float = 0.0
 
     def _load_model(self):
         if self._clip_model is not None:
@@ -212,7 +215,10 @@ class TwoStageChartDetector(BaseDetector):
         self._load_model()
 
         scaled_bgr, _ = preprocess_for_detection(frame_bgr, max_size=self.max_detection_size)
+        t_s1 = time.perf_counter()
         candidates = self._propose_candidates(scaled_bgr)
+        self.last_stage1_ms = (time.perf_counter() - t_s1) * 1000.0
+        self.last_stage2_ms = 0.0
 
         raw_detections: List[Dict[str, Any]] = []
         if candidates:
@@ -232,6 +238,7 @@ class TwoStageChartDetector(BaseDetector):
                 valid_candidates.append((box, src_lbl))
 
             if crops:
+                t_s2 = time.perf_counter()
                 img_inputs = self._clip_proc(images=crops, return_tensors="pt")
                 if self.device == "cuda":
                     img_inputs = {k: v.to("cuda") for k, v in img_inputs.items()}
@@ -242,17 +249,24 @@ class TwoStageChartDetector(BaseDetector):
                     img_embeds = img_embeds / img_embeds.norm(dim=-1, keepdim=True)
                     logits = (img_embeds @ self._text_embeds.T) * self._clip_model.logit_scale.exp()
                     probs_batch = logits.softmax(dim=-1).cpu().tolist()
+                self.last_stage2_ms = (time.perf_counter() - t_s2) * 1000.0
 
                 for (box, src_lbl), probs in zip(valid_candidates, probs_batch):
-                    chart_prob = float(probs[0])
                     top_idx = int(max(range(len(probs)), key=lambda i: probs[i]))
-                    # Require chart prompt to win (top_idx == 0) and clear threshold
-                    if top_idx == 0 and chart_prob >= self.chart_prob_threshold:
+                    top_prob = float(probs[top_idx])
+                    # Index 0 = data chart/plot, Index 1 = geometric/puzzle diagram
+                    if top_idx == 0 and top_prob >= self.chart_prob_threshold:
                         out_label = "table" if src_lbl == "table" else "chart"
                         raw_detections.append({
                             "bbox": box,
-                            "confidence": chart_prob,
+                            "confidence": top_prob,
                             "label": out_label,
+                        })
+                    elif top_idx == 1 and top_prob >= self.chart_prob_threshold:
+                        raw_detections.append({
+                            "bbox": box,
+                            "confidence": top_prob,
+                            "label": "diagram",
                         })
 
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0

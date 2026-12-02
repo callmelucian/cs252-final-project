@@ -44,3 +44,11 @@ rubber.cache
 Test_Sample/
 .venv/
 output/
+**/output/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.mp4
+*.wav
+*.vtt
+*.srt

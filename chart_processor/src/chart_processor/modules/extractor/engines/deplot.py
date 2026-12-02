@@ -25,10 +25,12 @@ class DePlotExtractor(BaseExtractor):
         self.device = device
         self._model = None
         self._processor = None
+        self._load_attempted = False
 
     def _load_engine(self):
-        if self._model is not None:
+        if self._model is not None or self._load_attempted:
             return
+        self._load_attempted = True
 
         try:
             import torch
