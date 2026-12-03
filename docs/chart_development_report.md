@@ -1,13 +1,16 @@
 # Chart & Graph Processor Development Report: Choices, Constraints, Empirical Benchmarks & Architectural Pivots
 
-**Course:** CS311 / Computational Thinking — Multimodal Lecture Summarizer (`Final_Project`)  
-**Scope:** End-to-end engineering trace of the Chart/Graph extraction subsystem across all project phases (`Week 04` Survey → `chart_processor` v1 → CPU-Only Video Scanning → Native OCR Extraction → End-to-End 8-Video Validation).  
-**Companion Specifications & Logs:**
-- [`docs/asr_development_report.md`](./asr_development_report.md) — Reference report structure and sister subsystem methodology
-- [`chart_processor/README.md`](../chart_processor/README.md) — v1 Architecture & CLI Handover Reference
-- [`chart_processor/config/default.yaml`](../chart_processor/config/default.yaml) — Current Production Pipeline Configuration
-- [`helper/video_chart_scanner.py`](../helper/video_chart_scanner.py) — Video Scanning, Segment Merging & Debug Telemetry Harness
-- [`chart_processor/src/chart_processor/pipeline.py`](../chart_processor/src/chart_processor/pipeline.py) — Unified Image & Video Processing Orchestrator
+> **Course:** CS252 – Computational Thinking (AY 2026–2027)  
+> **Project:** Prompt-Guided Navigation in Lecture Videos (Group 05)  
+> **Branch:** `Chart/Graph-Processor` (converging toward `main`)  
+> **Scope:** End-to-end engineering trace of the Chart/Graph extraction subsystem across all project phases (`Week 04` Survey → `chart_processor` v1 → CPU-Only Video Scanning → Native OCR Extraction → End-to-End 8-Video Validation).  
+> **Companion Specifications & Logs:**
+> - [`docs/chart_handover.md`](./chart_handover.md) — Current v2 CPU Handover (CT Pillars, CLI & `main` Convergence)
+> - [`docs/asr_development_report.md`](./asr_development_report.md) — Sister subsystem methodology and empirical report
+> - [`chart_processor/README.md`](../chart_processor/README.md) — v1 Package Overview *(see `docs/chart_handover.md` for v2 CPU CLI & `42/42` test baseline)*
+> - [`chart_processor/config/default.yaml`](../chart_processor/config/default.yaml) — Current Production Pipeline Configuration
+> - [`helper/video_chart_scanner.py`](../helper/video_chart_scanner.py) — Video Scanning, Segment Merging & Debug Telemetry Harness
+> - [`chart_processor/src/chart_processor/pipeline.py`](../chart_processor/src/chart_processor/pipeline.py) — Unified Image & Video Processing Orchestrator
 
 ---
 
@@ -29,7 +32,7 @@ Across five iterative engineering phases, the Chart/Graph subsystem evolved from
 
 ### 1.1 Choices Considered & Evaluation Criteria
 
-During Week 04 (archived on `origin/Reasearh_on_ASR:docs/Week04/chart_graph_processing_report.md`), the team surveyed four dedicated chart-understanding architectures prior to writing local extraction code:
+During Week 04 (archived on `Reasearh_on_ASR:docs/Week04/chart_graph_processing_report.md`), the team surveyed four dedicated chart-understanding architectures prior to writing local extraction code:
 
 1. **`ChartGemma (3B)`** (`google/chartgemma`): Built on the `PaliGemma` (`SigLIP` + `Gemma-2B`) vision-language backbone, trained directly on chart reasoning, table derendering, and summarization tasks.
 2. **`UniChart (140M)`** (`vis-nlp/UniChart`): Lightweight `Donut`/`BART`-style encoder-decoder trained specifically on chart-to-table and chart-QA pretraining tasks.
@@ -126,7 +129,7 @@ Before selecting a video architecture, each Phase 2 module was instrumented on t
 
 Next, the team assembled a challenging **`153.11 min` (`2.55 hr`) real-world lecture corpus** (`854×480` YouTube math/CS videos containing **`665` manually curated true-positive chart frames** and **`3,930` negative frames** across **`4,595` sampled frames @ `2.0s`**):
 
-| Video Title (`C:\Users\Admin\Downloads\`) | Duration | Native FPS / Res | Sampled Frames (`@2.0s`) | Curated Chart Truth | Domain Challenge |
+| Video Title (YouTube STEM Corpus, `854×480`) | Duration | Native FPS / Res | Sampled Frames (`@2.0s`) | Curated Chart Truth | Domain Challenge |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | 1. `What Does the Riemann Hypothesis ACTUALLY Mean-.mp4` | `57.41 min` (`3,444.6s`) | `30.00 fps`, `854×480` | `1,722–1,723` | **`480`** TP frames | Dark-background prime counting / zeta animations + long static holds |
 | 2. `The last IMO problem AI could not solve.mp4` | `51.92 min` (`3,115.1s`) | `30.00 fps`, `854×480` | `1,558` | **`185`** TP frames | Mixed bar benchmarks, proof slides, geometric cube/grid puzzles |
@@ -218,7 +221,7 @@ Three heavy vision-language models plus one segment-level verifier were benchmar
 With CPU VLMs disqualified, the team architected a **deterministic native extraction engine** (`native-ocr`) under `chart_processor/modules/native_extractor/` combining three lightweight CPU primitives:
 1. **`cv_geometry.py` (`OpenCV`):** Connected-component / morphological axis & plot-box detector, tick-location anchor mapper (`Y-left`, `X-bottom`), HSV dominant-series palette extractor, and bar-geometry tie-breaker (horizontal/vertical bars, grid lines).
 2. **`subtype_classifier.py` (Shared `TinyCLIP-40M`):** Zero extra model load! Reuses the `TinyCLIP` image encoder already loaded by Stage 2 (`pipeline._sync_shared_clip`) to classify **`7` chart subtypes** (`line_plot`, `bar_chart`, `scatter_plot`, `pie_chart`, `area_chart`, `box_plot`, `heatmap`) at **`~44.5 ms` (`22.48 FPS`)** combined with OpenCV geometry.
-3. **`ocr_backends.py` (Pluggable CPU OCR):** Benchmarked on **`10` curated `854×480` ground-truth charts** (`5 IMO` bar/benchmark plots + `5 Riemann` mathematical curve/area plots) stored in `helper/output/native_extraction_benchmark_10.json` (`onnxruntime 1.32.0` CPU):
+3. **`ocr_backends.py` (Pluggable CPU OCR):** Benchmarked on **`10` curated `854×480` ground-truth charts** (`5 IMO` bar/benchmark plots + `5 Riemann` mathematical curve/area plots; raw JSON logged in gitignored `helper/output/native_extraction_benchmark_10.json`, `onnxruntime 1.32.0` CPU):
 
 | Engine Benchmarked (`10` Curated Charts, `854×480`) | Mean CPU Latency (All `10`) | Steady-State Latency (`Images 2–10`) | Throughput (`FPS`) | Mean Tokens / Chart | Subtype / Optical Extraction Quality | Final Selection |
 | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
@@ -243,7 +246,7 @@ To verify that the concluded default stack (`--device cpu -m two-stage --no-veri
 
 ### 5.1 Phase 5A: Full-Length Lecture Throughput & Segment Extraction (`5` Videos = `154.26 min`)
 
-All runs below executed on **CPU only with `--debug` frame/collage image dumps enabled** (`helper/output/` + `D:\Blank\ChartGraph_Processor\output\`):
+All runs below executed on **CPU only with `--debug` frame/collage image dumps enabled** *(local debug artifacts archived off-repo and in gitignored `helper/output/`)*:
 
 | Full Lecture Video | Duration & Native Res | Sampled Frames (`@2.0s`) | Unique / Cached (`Hit %`) | Stage 1 YOLO FPS (`ms/uniq`) | Stage 2 TinyCLIP FPS (`ms/cand`) | Flagged Frames (`Yes / No`) | Merged Segments | `native-ocr` (`ms/seg` / Total) | Total Wall Time | End-to-End Stream FPS |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -279,7 +282,7 @@ All runs below executed on **CPU only with `--debug` frame/collage image dumps e
 
 To stress-test false positives outside math lectures, the unmodified CPU pipeline was run on **`3` short (`< 5 min`) unseen YouTube videos (`6.16 min` total, `185` sampled frames @ `2.0s`)** dominated by code editors, live UI graphics, abstract 4D geometry sketches, CAD scenes, and live-action campus footage:
 
-| Unseen Test Video (`D:\Blank\ChartGraph_Processor\output`) | Duration | Sampled Frames | True Chart Frames Present (Manual Audit) | Flagged Frames (`Yes / No`) | Measured False-Positive Rate | True-Negative Accuracy | CPU Wall Time / FPS | Error Breakdown & `0-Tick / 0-Token` Structural Opportunity |
+| Unseen Test Video (Adversarial Stress Suite) | Duration | Sampled Frames | True Chart Frames Present (Manual Audit) | Flagged Frames (`Yes / No`) | Measured False-Positive Rate | True-Negative Accuracy | CPU Wall Time / FPS | Error Breakdown & `0-Tick / 0-Token` Structural Opportunity |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`Python_in_100_Seconds`** | `2.39 min` | `72` | **`4` frames (`3` real embedded charts)** | `7 / 65` (`4` segs) | **`3 / 68` (`4.41%`)** | **`95.59%`** | `16.51 s` (**`4.36 FPS`**) | **Unexpected Success:** Detected all `3` real charts embedded in the video (TIOBE index line chart `11.27%`, Matplotlib 3-panel subplot, TensorFlow Playground curve); only `3` frames (`1` code/benchmark seg) were false positives. |
 | **`There_is_no_Fourth_dimension`** | `2.04 min` | `61` | **`0`** *(4D projection sketches)* | `2 / 59` (`2` segs) | **`2 / 61` (`3.28%`)** | **`96.72%`** | `10.52 s` (**`5.80 FPS`**) | Both FPs were `1`-frame isolated detections at low confidence (`0.40–0.43`) with **`0` axis ticks and `plot_box = None`**! |
@@ -297,12 +300,12 @@ The Chart/Graph Processor evolved from an idealized `3B` GPU literature winner (
 1. **Decouple Scanning from Understanding:** Sampling with `FFmpeg` every `2.0s` + a `160×90` scene-change gate (`scene_diff_mad: 0.008`, `scene_diff_pixels: 0.015`, yielding **`47.5%` average cache skip** up to `69.6%` on talks) lets `YOLOv8n-DocLayNet` (`7.8–23.4 FPS`) + zero-shot `TinyCLIP-40M` (`13.7–21.0 FPS`) scan full lectures above **`5 FPS` on CPU**, reserving `~1.4–3.8 s` `RapidOCR` extraction exclusively for deduplicated segments.
 2. **Contrastive Zero-Shot Prompts Out-Generalize Small Fine-Tuned Heads:** Training linear/MLP heads (`tinyclip_chart_head.pt`) on `4,425` YouTube frames produced `99.8%` in-sample recall yet collapsed on unseen videos (`33.0%–55.2%` LOVO recall) and white classroom slides (`0.265` fail vs `0.895` zero-shot). Pure zero-shot `TinyCLIP` prompt engineering eliminated up to **`-91.6%`** of geometric false positives at **`0 ms`** runtime penalty while staying domain-invariant.
 3. **Avoid Generative VLMs on CPU Segments:** `DePlot` (`>180 s / 4 frames`), `SmolVLM-256M` (`26.91 s/fr` + hallucinated labels), and `Qwen2-VL-2B` cannot meet video budgets on CPU. Pairing `OpenCV` geometry + shared `TinyCLIP` (`44.5 ms`) with `PP-OCRv4` `RapidOCR` (`1,358 ms`, `13.7` math/tick/rotated-Y tokens) achieves reliable schema extraction **`20×–30×` faster** without spawning extra neural backbones.
-4. **Verified Codebase & Test Health:** In the current workspace (`chart_processor/`), **`chart_processor/tests` passes `42 / 42` tests (`71.34 s`, `0` failed, `0` skipped)**, configured via [`default.yaml`](../chart_processor/config/default.yaml) (`device: "cpu"`, `detector_model: "two-stage"`, `extractor_model: "native-ocr"`, `verify_segments: false`, `debug: false`).
+4. **Verified Codebase & Test Health:** On branch `Chart/Graph-Processor`, **`chart_processor/tests` passes `42 / 42` tests (`50.39 s` latest verification run; `71.34 s` cold baseline; `0` failed, `0` skipped)**, configured via [`default.yaml`](../chart_processor/config/default.yaml) (`device: "cpu"`, `detector_model: "two-stage"`, `extractor_model: "native-ocr"`, `verify_segments: false`, `debug: false`). Note that [`cli.py`](../chart_processor/src/chart_processor/cli.py) defaults `--save-crops` to `false` to keep CLI outputs clean, while `default.yaml` keeps `save_crops: true` for programmatic callers.
 
 ### Remaining Open Items & Recommended Next Steps
 - **Post-OCR Structural Gate:** Reject candidate segments whose `NativeOCRExtractor` output has zero numeric axis ticks and zero valid OCR tokens (`plot_box=None` or empty text), which Phase 5B showed would eliminate `3/6` remaining non-chart FPs (`3.31% → 1.66%`) at `0 ms` extra compute.
 - **CPU Budget Guard for Dense Scanned PDFs:** Cap maximum `PP-OCRv4` text regions per crop or fall back cleanly to `winocr` (`17.3 ms`) on dense scanned historical documents (Veritasium bottleneck `3.77 s/seg`) to guarantee `>= 5.0 FPS` even under `11%` scene-cache hit rates.
-- **Backend Alignment:** Note that branch `origin/final-report` hosts `backend/app/pipeline/ingestion/chart_figures.py`, which still wraps the Phase 2 `yolov8n_doclaynet.pt` + optional VLM hook (`USE_CHART_PROCESSOR=1`) rather than this branch's newer `two-stage` + `native-ocr` CPU defaults; unifying those entry points is recommended before final production merge.
+- **Backend Alignment (`main` @ `ae79129`):** On `main`, `backend/app/pipeline/ingestion/chart_figures.py` still wraps Phase 2's `YOLOLayoutDetector` (`yolov8n_doclaynet.pt`) + optional VLM (`EXTRACTORS = ("none", "qwen2-vl", "smol-vlm", "deplot")`, `CHART_EXTRACTOR_MODEL="none"` default) alongside `main`'s newly merged `FastVisualSegmenter` (`segmenter.py`) and 720p `PP-StructureV3` `PP-OCRv6_tiny` (`ocr.py`). Updating `chart_figures.py` to `create_detector("two-stage")` + `create_extractor("native-ocr")` (with shared `TinyCLIP` weights) completes integration; see [`docs/chart_handover.md`](./chart_handover.md) §5.4.
 
 ---
 

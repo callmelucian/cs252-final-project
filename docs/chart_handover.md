@@ -2,21 +2,22 @@
 
 > **Course:** CS252 – Computational Thinking (AY 2026–2027)  
 > **Project:** Prompt-Guided Navigation in Lecture Videos (Group 05)  
-> **Component:** Visual / Chart & Graph Processor (`chart_processor` v2 CPU Stack → `backend` Ingestion)  
-> **Empirical Evidence Companion:** [`docs/chart_development_report.md`](./chart_development_report.md) · [`chart_processor/README.md`](../chart_processor/README.md) · [`docs/asr_handover.md`](./asr_handover.md)
+> **Branch:** `Chart/Graph-Processor` (handover toward `main` at `ae79129`)  
+> **Component:** Visual / Chart & Graph Processor (`chart_processor` v2 CPU Stack → `backend` Ingestion on `main`)  
+> **Empirical Evidence Companion:** [`docs/chart_development_report.md`](./chart_development_report.md) · [`chart_processor/README.md`](../chart_processor/README.md) *(v1 guide)* · [`docs/asr_handover.md`](./asr_handover.md)
 
 ---
 
 ## Executive Summary
 
-Across five engineering phases documented in [`docs/chart_development_report.md`](./chart_development_report.md), the Chart & Graph Processor evolved from a GPU-heavy Week 04 literature proposal (`ChartGemma 3B`, `0` local runs) into a **CPU-first, decoupled video scanner and native OCR/geometry extractor** (`TwoStageChartDetector` + `NativeOCRExtractor` `RapidOCR`), validated across **`4` classroom slides**, **`10` curated STEM chart crops**, and **`8` distinct YouTube lectures/adversarial clips totaling `160.42 minutes` (`4,812` sampled frames)** with **`42 / 42` automated unit and integration tests passing**.
+Across five engineering phases documented in [`docs/chart_development_report.md`](./chart_development_report.md), the Chart & Graph Processor evolved from a GPU-heavy Week 04 literature proposal (`ChartGemma 3B`, `0` local runs) into a **CPU-first, decoupled video scanner and native OCR/geometry extractor** (`TwoStageChartDetector` + `NativeOCRExtractor` `RapidOCR`), validated across **`4` classroom slides**, **`10` curated STEM chart crops**, and **`8` distinct YouTube lectures/adversarial clips totaling `160.42 minutes` (`4,812` sampled frames)** with **`42 / 42` automated unit and integration tests passing** (`50.39 s`).
 
-This handover translates the current codebase (`Chart/Graph-Processor` branch) into the problem specification and four Computational Thinking pillars needed for downstream retrieval synchronization and production `backend/` convergence:
+This handover translates the current codebase (`Chart/Graph-Processor` branch) into the problem specification and four Computational Thinking pillars needed for downstream retrieval synchronization and production `backend/` convergence on `main`:
 1. **Problem Definition:** Bounding the exact visual-navigation problem, inputs, outputs, and measurable pass/fail engineering targets.
 2. **Decomposition:** Separating fast, temporally gated video scanning (`2.0s` sampling + scene gate) from once-per-segment chart extraction while retaining the single-slide occlusion curation path.
 3. **Abstraction & Architecture:** Encapsulating layout detectors, OCR engines, frame curators, and verifiers behind thin base interfaces and deterministic Pydantic data schemas ([`detection.py`](../chart_processor/src/chart_processor/schemas/detection.py), [`chart_data.py`](../chart_processor/src/chart_processor/schemas/chart_data.py)).
 4. **Pattern Recognition:** Stating the **4 pragmatic domain & runtime patterns** that drove development in plain language, appended with their **empirical quantitative receipts from [`chart_development_report.md`](./chart_development_report.md)**.
-5. **The Design (CLI & Backend Integration):** Documenting the [`chart-processor`](../chart_processor/src/chart_processor/cli.py) Typer CLI contract, YAML configuration layering, execution recipes, and the delta needed to align `origin/final-report:backend/app/pipeline/ingestion/chart_figures.py`.
+5. **The Design (CLI & Backend Integration):** Documenting the [`chart-processor`](../chart_processor/src/chart_processor/cli.py) Typer CLI contract, YAML configuration layering, execution recipes, and the delta needed to align `main:backend/app/pipeline/ingestion/chart_figures.py`.
 
 ---
 
@@ -157,7 +158,7 @@ flowchart LR
 | **CLI & Config** | [`cli.py`](../chart_processor/src/chart_processor/cli.py), [`settings.py`](../chart_processor/src/chart_processor/config/settings.py), [`default.yaml`](../chart_processor/config/default.yaml) | `--device`, `--detector-model`, `--extractor-model`, `--interval`, `--extract` | Rich terminal summary table |
 | **Video Ingestion** | [`modules/video/ingestor.py`](../chart_processor/src/chart_processor/modules/video/ingestor.py) | `sample_interval_sec=2.0`, `scene_diff_mad=0.008`, `scene_diff_pixels=0.015` | Sampled `(frame_num, ts_sec, bgr)` stream |
 | **Detection Factory** | [`modules/detector/__init__.py`](../chart_processor/src/chart_processor/modules/detector/__init__.py) | **`two-stage`** (default), `doclaynet`, `pp-doclayout`, `yolo` | `SlideLayoutResult` |
-| **Extractor Factory** | [`modules/extractor/engines/__init__.py`](../chart_processor/src/chart_processor/modules/extractor/__init__.py) | **`native-ocr`** (default), `winocr`, `onnxtr`, `qwen2-vl`, `smol-vlm`, `deplot` | `ChartData` + `NativeExtractionResult` |
+| **Extractor Factory** | [`modules/extractor/engines/__init__.py`](../chart_processor/src/chart_processor/modules/extractor/engines/__init__.py) | **`native-ocr`** (default), `winocr`, `onnxtr`, `qwen2-vl`, `smol-vlm`, `deplot` | `ChartData` + `NativeExtractionResult` |
 | **Native CPU Analyzer** | [`modules/native_extractor/analyzer.py`](../chart_processor/src/chart_processor/modules/native_extractor/analyzer.py) | `cv_geometry.py` + `ocr_backends.py` + `subtype_classifier.py` | Axes, numeric ticks, rotated-Y labels, colors, shapes |
 | **Debug Observability** | [`debug/reporter.py`](../chart_processor/src/chart_processor/debug/reporter.py) | `--debug / --no-debug` (`paths.debug: false` default) | `yes/`, `no/`, collages, `yes.md` / `no.md` |
 
@@ -253,7 +254,7 @@ Design flow inside [`cli.py`](../chart_processor/src/chart_processor/cli.py#L116
 | **Models** | `--verify-segments / --no-verify-segments` | `bool` | **`False`** (`--no-verify-segments`) | Optional `SigLIP-2 Base` binary crop verifier (disabled by default). |
 | **Video** | `--interval`, `-t` | `float` (`> 0`) | **`2.0`** | FFmpeg uniform sampling period in seconds (`0.5 FPS`). |
 | **Video** | `--scene-gate / --no-scene-gate` | `bool` | **`True`** (`--scene-gate`) | `160×90` diff gate (`MAD < 0.008`, `diff_pixels < 0.015`) copying cached layout results. |
-| **Video** | `--extract / --no-extract` | `bool` | **`False`** (`--no-extract`) | Keeps default video scan timestamp-only (`O(frames)` detector); pass `--extract` to run Module 3 once per segment. |
+| **Video** | `--extract / --no-extract` | `bool` | **`False`** (`--no-extract`) | Keeps default video scan timestamp-only (`O(frames)` detector); pass `--extract` to run Module 3 (`native-ocr` by default) once per segment. |
 | **Curation** | `--curator-method` | `auto \| temporal-median \| occlusion-score \| last-frame` | **`auto`** | Strategy for resolving presenter occlusion in multi-frame slide batches. |
 | **Resolution** | `--detection-max-size`, `--extraction-max-pixels` | `int`, `int` | `640`, `589824` | Two-tier CPU resize: `<=640px` detection, `<=589,824 px` (`768×768`) crop budget. |
 | **Artifacts** | `--save-crops / --no-save-crops` | `bool` | `False` (`CLI`) / `True` (`YAML`) | CLI disables crop dumps by default unless `--save-crops` or `--debug` is passed; `default.yaml` keeps `true` for programmatic callers. |
@@ -273,23 +274,23 @@ chart-processor -i lecture.mp4
 chart-processor -i Test_Sample/image_b973d7c2.jpg -o ./out
 
 # 4. Forensic Audit Mode (writes yes/no frames, collages, cropped figures & markdown reports)
-chart-processor -i lecture.mp4 --extract --debug --save-crops -o D:\Blank\ChartGraph_Processor\output
+chart-processor -i lecture.mp4 --extract --debug --save-crops -o ./output/debug_audit
 
 # 5. Fast Windows-Native OCR Override or Explicit 4 GB GPU VLM Mode
 chart-processor -i lecture.mp4 --extract --extractor-model winocr
 chart-processor -i slide.jpg --device cuda --gpu-cap 0.70 --extractor-model qwen2-vl
 ```
 
-### 5.4 `backend` (`origin/final-report`) Convergence Checklist
+### 5.4 `backend` (`main` @ `ae79129`) Convergence Checklist
 
-To replace the Phase 2 integration bridge on `origin/final-report` with the verified CPU-first stack from this branch:
+Since `origin/final-report` merged, `main` (`ae79129`, PR #12) upgraded slide segmentation and OCR (`FastVisualSegmenter` with `320×180` 1-pass `4×4` grid MAD + `PP-StructureV3` `PP-OCRv6_tiny` at 720p), while `backend/app/pipeline/ingestion/chart_figures.py` still runs Phase 2's v1 bridge. To converge the verified CPU-first v2 stack from `Chart/Graph-Processor` into `main`:
 
-| Target Component (`origin/final-report`) | Current Branch State Observed | Required Handover Update |
+| Target Component (`main` @ `ae79129`) | Current State Observed on `main` | Required Handover Update |
 | :--- | :--- | :--- |
-| **`backend/app/pipeline/ingestion/chart_figures.py`** | Imports `YOLOLayoutDetector` + `yolov8n_doclaynet.pt` directly; `EXTRACTORS = ("none", "qwen2-vl", "smol-vlm", "deplot")` with `CHART_EXTRACTOR_MODEL="none"` default | Switch detector call to `create_detector("two-stage")` and extend `EXTRACTORS` + default fallback to `"native-ocr"` (`NativeOCRExtractor`), matching [`chart_development_report.md`](./chart_development_report.md) CPU behavior. |
-| **Keyframes vs. Raw Video Stream Integration** | Backend runs `ChartProcessorFigureDetector` on pre-segmented slide keyframes via `orchestrator.py` | Expose `iter_sampled_video_frames` + `TwoStageChartDetector` temporal segmenting for non-slide animated streams where `PySceneDetect` under-segments continuous math animations. |
-| **Post-OCR Residual Gate** (`ChartProcessingPipeline` / `NativeChartAnalyzer`) | `is_likely_chart` does not reject `scatter_plot` / low-conf crops lacking both numeric ticks and OCR tokens | Add lightweight post-OCR check (`0` numeric ticks **and** `0` valid OCR tokens → drop segment) to cut unseen non-chart FPs (`3.31% → 1.66%` projected at `0 ms`). |
-| **Automated Verification Suite** | [`chart_processor/tests/`](../chart_processor/tests/integration/test_full_pipeline.py) has **`42 / 42` tests passing** (`pytest chart_processor/tests -v`) | Port native OCR + debug reporter + scene-gate test invariants into backend CI before merging branches. |
+| **`backend/app/pipeline/ingestion/chart_figures.py`** (`L60`, `L115–L288`) | Imports `YOLOLayoutDetector` + `yolov8n_doclaynet.pt` directly; `EXTRACTORS = ("none", "qwen2-vl", "smol-vlm", "deplot")` with `CHART_EXTRACTOR_MODEL="none"` default; no `TinyCLIP` sharing | Switch detector call to `create_detector("two-stage")` (configurable via `CHART_DETECTOR_MODEL`), extend `EXTRACTORS` + default fallback to `"native-ocr"` (`NativeOCRExtractor`), and call `share_clip_components(...)` per [`pipeline.py` L117–L123](../chart_processor/src/chart_processor/pipeline.py#L117-L123). |
+| **Keyframes vs. Raw Video Stream Integration** | `main` runs `FastVisualSegmenter` (`segmenter.py`, `SEGMENTER_BACKEND=fast`) and passes each slide keyframe into `ChartProcessorFigureDetector` via `orchestrator.py` | Keep per-keyframe hook for slide lectures; expose `iter_sampled_video_frames` + `TwoStageChartDetector` temporal segmenting as an optional path for continuous math/animation videos where slide-cut segmenters under-segment continuous plots. |
+| **Post-OCR Residual Gate** ([`analyzer.py` L94–L110](../chart_processor/src/chart_processor/modules/native_extractor/analyzer.py#L94-L110), [`pipeline.py` L313–L323](../chart_processor/src/chart_processor/pipeline.py#L313-L323)) | `_assess_chart_likelihood` does not reject `scatter_plot` / low-conf crops lacking both numeric ticks and OCR tokens | Check `res.is_likely_chart` plus a `0`-numeric-tick **and** `0`-valid-OCR-token guard before accepting extracted figures into `FigureRecord` (`3.31% → 1.66%` projected FP reduction at `0 ms`). |
+| **Automated Verification Suite** | [`chart_processor/tests/`](../chart_processor/tests/integration/test_full_pipeline.py) passes **`42 / 42` tests (`50.39 s`)**; `main` has `backend/tests/unit/test_chart_processor_figures.py` | Preserve `test_chart_processor_figures.py` invariants (`merge_figures`, `figure_search_text`, no placeholder text indexed) while porting native OCR, debug reporter, and scene-gate tests into backend CI before merging. |
 
 ---
 

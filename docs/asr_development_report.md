@@ -2,8 +2,9 @@
 
 > **Course:** CS252 – Computational Thinking (AY 2026–2027)  
 > **Project:** Prompt-Guided Navigation in Lecture Videos (Group 05)  
+> **Branch:** `Chart/Graph-Processor` (converging toward `main`)  
 > **Scope:** Complete end-to-end decision trail, experiments, and empirical validation for Module 2 (Automatic Speech Recognition), from initial Week 04 model survey through CPU-only OCR-assisted **`S4-base`** (`10`-video YouTube + **`40`-video MIT OCW** final scaling validation).  
-> **Companion Artifacts:** [`docs/asr_handover.md`](./asr_handover.md) · [`asr_benchmark/`](../asr_benchmark/run_benchmark.py) · [`output/asr_benchmark/`](../output/asr_benchmark/final_summary.md) · [`s4_40video_ocw/report.md`](file:///D:/Blank/ASR/s4_40video_ocw/report.md)
+> **Companion Artifacts:** [`docs/asr_handover.md`](./asr_handover.md) · [`asr_benchmark/run_benchmark.py`](../asr_benchmark/run_benchmark.py) · [`asr_benchmark/run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py) · [`docs/assets/asr_*.png`](./assets/) *(raw benchmark logs and checkpoints are gitignored/off-repo; all aggregate and milestone figures are tabulated in §§4.1–4.5)*.
 
 ---
 
@@ -16,10 +17,10 @@ The ASR architecture evolved through four empirically gated phases as hardware a
 | **Phase 1** *(Week 04)* | Assumed consumer GPU (RTX 3060 12 GB); EN & VI offline/streaming | Faster-Whisper (`large-v3-turbo`), Std. OpenAI Whisper (`large-v3`), PhoWhisper (`small`/`large`), Vosk/Kaldi, NVIDIA Canary-1B | **0 local runs** (literature synthesis over TED-LIUM v3 ~452h, LibriSpeech 1,000h, VLSP 2020 ~150h, VIVOS 15h) | **Faster-Whisper (OpenAI Whisper via CTranslate2)** won EN Offline (`4.30/5.0`); PhoWhisper & Vosk deferred under EN-only offline scope. |
 | **Phase 2A** *(Weeks 05–06)* | First real GPU test on **RTX 2050 4 GB VRAM** (60% VRAM cap) | `tiny`, `base`, `small`, `medium`, `large-v3-turbo`; 10 CLI settings | **Earnings-21: 2 files / 95.74 min (1.60h)** — `4320211.wav` (**54.76 min**, 5 sizes) + `4330115.mp3` (**40.98 min**, 10 CLI modes) | Silero VAD cuts errors (`16.96% → 15.63%` WER); `GPUManager` 60% cap fits all sizes up to `large-v3-turbo` (`85.55s`, `86.18%` Acc). |
 | **Phase 2B** *(Week 07)* | Expanded multi-recording GPU benchmark (`earnings21/test-00000`) | `base`, `base.en`, `small`, `small.en` (`batch_size=32`) | **Earnings-21: 3 shared files (3.19h / 191.4m, 29,890 words)** + **10-file full run (10.75h / 645m)** | `base.en` (**81.64% Acc / 18.36% WER**, `58.24s`) beat multilingual `small` (**81.14% Acc / 18.86% WER**, `113.87s`) at **~2× speed** & **-1 GB VRAM**. |
-| **Phase 3** *(Deployment Pivot)* | **No GPU available** in default Docker/laptops; backend kept `small` (244M) | `faster-whisper` CPU `int8` (`base` scaling + production `small` under `ASR_SHARE = 0.4` thread cap) | **4 Earnings-21 segments (`30s`, `5m`, `10m`, `15m` = 30.5 min)**, ln-extrapolated to **60 min** | CPU `batch=1` is **5.96× slower total / 12.57× slower pure inference** at 60m; synchronous pure-audio `small` (244M) is infeasible on CPU budgets. |
+| **Phase 3** *(Deployment Pivot)* | **No GPU available** in default Docker/laptops; backend initially kept `small` (244M) | `faster-whisper` CPU `int8` (`base` scaling + production `small` under `ASR_SHARE = 0.4` thread cap) | **4 Earnings-21 segments (`30s`, `5m`, `10m`, `15m` = 30.5 min)**, ln-extrapolated to **60 min** | CPU `batch=1` is **5.96× slower total / 12.57× slower pure inference** at 60m; pure-audio `small` (244M) is infeasible on CPU budgets. *(Note: `main` later shifted English default to `distil-small.en`.)* |
 | **Phase 4A** *(CPU + 480p OCR)* | CPU-only (`4 threads`, `int8`, `beam=1`, `-l en`) + 480p `PP-OCRv6_small` | **8 strategies (`S1`–`S5`)** across `tiny.en` & `base.en` | **Tier 1:** ACL-6060 (**31 clips, 3.67m**) + TED-LIUM (**19 clips, 3.70m**); **Tier 2A:** SlideASR-Bench (**10 clips, 4.09m / 245.16s, 69 entities**) | **`S4-base`** (`base.en` + 480p OCR post-correct) ranked **#1 (`0.7249`)** (`16.64%` WER, `47.83%` recall, `7.01m`/60m); `hotwords` (`S3`/`S5`) caused `2.3×` CPU slowdown. |
-| **Phase 4B** *(10-Video Validation)* | Head-to-head CPU validation on YouTube lectures (`output/asr_benchmark/s4_10video_eval`) | **`S4-tiny`** vs. **`S4-base`** | **10 YouTube videos (~5m each = 50.72 min / 3,043.0s)**: 5 `with_slide` (`25.37m`) + 5 `no_slide` (`25.35m`), 300 tech keywords | **`S4-base`** won **9/10** videos (**5.75% Mean WER**, **94.33% Tech KW Recall**, **6.16 min/hr** CPU runtime). |
-| **Phase 4C** *(40-Video Final Validation)* | Large-scale MIT OCW validation saved to **`D:\Blank\ASR\s4_40video_ocw`** (`C:` space limit) | **`S4-tiny`** vs. **`S4-base`** (10-seg checkpoints `10→40`) | **40 MIT OCW videos (~5m each = 202.29 min / 12,137.4s)**: 20 `with_slide` (`101.03m`) + 20 `no_slide` (`101.26m`), **1,200 keywords**, 29,575 words | **`S4-base`** won **28/40** clips (**37/50** combined) — **7.58% Mean WER** (`6.76%` raw), **91.92% KW Recall**, **4.40 min/hr** (`RTF = 0.060`). |
+| **Phase 4B** *(10-Video Validation)* | Head-to-head CPU validation on YouTube lectures (gitignored `output/asr_benchmark/s4_10video_eval`) | **`S4-tiny`** vs. **`S4-base`** | **10 YouTube videos (~5m each = 50.72 min / 3,043.0s)**: 5 `with_slide` (`25.37m`) + 5 `no_slide` (`25.35m`), 300 tech keywords | **`S4-base`** won **9/10** videos (**5.75% Mean WER**, **94.33% Tech KW Recall**, **6.16 min/hr** CPU runtime). |
+| **Phase 4C** *(40-Video Final Validation)* | Large-scale MIT OCW validation (archived off-repo in `s4_40video_ocw` due to disk size) | **`S4-tiny`** vs. **`S4-base`** (10-seg checkpoints `10→40`) | **40 MIT OCW videos (~5m each = 202.29 min / 12,137.4s)**: 20 `with_slide` (`101.03m`) + 20 `no_slide` (`101.26m`), **1,200 keywords**, 29,575 words | **`S4-base`** won **28/40** clips (**37/50** combined) — **7.58% Mean WER** (`6.76%` raw), **91.92% KW Recall**, **4.40 min/hr** (`RTF = 0.060`). |
 
 ---
 
@@ -32,11 +33,11 @@ The ASR architecture evolved through four empirically gated phases as hardware a
 Under the initial assumption of an available **NVIDIA RTX 3060 (12 GB VRAM)**, Google Colab T4 (15 GB), or Kaggle P100/T4 (16 GB), we surveyed four primary ASR model families plus one English leaderboard contender:
 
 1. **Faster-Whisper (OpenAI Whisper via CTranslate2)** — `SYSTRAN/faster-whisper` (base `openai/whisper`, trained on 680,000 hours of multilingual web audio; INT8/FP16 quantization; `large-v3-turbo` and `large-v3`).
-2. **Standard OpenAI Whisper** — `openai/whisper` (PyTorch reference implementation of `large-v3`; later removed from backend dependencies in `origin/final-report` commit `5dddd8d`).
+2. **Standard OpenAI Whisper** — `openai/whisper` (PyTorch reference implementation of `large-v3`; later removed from backend dependencies on `main` via commit `5dddd8d`).
 3. **PhoWhisper (VinAI)** — `VinAIResearch/PhoWhisper` (Whisper fine-tuned on 844 hours of Vietnamese audio; `small` achieves 6.33% WER on VIVOS and 15.93% WER on VLSP 2020 Task 1).
 4. **Vosk / Kaldi** — `alphacep/vosk-api` / `kaldi-asr/kaldi` (~500 MB RAM footprint; specialized for low-resource online word-by-word streaming, lower accuracy on complex academic vocabulary).
 5. **NVIDIA Canary-1B / Canary-Qwen** — `NVIDIA/NeMo` (`nvidia/canary-1b`, trained on 234,000 hours of English speech; 5.63% Open ASR Leaderboard average WER, 1.6% on LibriSpeech Clean; noted as an accurate English option, though Faster-Whisper offered much simpler consumer deployment).
-*(Later architectural records in `origin/final-report` — `docs/final-report/sections/03_iterative_ct_tradeoffs.tex` and `adr/v1-pipeline-implementation-and-model-selection.md` — also rejected paid cloud ASR APIs for cost/privacy and kept `Whisper.cpp` as a swappable interface option.)*
+*(Later architectural records on `main` — `docs/final-report/sections/03_iterative_ct_tradeoffs.tex` and `adr/v1-pipeline-implementation-and-model-selection.md` — also rejected paid cloud ASR APIs for cost/privacy and kept `Whisper.cpp` as a swappable interface option.)*
 
 ### 1.2 Multi-Criteria Weighted Ranking (Runtime/Speed & Accuracy)
 Models were scored on a 1–5 scale using the Week 04 weighting formula:
@@ -114,11 +115,13 @@ To test on substantially more data and decompose **Substitutions / Deletions / I
 
 ## Phase 3: No-GPU Constraint → CPU Pivot & Infeasibility of Pure-Audio `small`
 
-*Sources: `origin/final-report` (`docker-compose.yml` commit `7771866`, `backend/app/pipeline/ingestion/asr.py`, `backend/app/core/hardware.py`), [`docs/asr_handover.md`](./asr_handover.md) §4.1, [`docs/assets/asr_cpu_gpu_scaling.png`](./assets/asr_cpu_gpu_scaling.png)*  
+*Sources: `main` (`docker-compose.yml` commit `7771866`, `backend/app/pipeline/ingestion/asr.py`, `backend/app/core/hardware.py`), [`docs/asr_handover.md`](./asr_handover.md) §4.1, [`docs/assets/asr_cpu_gpu_scaling.png`](./assets/asr_cpu_gpu_scaling.png)*  
 *Tested on: **4 Earnings-21 audio segments (`30s`, `5 min`, `10 min`, `15 min` = 30.5 min total)**, ln-extrapolated to **60 min**.*
 
 ### 3.1 What Changed in Deployment
 When integrating the full application for student laptops and Docker (`docker-compose.yml`), **no NVIDIA GPU could be assumed by default** (GPU support was moved to an opt-in override `docker-compose.gpu.yml`). `FasterWhisperASREngine` fell back automatically to **CPU `int8`**, yet the backend configuration initially stuck with **`small` (244M parameters)** (`beam_size=1`, `vad_filter=True`, `language="en"`) while capping ASR to **`ASR_SHARE = 0.4`** of the per-job CPU thread budget (`hardware.py`) so concurrent video/OCR/embedding stages would not freeze the host.
+
+*(Update on `main` at `ae79129`: PR #12 later migrated `backend/app/pipeline/ingestion/asr.py` from `small` to `distil-small.en` (`166M`) for English with `condition_on_previous_text=False`, and moved segmentation/OCR to `FastVisualSegmenter` + `PP-OCRv6_tiny` at 720p; see [`docs/asr_handover.md`](./asr_handover.md) §4.3 for how `S4-base` compares and converges.)*
 
 ### 3.2 CPU vs. GPU Runtime Scaling Test
 Benchmarking `base` (`74M`, `language="en"`, `beam_size=1`, `vad_filter=False`) across the 4 duration slices revealed how sharply CPU (`int8`, `batch=1`) diverges from GPU (`int8_float16`, `batch=32`):
@@ -144,12 +147,12 @@ Benchmarking `base` (`74M`, `language="en"`, `beam_size=1`, `vad_filter=False`) 
 
 ## Phase 4: OCR-Assisted CPU ASR Evaluation & Selecting `S4-base`
 
-*Sources: [`asr_benchmark/run_benchmark.py`](../asr_benchmark/run_benchmark.py), [`asr_benchmark/run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py), [`output/asr_benchmark/final_summary.md`](../output/asr_benchmark/final_summary.md), [`output/asr_benchmark/s4_10video_eval/report.md`](../output/asr_benchmark/s4_10video_eval/report.md)*
+*Sources: [`asr_benchmark/run_benchmark.py`](../asr_benchmark/run_benchmark.py), [`asr_benchmark/run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py), and gitignored local run outputs under `output/asr_benchmark/` (`final_summary.md`, `s4_10video_eval/report.md`)*
 
 All Phase 4 experiments were executed under strict CPU constraints: **4 CPU threads** (of 12 cores), `int8`, `beam_size=1`, `vad_filter=True`, `language="en"`.
 
 ### 4.1 Tier 1 Pure-Audio CPU Baseline (`S2: tiny.en` vs. `S1: base.en`)
-*Source: [`output/asr_benchmark/phase_2_tier1.md`](../output/asr_benchmark/phase_2_tier1.md)*  
+*Source: local run log `output/asr_benchmark/phase_2_tier1.md` (gitignored; values tabulated below)*  
 *Tested on: **50 clips totaling 442.36 s (7.37 min)** across **ACL-6060** (**31 clips, 220.49 s**) and **TED-LIUM** (**19 clips, 221.87 s**).*
 
 | Dataset | Scope | Strategy | Model | Dur (s) | ASR Time (s) | CPU RTF | Est 60m | WER (%) | Sub / Del / Ins (%) |
@@ -162,7 +165,7 @@ All Phase 4 experiments were executed under strict CPU constraints: **4 CPU thre
 **Result:** On technical academic speech (`acl6060`), `base.en` reduced WER by **4.69 pp** (halving deletions `8.51% → 3.99%`) while running at **~22× real-time** (`2.72 min` per 60-min lecture) on 4 CPU threads.
 
 ### 4.2 480p OCR Pre-Pass Selection (`fast_text` vs. `structure`)
-*Source: [`output/asr_benchmark/phase_3_ocr_prepass.md`](../output/asr_benchmark/phase_3_ocr_prepass.md)*  
+*Source: local run log `output/asr_benchmark/phase_3_ocr_prepass.md` (gitignored; values tabulated below)*  
 *Tested on: **10 English slide images (`1280×720` → `853×480`)** from `RUIH/SlideASR-Bench`.*
 
 | OCR Mode | Engine | Cold Load | Infer Total (10 slides) | s/Slide @ 480p | Est 40 Slides | Entities Found in OCR | RSS Memory |
@@ -173,7 +176,7 @@ All Phase 4 experiments were executed under strict CPU constraints: **4 CPU thre
 **Choice:** **`fast_text`** was chosen as the OCR pre-pass for ASR assistance because it runs **2.8× faster per slide** (`1.78s` vs. `4.97s`) and uses **2.4× less RAM** (`1.22 GB` vs. `2.98 GB`).
 
 ### 4.3 Phase 4A: Tier 2A Strategy Matrix (`S1`–`S5`) on `SlideASR-Bench`
-*Sources: [`output/asr_benchmark/phase_4_tier2a.md`](../output/asr_benchmark/phase_4_tier2a.md), [`output/asr_benchmark/final_summary.md`](../output/asr_benchmark/final_summary.md)*  
+*Sources: local run logs `output/asr_benchmark/phase_4_tier2a.md` and `output/asr_benchmark/final_summary.md` (gitignored; reproduced below)*  
 *Tested on: **10 English slide+audio clips totaling 4.09 min (245.16 s, 69 target domain entities)** from `RUIH/SlideASR-Bench`, extrapolated to a 60-min (40-slide) lecture.*
 
 Five strategy families (8 runs total) compared pure audio (`S1`, `S2`), pre-ASR `hotwords` (`S3`), post-ASR `PhoneticOCRCorrector` (`S4`), and combined `hotwords + post-correct` (`S5`), ranked by:
@@ -199,7 +202,7 @@ $$\text{Score} = 0.55 \times (0.6 \cdot \text{NormWER} + 0.4 \cdot \text{EntityR
 - **Why `S3` / `S5` (`hotwords`) failed on CPU:** Injecting OCR `hotwords` into Whisper's decoder more than **doubled `base.en` CPU decoding time** (`23.53s → 53.34s`, inflating 60m estimate from `7.01m` to `14.31m`) and destabilized `tiny.en` (spiking deletions `5.5% → 12.8%–13.3%`, raising WER to `26.85%–28.19%`).
 
 ### 4.4 Phase 4B: Final 10-Video Real Lecture Validation (`S4-tiny` vs. `S4-base`)
-*Source: [`output/asr_benchmark/s4_10video_eval/report.md`](../output/asr_benchmark/s4_10video_eval/report.md), [`phase_c_results.json`](../output/asr_benchmark/s4_10video_eval/phase_c_results.json)*  
+*Source: gitignored local run outputs `output/asr_benchmark/s4_10video_eval/report.md` and `phase_c_results.json` (generated by [`asr_benchmark/run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py))*  
 *Tested on: **10 equal-length (~5 min each) technical YouTube lecture segments totaling 50.72 min (3,043.0 s, 300 target keywords)** snapped to human-authored VTT cues, segmented via PySceneDetect (`threshold=8.0`) + `dHash64` reuse + 480p `PP-OCRv6_small`.*
 
 - **5 `with_slide` (`25.37 min` / `1,522.1 s`):** `CS231n_L9_slides` (`304.5s`), `CS231n_L1_slides` (`305.1s`), `MIT_6S191_L1_slides` (`305.4s`), `MIT_6S191_L2_slides` (`303.2s`), `StatQuest_PCA_slides` (`303.9s`).
@@ -225,14 +228,14 @@ $$\text{Score} = 0.55 \times (0.6 \cdot \text{NormWER} + 0.4 \cdot \text{EntityR
 ---
 
 ### 4.5 Phase 4C: Final 40-Video Scaling Validation on MIT OpenCourseWare (`S4-tiny` vs. `S4-base`)
-*Output Directory (stored on `D:` due to low `C:` disk space): [`D:\Blank\ASR\s4_40video_ocw\report.md`](file:///D:/Blank/ASR/s4_40video_ocw/report.md) · [`phase_a_manifest.json`](file:///D:/Blank/ASR/s4_40video_ocw/phase_a_manifest.json) · [`phase_b_ocr.json`](file:///D:/Blank/ASR/s4_40video_ocw/phase_b_ocr.json) · [`phase_c_results.json`](file:///D:/Blank/ASR/s4_40video_ocw/phase_c_results.json) · [`run.log`](file:///D:/Blank/ASR/s4_40video_ocw/run.log)*  
+*Archive Note: Raw downloaded clips and JSON artifacts were stored off-repo (`s4_40video_ocw/` containing `report.md`, `phase_a_manifest.json`, `phase_b_ocr.json`, `phase_c_results.json`, `checkpoints/`, and `run.log`) due to repository size limits; all summary metrics and checkpoints are reproduced below.*  
 *Tested on: **40 additional equal-length (~5 min each, `298.6s–306.1s`) real MIT OCW lectures totaling `202.29 min` (`12,137.4 s`), `29,575` reference words, and `1,200` technical keywords (`30`/clip)**.*
 
 To validate `S4-tiny` vs. `S4-base` at `4×` scale without YouTube's `HTTP 429` bot-gating or auto-caption quality issues, [`run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py) was extended (`--per-category 20`, `--checkpoint-every 10`, direct `ocw` fetcher stripping speaker prefixes such as `ANA BELL:` / `GILBERT STRANG:` / `PROFESSOR:` and CC cards) to pair **official human-authored MIT OCW `.vtt` transcripts** with direct Archive.org `.mp4` HTTP range clips:
 
 - **20 `with_slide` (`101.03 min` / `6,061.8 s`, `15,763` ref words):** `MIT 6.0001` Python (`6` clips), `MIT 6.004` Computation Structures (`7` clips), `MIT RES.6-012` Probability (`7` clips).
 - **20 `no_slide` / Chalkboard (`101.26 min` / `6,075.6 s`, `13,812` ref words):** `MIT 18.06` Linear Algebra (`5` clips), `MIT 6.006` Algorithms (`4` clips), `MIT 6.046J` Design & Analysis (`3` clips), `MIT 6.858` Computer Systems Security (`4` clips), `MIT 18.065` Matrix Methods in Data Analysis (`4` clips).
-- *(Phase A download & clipping completed in `869.54s` with automatic backup failover on 2 timed-out streams; Phase B 480p `PP-OCRv6_small` ran in `372.82s` / `316.84s` summed across clips; Phase C ran all `80` ASR+patch passes in `1,147.23s`.)*
+- *(Phase A download & clipping completed in `869.54s` with automatic backup failover on 2 timed-out streams; Phase B ran in `372.82s` total wall time including `7.66s` model load and `316.84s` pure 480p `PP-OCRv6_small` OCR summed across clips; Phase C ran all `80` ASR+patch passes in `1,147.23s`.)*
 
 #### 1. Aggregate Summary Across 40 MIT OCW Lectures (`202.29 Min`)
 | Strategy | Model | Group | Total Dur (s) | ASR (s) | OCR (s) | Post (s) | CPU ASR RTF | Est 60m (40 slides) | Mean WER (%) | Raw WER (%) | Sub / Del / Ins (%) | Patched KW Recall (Raw KW) | Patches |
@@ -244,13 +247,13 @@ To validate `S4-tiny` vs. `S4-base` at `4×` scale without YouTube's `HTTP 429` 
 | **`S4-base`** | **`base.en`** | `no_slide` (20) | 6,075.6 | 353.67s | 215.83s | 0.144s | `0.058` | `4.18m` | **`7.68%`** | `6.90%` | `3.0 / 2.8 / 1.9` | **`94.83%`** (569/600) [`95.50%`] | 102 |
 | **`S4-base`** | **`base.en`** | **ALL (40)** | **12,137.4** | **722.67s** | **316.84s** | **0.313s** | **`0.060`** | **`4.40m`** | **`7.58%`** | **`6.76%`** | **`3.5 / 2.1 / 2.0`** | **`91.92%` (1,103/1,200) [`92.92%`]** | **279** |
 
-#### 2. Cumulative 10-Segment Checkpoints (`10 → 20 → 30 → 40`, [`D:\Blank\ASR\s4_40video_ocw\checkpoints\`](file:///D:/Blank/ASR/s4_40video_ocw/checkpoints/checkpoint_40.md))
+#### 2. Cumulative 10-Segment Checkpoints (`10 → 20 → 30 → 40`, from off-repo `checkpoints/`)
 | Checkpoint | Strategy | Total Dur | ASR (s) | Est 60m | Mean WER (%) | Raw WER (%) | Tech KW Recall | Checkpoint File |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| `10/40` (5/5) | `S4-tiny` / **`S4-base`** | 3,041.8 s (`50.7m`) | `80.78s` / **`148.36s`** | `2.26m` / **`3.60m`** | `8.98%` / **`7.98%`** | `8.03%` / `7.00%` | `90.33%` / **`91.33%`** | [`checkpoint_10.md`](file:///D:/Blank/ASR/s4_40video_ocw/checkpoints/checkpoint_10.md) |
-| `20/40` (10/10) | `S4-tiny` / **`S4-base`** | 6,075.0 s (`101.3m`) | `164.62s` / **`294.72s`** | `2.38m` / **`3.67m`** | `8.40%` / **`7.40%`** | `7.55%` / `6.54%` | `91.50%` / **`92.17%`** | [`checkpoint_20.md`](file:///D:/Blank/ASR/s4_40video_ocw/checkpoints/checkpoint_20.md) |
-| `30/40` (15/15) | `S4-tiny` / **`S4-base`** | 9,102.0 s (`151.7m`) | `288.31s` / **`513.82s`** | `2.70m` / **`4.19m`** | `8.28%` / **`7.67%`** | `7.54%` / `6.93%` | `91.33%` / **`91.78%`** | [`checkpoint_30.md`](file:///D:/Blank/ASR/s4_40video_ocw/checkpoints/checkpoint_30.md) |
-| `40/40` (20/20) | `S4-tiny` / **`S4-base`** | 12,137.4 s (`202.3m`) | `420.97s` / **`722.67s`** | `2.91m` / **`4.40m`** | `8.36%` / **`7.58%`** | `7.49%` / `6.76%` | `91.25%` / **`91.92%`** | [`checkpoint_40.md`](file:///D:/Blank/ASR/s4_40video_ocw/checkpoints/checkpoint_40.md) |
+| `10/40` (5/5) | `S4-tiny` / **`S4-base`** | 3,041.8 s (`50.7m`) | `80.78s` / **`148.36s`** | `2.26m` / **`3.60m`** | `8.98%` / **`7.98%`** | `8.03%` / `7.00%` | `90.33%` / **`91.33%`** | `checkpoint_10.md` *(off-repo)* |
+| `20/40` (10/10) | `S4-tiny` / **`S4-base`** | 6,075.0 s (`101.3m`) | `164.62s` / **`294.72s`** | `2.38m` / **`3.67m`** | `8.40%` / **`7.40%`** | `7.55%` / `6.54%` | `91.50%` / **`92.17%`** | `checkpoint_20.md` *(off-repo)* |
+| `30/40` (15/15) | `S4-tiny` / **`S4-base`** | 9,102.0 s (`151.7m`) | `288.31s` / **`513.82s`** | `2.70m` / **`4.19m`** | `8.28%` / **`7.67%`** | `7.54%` / `6.93%` | `91.33%` / **`91.78%`** | `checkpoint_30.md` *(off-repo)* |
+| `40/40` (20/20) | `S4-tiny` / **`S4-base`** | 12,137.4 s (`202.3m`) | `420.97s` / **`722.67s`** | `2.91m` / **`4.40m`** | `8.36%` / **`7.58%`** | `7.49%` / `6.76%` | `91.25%` / **`91.92%`** | `checkpoint_40.md` *(off-repo)* |
 
 ![Phase 4C (1/2): Per-Course Mean WER Across 40 MIT OCW Lectures — S4-tiny vs. S4-base](./assets/asr_phase4c_ocw40_course_wer.png)
 
@@ -261,17 +264,17 @@ To validate `S4-tiny` vs. `S4-base` at `4×` scale without YouTube's `HTTP 429` 
    - **`S4-base` (50 videos):** **`37/50`** pairwise wins · **`7.21%`** Mean WER (`6.45%` raw) · **`92.40%`** KW Recall (`92.80%` raw) · **`4.75 min/hr`** est. CPU runtime (`RTF = 0.0624`).
    - **`S4-tiny` (50 videos):** `12/50` pairwise wins · `8.21%` Mean WER (`7.39%` raw) · `91.40%` KW Recall (`91.87%` raw) · `3.20 min/hr` est. CPU runtime (`RTF = 0.0365`).
 2. **Root Cause of Un-gated OCR Over-Patching Revealed at Scale:** Comparing raw vs. patched scores across `50` videos isolates two distinct behaviors of `PhoneticOCRCorrector`:
-   - *Beneficial low-confidence fixes:* On uncertain acoustic tokens, OCR recovery directly fixes domain vocabulary—e.g., [`MIT_60001_py_10_S4-base.json`](file:///D:/Blank/ASR/s4_40video_ocw/transcripts/MIT_60001_py_10_lecture_12_searching_and_sorti_S4-base.json) fixed `"faults"` (`prob=0.16` and `prob=0.721`) → `"False"` (`3.15% → 2.97%` WER), just as Phase 4B `CS231n_L1` jumped `+20.0 pp` keyword recall.
-   - *Harmful high-confidence overwrites:* When `prob` was already `≥ 0.90`, phonetic matching overwrote correct common English words with slide or noisy chalkboard words—e.g., [`MIT_6004_arch_05_S4-tiny.json`](file:///D:/Blank/ASR/s4_40video_ocw/transcripts/MIT_6004_arch_05_activation_records_and_stacks__S4-tiny.json) replaced `"call"` (`prob=0.94–0.996`) → `"callee"` and `"created"` (`prob=0.999`) → `"creates"` (`8.96% → 11.43%` WER), while chalkboard OCR triggered `102–103` spurious edits across the `20` `no_slide` lectures. Across the 40 OCW clips, un-gated patching raised Mean WER by `+0.82 pp` for `S4-base` (`6.76% → 7.58%`) and `+0.87 pp` for `S4-tiny` (`7.49% → 8.36%`).
+   - *Beneficial low-confidence fixes:* On uncertain acoustic tokens, OCR recovery directly fixes domain vocabulary—e.g., `MIT_60001_py_10_lecture_12_searching_and_sorti_S4-base.json` fixed `"faults"` (`prob=0.16` and `prob=0.721`) → `"False"` (`3.15% → 2.97%` WER), just as Phase 4B `CS231n_L1` jumped `+20.0 pp` keyword recall.
+   - *Harmful high-confidence overwrites:* When `prob` was already `≥ 0.90`, phonetic matching overwrote correct common English words with slide or noisy chalkboard words—e.g., `MIT_6004_arch_05_activation_records_and_stacks__S4-tiny.json` replaced `"call"` (`prob=0.94–0.996`) → `"callee"` and `"created"` (`prob=0.999`) → `"creates"` (`8.96% → 11.43%` WER), while chalkboard OCR triggered `102–103` spurious edits across the `20` `no_slide` lectures. Across the 40 OCW clips, un-gated patching raised Mean WER by `+0.82 pp` for `S4-base` (`6.76% → 7.58%`) and `+0.87 pp` for `S4-tiny` (`7.49% → 8.36%`).
 
 ---
 
 ## Final Engineering Conclusion & Handover Action
 
-We stop the ASR exploration at **`S4-base` (`base.en` + 480p `PP-OCRv6_small` post-ASR correction)**, backed by **50 real technical lecture segments (`253.01 min` / `4.22 hours`)** in addition to the Week 04–07 Earnings-21, ACL-6060, TED-LIUM, and SlideASR-Bench evaluations:
+We stop the ASR exploration at **`S4-base` (`base.en` + 480p `PP-OCRv6_small` post-ASR correction)**, backed by **50 real technical lecture segments (`253.01 min` / `4.22 hours`)** in addition to the Week 04–07 Earnings-21, ACL-6060, TED-LIUM, and SlideASR-Bench evaluations (`asr_benchmark.test_benchmark_helpers`: **8/8** unit tests passing):
 - **Engine & Model:** `faster-whisper` **`base.en`** (`CPU int8`, `beam_size=1`, `vad_filter=True`, `language="en"`).
 - **OCR Assistance:** **480p `PP-OCRv6_small` (`fast_text`)** with `dHash64` reuse + **post-ASR phonetic/edit-distance correction** (`PhoneticOCRCorrector`), avoiding Whisper `hotwords` due to their `2.3×` CPU slowdown.
-- **Recommended Production Guardrail (per [`docs/asr_handover.md`](./asr_handover.md) and Phase 4C findings):** Keep the raw `SpeechSegment` / `WordToken` transcript intact (`6.45%` raw WER across 50 videos) and store `S4-base` OCR patches as **additive, strictly confidence-gated (`prob < 0.80`) aliases/normalized terms** in the search index, capturing low-confidence technical term fixes without introducing high-confidence false substitutions into clean prose or noisy chalkboard runs. *(On `origin/final-report`, `backend/app/pipeline/ingestion/asr.py` still defaults to `small`; migrating the default to `base.en` + non-destructive `S4-base` patching completes integration.)*
+- **Recommended Production Guardrail (per [`docs/asr_handover.md`](./asr_handover.md) and Phase 4C findings):** Keep the raw `SpeechSegment` / `WordToken` transcript intact (`6.45%` raw WER across 50 videos) and store `S4-base` OCR patches as **additive, strictly confidence-gated (`prob < 0.80`) aliases/normalized terms** in the search index, capturing low-confidence technical term fixes without introducing high-confidence false substitutions into clean prose or noisy chalkboard runs. *(Note: in [`asr_benchmark/asr_pipeline.py`](../asr_benchmark/asr_pipeline.py), `PhoneticOCRCorrector` keeps `high_prob_cutoff=0.88` for benchmark reproducibility; on `main`, `backend/app/pipeline/ingestion/asr.py` recently moved from `small` to `distil-small.en`, while `orchestrator.py` still lacks confidence-gated `search_aliases`—see [`docs/asr_handover.md`](./asr_handover.md) §4.3 for the full convergence checklist.)*
 
 ---
 

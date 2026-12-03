@@ -2,20 +2,21 @@
 
 > **Course:** CS252 – Computational Thinking (AY 2026–2027)  
 > **Project:** Prompt-Guided Navigation in Lecture Videos (Group 05)  
-> **Component:** Module 2 — Automatic Speech Recognition (`lecture_stt` → `asr_benchmark` S4-base → `backend` ingestion)  
-> **Empirical Evidence Companion:** [`docs/asr_development_report.md`](./asr_development_report.md) · [`asr_benchmark/`](../asr_benchmark/asr_pipeline.py) · [`s4_40video_ocw/report.md`](file:///D:/Blank/ASR/s4_40video_ocw/report.md)
+> **Branch:** `Chart/Graph-Processor` (handover toward `main` at `ae79129`)  
+> **Component:** Module 2 — Automatic Speech Recognition (`lecture_stt` on `Reasearh_on_ASR` → `asr_benchmark` S4-base on this branch → `backend` ingestion on `main`)  
+> **Empirical Evidence Companion:** [`docs/asr_development_report.md`](./asr_development_report.md) · [`asr_benchmark/asr_pipeline.py`](../asr_benchmark/asr_pipeline.py) · [`asr_benchmark/run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py)
 
 ---
 
 ## Executive Summary
 
-Across Weeks 04–12, the ASR module evolved from a GPU-first standalone package (`lecture_stt` on branch `Reasearh_on_ASR`, defaulting to multilingual `large-v3-turbo`) into a CPU-feasible, slide-context-assisted **`S4-base`** architecture (`faster-whisper base.en CPU int8` + `480p PP-OCRv6_small` post-ASR correction), validated across **Earnings-21 (10.75h GPU)**, **ACL-6060 & TED-LIUM (50 CPU clips)**, **SlideASR-Bench (10 clips)**, **10 real YouTube lectures (50.72m)**, and **40 MIT OpenCourseWare lectures (202.29m)** saved under [`D:\Blank\ASR\s4_40video_ocw`](file:///D:/Blank/ASR/s4_40video_ocw/report.md).
+Across Weeks 04–12, the ASR module evolved from a GPU-first standalone package (`lecture_stt` on branch `Reasearh_on_ASR`, defaulting to multilingual `large-v3-turbo`) into a CPU-feasible, slide-context-assisted **`S4-base`** architecture (`faster-whisper base.en CPU int8` + `480p PP-OCRv6_small` post-ASR correction), validated across **Earnings-21 (10.75h GPU)**, **ACL-6060 & TED-LIUM (50 CPU clips)**, **SlideASR-Bench (10 clips)**, **10 real YouTube lectures (50.72m)**, and **40 MIT OpenCourseWare lectures (202.29m)** *(raw OCW clips/JSON archived off-repo; full metrics and milestone checkpoints in [`docs/asr_development_report.md`](./asr_development_report.md) §4.5)*.
 
-This handover translates those research results into the four Computational Thinking pillars needed for Phase 2 (Visual/Chart), Phase 3 (Synchronization & Indexing), and `backend/` production integration:
+This handover translates those research results into the four Computational Thinking pillars needed for Phase 2 (Visual/Chart), Phase 3 (Synchronization & Indexing), and `backend/` production integration on `main`:
 1. **Decomposition:** Reordering ingestion from *speech-first* to *cheap-slide-first* on CPU while keeping clean single-purpose stages.
-2. **Abstraction & Architecture:** Bridging `lecture_stt`, [`asr_benchmark`](../asr_benchmark/asr_pipeline.py), and `backend/app/pipeline/` (`origin/final-report`) through non-destructive JSON contracts.
+2. **Abstraction & Architecture:** Bridging `lecture_stt` (`Reasearh_on_ASR`), [`asr_benchmark`](../asr_benchmark/asr_pipeline.py) (runnable on this branch), and `backend/app/pipeline/` (`main` at `ae79129`) through non-destructive JSON contracts.
 3. **Pattern Recognition:** Carrying forward Week 07's core insights (`Patterns 1–3`) **appended with empirical findings from Phases 1–4C (`Patterns 4–7`)**.
-4. **CLI & Integration Design:** Upgrading `lecture-stt` v1 defaults (`large-v3-turbo`, auto-lang, beam 5, no OCR) to a CPU-safe, confidence-gated **`lecture-stt` v2 (`S4-base`)** CLI and matching `backend` defaults.
+4. **CLI & Integration Design:** Distinguishing what is **runnable today on `Chart/Graph-Processor`** (`asr_benchmark/` + `unittest`) from the **target `lecture-stt` v2 CLI specification** and the **`main` backend convergence checklist** (`distil-small.en` vs. `base.en` + confidence-gated `search_aliases`).
 
 ---
 
@@ -97,12 +98,12 @@ flowchart LR
     BE_ORCH --> INFRA
 ```
 
-| Layer | `lecture_stt` (`Reasearh_on_ASR`) | `asr_benchmark/` (`Chart/Graph-Processor`) | `backend` (`origin/final-report`) |
+| Layer | `lecture_stt` (`Reasearh_on_ASR`) | `asr_benchmark/` (`Chart/Graph-Processor`) | `backend` (`main` @ `ae79129`) |
 | :--- | :--- | :--- | :--- |
-| **Interface / CLI** | `lecture_stt/cli.py` (`build_parser`) | `run_benchmark.py`, `run_s4_10video_eval.py` | HTTP job router + `EffortLevel` (`hardware.py`) |
-| **Orchestrator** | `STTPipeline` (`pipeline/orchestrator.py`) | `run_phase_b_ocr()` → `run_phase_c_eval()` | `PipelineOrchestrator` (`orchestrator.py`) |
-| **ASR Engine** | `FasterWhisperEngine` (`engines/faster_whisper.py`) | [`CPUWhisperRunner`](../asr_benchmark/asr_pipeline.py#L309-L379) | `FasterWhisperASREngine` (`ingestion/asr.py`) |
-| **OCR & Sync** | *Not implemented* (Task 1.6 is a no-op strip) | [`CallmelucianOCRHelper`](../asr_benchmark/ocr_helper.py) + [`PhoneticOCRCorrector`](../asr_benchmark/asr_pipeline.py#L171-L306) | `PPStructureV3OCREngine` + `segment_words()` + `build_segment_index_text()` |
+| **Interface / CLI** | `lecture_stt/cli.py` (`build_parser`) | [`run_benchmark.py`](../asr_benchmark/run_benchmark.py), [`run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py) | HTTP job router + `EffortLevel` (`hardware.py`) |
+| **Orchestrator** | `STTPipeline` (`pipeline/orchestrator.py`) | `run_phase_b_ocr()` → `run_phase_c_s4()` | `PipelineOrchestrator` (`orchestrator.py`) |
+| **ASR Engine** | `FasterWhisperEngine` (`engines/faster_whisper.py`) | [`CPUWhisperRunner`](../asr_benchmark/asr_pipeline.py#L309-L379) | `FasterWhisperASREngine` (`ingestion/asr.py`: `distil-small.en` for EN, `condition_on_previous_text=False`) |
+| **OCR & Sync** | *Not implemented* (Task 1.6 is a no-op strip) | [`CallmelucianOCRHelper`](../asr_benchmark/ocr_helper.py) + [`PhoneticOCRCorrector`](../asr_benchmark/asr_pipeline.py#L171-L306) | `FastVisualSegmenter` (`segmenter.py`) + `PPStructureV3OCREngine` (`PP-OCRv6_tiny` 720p, `ocr.py`) + `segment_words()` + `build_segment_index_text()` |
 | **Schema Contract** | `SpeechSegment`, `WordToken`, `ValidationReport` | `WordItem`, `PatchRecord`, `VideoSlideSegment` | `SegmentRecord`, `TimedWordRecord`, `ASRResultRecord` |
 
 ### 2.3 Canonical Schema Extension (Preserving `v1.0` Compatibility)
@@ -155,21 +156,27 @@ Combining Week 07's structural observations (`Patterns 1–3`) with the empirica
 * **Pattern 4 — "Deletions mean broken audio prep; Substitutions mean missing vocabulary." (`Asymmetric Error Signature`)** *(Appended from Phase 2B & Phase 4A–4C)*
   * *Proof:* On un-tuned Earnings-21 (Phase 2B), **Deletions (`10.23%–12.48%`)** exceeded Substitutions (`4.62%–6.59%`). Once Silero VAD + `-l en` stabilized boundaries across our **50 lectures**, Deletions dropped to `1.92%` (`S4-base`), leaving **Substitutions as `47.4%` (`3.42%`) of all remaining errors** (`63%` on `SlideASR-Bench`). Once VAD/language are fixed, throwing larger acoustic models at jargon substitutions yields diminishing returns compared to slide vocabulary injection.
 * **Pattern 5 — "Don't interrupt a confident speaker just because a slide has a similar-sounding word." (`Mandatory prob < 0.80 Gate & Non-Destructive Aliases`)** *(Appended from Phase 4B + Phase 4C `n=50`)*
-  * *Proof:* [`PhoneticOCRCorrector`](../asr_benchmark/asr_pipeline.py#L179-L296) currently allows patching even above `high_prob_cutoff=0.88` (`ratio >= 84.0`). Inspecting all **342 patches** made by `S4-base` across 50 transcripts showed **`76.0%` (`260/342`) overwrote high-confidence tokens (`prob ≥ 0.80`)** — turning `"course"` (`0.999`) → `"Courses"`, `"images"` (`0.993`) → `"Image"`, `"call"` (`0.996`) → `"callee"`, which raised WER on **42/50** clips (`6.45%` raw → `7.21%` patched). Meanwhile, the `24.0%` (`82/342`) low-confidence matches (`prob < 0.80`) caught genuine misses like `"faults"` (`prob=0.160`) → `"False"`.
+  * *Proof:* [`PhoneticOCRCorrector`](../asr_benchmark/asr_pipeline.py#L179-L296) in the benchmark harness still defaults to `high_prob_cutoff=0.88` (`ratio >= 84.0`) for experiment comparability. Inspecting all **342 patches** made by `S4-base` across 50 transcripts showed **`76.0%` (`260/342`) overwrote high-confidence tokens (`prob ≥ 0.80`)** — turning `"course"` (`0.999`) → `"Courses"`, `"images"` (`0.993`) → `"Image"`, `"call"` (`0.996`) → `"callee"`, which raised WER on **42/50** clips (`6.45%` raw → `7.21%` patched). Meanwhile, the `24.0%` (`82/342`) low-confidence matches (`prob < 0.80`) caught genuine misses like `"faults"` (`prob=0.160`) → `"False"`. Production integration must enforce `prob < 0.80` and emit additive `search_aliases` instead of mutating transcripts.
 * **Pattern 6 — "When a prof paces in front of a chalkboard, the slides aren't changing — the prof is just blocking the camera." (`Skip OCR Patching on Chalkboard / Motion Cuts`)** *(Appended from Phase 4B + Phase 4C `Phase B`)*
-  * *Proof:* Across both lecture suites, **`no_slide` chalkboard talks triggered `3.6×` more `PySceneDetect` cuts** (`37.2` vs. `10.2` on YT10; `30.2` vs. `8.2` on OCW40) than typed slides — multiplying OCR time **`2.1×–4.85×`** (`10.79s` vs. `5.05s` OCW; `42.56s` vs. `8.77s` YT) and yielding messy chalk fragments (`"n-r"`, `"iullspace"`, `"DaSis"`) that produced `108` noise patches across the `25` `no_slide` videos. Phase 2 must stabilize lecturer-motion cuts and skip ASR lexical patching on chalkboard segments.
+  * *Proof:* Across both lecture suites, **`no_slide` chalkboard talks triggered `3.6×` more `PySceneDetect` cuts** (`37.2` vs. `10.2` on YT10; `30.2` vs. `8.2` on OCW40) than typed slides — multiplying OCR time **`2.1×–4.85×`** (`10.79s` vs. `5.05s` OCW; `42.56s` vs. `8.77s` YT) and yielding messy chalk fragments (`"n-r"`, `"iullspace"`, `"DaSis"`) that produced `108` noise patches across the `25` `no_slide` videos. *(On `main`, `FastVisualSegmenter` adds a `4×4` spatial grid MAD filter to suppress small corner/presenter motion; lexical OCR patching should still be skipped on noisy/high-cut chalkboard segments.)*
 * **Pattern 7 — "Nobody searches a lecture for `'Courses'` vs. `'course'` — they search for `'Karatsuba'` or `'False'`." (`Evaluate Retrieval & Term Recall, Not Raw WER Alone`)** *(Appended from Phase 4C → Phase 3 Transition)*
   * *Proof:* Unweighted WER penalizes cosmetic plural shifts equally with losing a core keyword. Moving forward into Phase 3 Search & Sync, ASR + OCR integration must be evaluated via **Technical Term Recall + Segment Navigation Recall@K / MRR** over `[slide_start, slide_end]` intervals.
 
 ---
 
-## 4. Architecture & CLI Design (`lecture-stt` v2 + `backend` Sync)
+## 4. Architecture & CLI Design (Runnable Tools + Target `lecture-stt` v2 + `main` Sync)
 
-### 4.1 Why the Old CLI (`v1`) Must Change
+### 4.1 What Runs Today on This Branch vs. Target `lecture-stt` v2 Spec
 
-Comparing the Week 05 `lecture-stt` CLI (`Reasearh_on_ASR:lecture_stt/src/lecture_stt/cli.py`), the CPU benchmark script [`run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py#L1040-L1052), and sibling module CLI conventions ([`chart_processor/cli.py`](../chart_processor/src/chart_processor/cli.py#L24-L115)) reveals four breaking gaps in `lecture-stt` v1:
+> [!IMPORTANT]
+> **Branch Reality Check for Teammates:**
+> - **Runnable today on `Chart/Graph-Processor`:** [`asr_benchmark/`](../asr_benchmark/asr_pipeline.py) (`python -m unittest asr_benchmark.test_benchmark_helpers -v` → **8/8 passing**, plus [`run_benchmark.py`](../asr_benchmark/run_benchmark.py) and [`run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py)).
+> - **Legacy `lecture-stt` v1 CLI:** Lives on branch `Reasearh_on_ASR` (`lecture_stt/src/lecture_stt/cli.py`), still defaulting to `--model large-v3-turbo`, `--language None`, `--beam-size 5`, and `--file`.
+> - **Section 4.2 below is the target `lecture-stt` v2 CLI specification** if the standalone CLI package is upgraded to match `S4-base` + [`chart-processor`](../chart_processor/src/chart_processor/cli.py#L24-L115).
 
-| Design Parameter | Legacy `lecture-stt` v1 (`Reasearh_on_ASR`) | Target **`lecture-stt` v2 (`S4-base`)** | Rationale from Phases 1–4C |
+Comparing the Week 05 `lecture-stt` v1 CLI (`Reasearh_on_ASR:lecture_stt/src/lecture_stt/cli.py`), the CPU benchmark script [`run_s4_10video_eval.py`](../asr_benchmark/run_s4_10video_eval.py#L1040-L1052), and sibling module CLI conventions ([`chart_processor/cli.py`](../chart_processor/src/chart_processor/cli.py#L24-L115)) reveals four breaking gaps in `lecture-stt` v1:
+
+| Design Parameter | Legacy `lecture-stt` v1 (`Reasearh_on_ASR`) | Target **`lecture-stt` v2 (`S4-base` Spec)** | Rationale from Phases 1–4C |
 | :--- | :--- | :--- | :--- |
 | **`--model` / `-m`** | `large-v3-turbo` (`800M`) | **`base.en`** (`74M`) | Beats `small` on accuracy/VRAM (`2×` fast GPU); avoids `tiny.en` collapses; CPU-feasible (`4.4–4.8m`/hr). |
 | **`--language` / `-l`** | `None` (Auto-detect) | **`en`** | Project is EN-only; skips lang-id overhead & foreign hallucinations. |
@@ -177,9 +184,15 @@ Comparing the Week 05 `lecture-stt` CLI (`Reasearh_on_ASR:lecture_stt/src/lectur
 | **`--beam-size`** | `5` | **`1`** | Greedy beam 1 is essential for CPU `batch=1` latency (`RTF ~0.060`). |
 | **Slide OCR Assist Flags** | *None* | **`--ocr-assist fast-text`** + **`--patch-mode aliases`** + **`--patch-max-prob 0.80`** | Operationalizes `S4-base` cleanly without `hotwords` (`2.3×` slowdown) or high-prob overwrites (`76%` bug). |
 
+```powershell
+# Runnable today on Chart/Graph-Processor (verified 8/8 unit tests + S4-base evaluation harness):
+python -m unittest asr_benchmark.test_benchmark_helpers -v
+python -m asr_benchmark.run_s4_10video_eval --per-category 5 --strategies S4-base --cpu-threads 4
+```
+
 ### 4.2 Target `lecture-stt` v2 CLI Specification
 
-Adopt clean subcommand / Typer-or-argparse symmetry matching [`chart_processor`](../chart_processor/src/chart_processor/cli.py) (`--input`/`-i` alias alongside legacy `--file`/`-f`, `--output`/`-o`, `--device`, `--gpu-cap`):
+To upgrade the standalone `lecture_stt` package cleanly with [`chart_processor`](../chart_processor/src/chart_processor/cli.py) symmetry (`--input`/`-i` alias alongside legacy `--file`/`-f`, `--output`/`-o`, `--device`, `--gpu-cap`):
 
 ```powershell
 lecture-stt -i <video_or_audio> [-o <output_dir>] [options]
@@ -229,16 +242,16 @@ lecture-stt -i sample.wav -o ./output -m mock --formats json
 
 ---
 
-### 4.3 `backend` (`origin/final-report`) Convergence Checklist
+### 4.3 `backend` (`main` @ `ae79129`) Convergence Checklist
 
-To complete handover into the production FastAPI pipeline (`origin/final-report`):
+Since `origin/final-report` merged, `main` (`ae79129`, PR #12) already moved off `small` (`244M`) to `distil-small.en` (`166M`) for English and upgraded CPU segmentation/OCR (`FastVisualSegmenter` + `PP-OCRv6_tiny` at 720p). However, `main` still does not include `S4-base` lexical OCR aliases, and `distil-small.en` has not yet been benchmarked against `base.en` (`74M`) on our 50-video CPU suite:
 
-| Target File (`origin/final-report`) | Current State Observed | Exact Handover Action |
+| Target File (`main` @ `ae79129`) | Current State Observed on `main` | Exact Handover Action |
 | :--- | :--- | :--- |
-| `backend/app/pipeline/ingestion/asr.py#L194` | Defaults `ASR_MODEL` env fallback to **`"small"`** | Change default `"small"` → **`"base.en"`**; retain `ASR_LANGUAGE="en"`, `ASR_BEAM_SIZE="1"`, `ASR_VAD_FILTER="1"`, and `cpu_threads` reload tracking. |
-| `backend/app/pipeline/ingestion/ocr.py` | Only exposes heavy `PPStructureV3OCREngine` | Add `fast_text` (`480p PP-OCRv6_small`) pre-pass option (or reuse Phase 1 segment keyframes at 480p before Stage 2 heavy structure/chart extraction). |
-| `backend/app/pipeline/orchestrator.py#L220-L244` | `build_segment_index_text()` reads raw `asr_text` without slide lexical repair | Add confidence-gated (`prob < 0.80`) [`PhoneticOCRCorrector`](../asr_benchmark/asr_pipeline.py#L171-L306) pass inside segment synchronization and append non-destructive `search_aliases` to `build_segment_index_text()`. |
-| `backend/tests/unit/test_asr_engine.py` | Unit tests cover baseline engine mocking & schema invariants | Port [`test_benchmark_helpers.py`](../asr_benchmark/test_benchmark_helpers.py) cases plus new tests asserting **`prob >= 0.80` never patches** and chalkboard high-cut skipping. |
+| `backend/app/pipeline/ingestion/asr.py` (`L102–L122`, `L215`, `L323`) | Defaults `ASR_MODEL` to **`"distil-small.en"`** (`166M`) when `ASR_LANGUAGE="en"` (else `"small"`), with `condition_on_previous_text=False` for `distil-*` models | Benchmark `distil-small.en` vs. **`base.en`** (`74M`) under `ASR_SHARE=0.4` CPU contention on our 50-video suite (or set `ASR_MODEL=base.en` if lighter RAM/RTF wins); retain `ASR_LANGUAGE="en"`, `ASR_BEAM_SIZE="1"`, `ASR_VAD_FILTER="1"`, and `cpu_threads` reload tracking. |
+| `backend/app/pipeline/ingestion/ocr.py` (`L168–L173`, `L294–L302`, `L1041`) | Uses `PP-StructureV3OCREngine` with `PP-OCRv6_tiny` on CPU, `OCR_MAX_SIDE=1280` (720p), and incremental diff OCR | Optionally add a `fast_text` (`480p PP-OCRv6_tiny/small` without layout/formula models) pre-pass before ASR, or reuse `PPStructureV3OCREngine`'s extracted slide tokens during final index assembly. |
+| `backend/app/pipeline/orchestrator.py` (`L272–L292`, `L314–L323`) | `segment_words()` assigns words by timestamp; `build_segment_index_text()` reads raw `asr_text` without slide lexical aliases | Run confidence-gated (`prob < 0.80`) [`PhoneticOCRCorrector`](../asr_benchmark/asr_pipeline.py#L171-L306) (skipping noisy/high-cut chalkboard intervals) and append non-destructive `search_aliases` inside `build_segment_index_text()`. |
+| `backend/tests/unit/test_asr_engine.py` | Unit tests cover mock invariants, `distil-small.en` default, and `condition_on_previous_text` | Keep existing tests; port [`test_benchmark_helpers.py`](../asr_benchmark/test_benchmark_helpers.py) cases plus assertions that **`prob >= 0.80` never patches**, raw transcript text stays intact, and chalkboard intervals skip patching. |
 
 ---
 
