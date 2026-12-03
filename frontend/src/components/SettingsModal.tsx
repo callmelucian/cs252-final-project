@@ -70,6 +70,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const selectedEffort = hardware?.effort_levels.find((l) => l.level === currentEffort);
   const mockStages = systemInfo?.pipeline.filter((st) => !st.real) ?? [];
 
+  // Until the server answers, offer every choice.
+  const aiProviders = systemInfo?.ai_providers ?? [
+    { id: 'gemini' as const, label: 'Gemini', available: true },
+    { id: 'claude' as const, label: 'Claude Haiku', available: true },
+    { id: 'none' as const, label: 'None', available: true },
+  ];
+  const selectedProvider = systemInfo?.ai_providers?.find((p) => p.id === draft.aiProvider);
+
   const handleSave = () => {
     onSavePreferences(draft, draftEffort);
     onClose();
@@ -211,6 +219,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <img src={settingsCheckSvg} width={16} height={16} alt="" />
                   )}
                 </button>
+              </div>
+
+              <div className="settings-option-card">
+                <div className="settings-option-text">
+                  <span className="settings-option-title">AI Model</span>
+                  <span className="settings-option-desc">
+                    {draft.aiProvider === 'none'
+                      ? 'No cloud model: text check for search, plain outline for study notes'
+                      : selectedProvider?.unavailable_reason
+                      ? `${selectedProvider.unavailable_reason}: this model cannot be used yet`
+                      : selectedProvider?.model
+                      ? `Slide images and text are sent to ${selectedProvider.model}`
+                      : 'Which model checks search results and writes study notes'}
+                  </span>
+                </div>
+                <div className="settings-select-wrap">
+                  <select
+                    className="settings-model-select"
+                    aria-label="AI model"
+                    value={draft.aiProvider}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        aiProvider: e.target.value as PipelinePreferences['aiProvider'],
+                      }))
+                    }
+                  >
+                    {aiProviders.map((p) => (
+                      <option key={p.id} value={p.id} disabled={!p.available}>
+                        {p.label}
+                        {p.available ? '' : ' (unavailable)'}
+                      </option>
+                    ))}
+                  </select>
+                  <img
+                    src={selectChevronSvg}
+                    width={16}
+                    height={16}
+                    className="settings-select-chevron"
+                    alt=""
+                  />
+                </div>
               </div>
 
               <div className="settings-option-card">

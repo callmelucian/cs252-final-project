@@ -11,6 +11,7 @@ an AI note).
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 import os
 import re
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from app.pipeline.base import BasePipelineStage
+from app.pipeline.retrieval.claude_verifier import claude_api_key, claude_model
 from app.pipeline.retrieval.verifier import FastVLMVerifier
 
 logger = logging.getLogger("app.pipeline.study_note")
@@ -265,6 +267,97 @@ class GeminiStudyNoteGenerator(BaseStudyNoteGenerator):
             return StudyNoteResult(markdown=strip_outer_fence(text), engine=model, ai_generated=True)
 
         return await self._fallback("every Gemini model failed: " + " | ".join(failures), notebook_name, moments)
+
+
+class ClaudeStudyNoteGenerator(BaseStudyNoteGenerator):
+    """
+    Study notes with Claude (Haiku by default), same prompt and keyframe limit as Gemini.
+    Failures give the outline with a warning; they never go to another cloud model.
+    Settings: ANTHROPIC_API_KEY, CLAUDE_MODEL, STUDY_NOTE_TIMEOUT_S, STUDY_NOTE_MAX_IMAGES.
+    """
+
+    MAX_TOKENS = 16000  # thinking counts toward this
+
+    def __init__(self, fallback: Optional[BaseStudyNoteGenerator] = None):
+        self.model = claude_model()
+        self.timeout_s = float(os.getenv("STUDY_NOTE_TIMEOUT_S", "90"))
+        self.max_images = max(0, int(os.getenv("STUDY_NOTE_MAX_IMAGES", "8")))
+        self.fallback = fallback or OutlineStudyNoteGenerator()
+
+    async def _fallback(self, why: str, notebook_name: str, moments: List[StudyNoteMoment]) -> StudyNoteResult:
+        logger.warning(f"[Study note] Falling back to an outline: {why}")
+        result = await self.fallback.process(notebook_name, moments)
+        result.warning = f"The AI study note could not be generated ({why}); this is an outline of the saved moments instead."
+        return result
+
+    async def _generate_once(self, api_key: str, content: list) -> str:
+        """One Claude call; returns the Markdown text (raises on any failure)."""
+        from anthropic import AsyncAnthropic
+
+        async with AsyncAnthropic(api_key=api_key, timeout=self.timeout_s, max_retries=0) as client:
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=self.model,
+                    max_tokens=self.MAX_TOKENS,
+                    messages=[{"role": "user", "content": content}],
+                ),
+                timeout=self.timeout_s,
+            )
+        if response.stop_reason != "end_turn":
+            raise RuntimeError(f"incomplete answer (stop_reason={response.stop_reason})")
+        text = "".join(block.text for block in response.content if block.type == "text").strip()
+        if not text:
+            raise RuntimeError("empty response")
+        return text
+
+    async def process(self, notebook_name: str, moments: List[StudyNoteMoment]) -> StudyNoteResult:
+        moments = list(moments)[:MAX_MOMENTS_IN_PROMPT]
+        key = claude_api_key()
+        if not key:
+            return await self._fallback("ANTHROPIC_API_KEY is not set on the server", notebook_name, moments)
+
+        content: list = []
+        image_numbers: List[int] = []
+        for k, m in enumerate(moments, start=1):
+            if len(image_numbers) >= self.max_images:
+                break
+            if m.keyframe_path is None:
+                continue
+            loaded = await asyncio.to_thread(FastVLMVerifier._load_image, m.keyframe_path)
+            if loaded is None:
+                continue
+            data, mime = loaded
+            content.append({"type": "text", "text": f"Slide image of moment {k}:"})
+            content.append({
+                "type": "image",
+                "source": {"type": "base64", "media_type": mime, "data": base64.standard_b64encode(data).decode()},
+            })
+            image_numbers.append(k)
+        content.append({"type": "text", "text": build_study_note_prompt(notebook_name, moments, image_numbers)})
+
+        try:
+            text = await self._generate_once(key, content)
+        except Exception as exc:
+            return await self._fallback(f"Claude failed: {type(exc).__name__}: {str(exc)[:160]}", notebook_name, moments)
+        return StudyNoteResult(markdown=strip_outer_fence(text), engine=self.model, ai_generated=True)
+
+
+class NoModelStudyNoteGenerator(OutlineStudyNoteGenerator):
+    """The user chose no AI model: the outline, saying so."""
+
+    async def process(self, notebook_name: str, moments: List[StudyNoteMoment]) -> StudyNoteResult:
+        result = await super().process(notebook_name, moments)
+        result.warning = "AI model is set to None, so this is an outline of the saved moments."
+        return result
+
+
+def study_note_generator_for(provider: Optional[str]) -> BaseStudyNoteGenerator:
+    """`provider` is the user's AI model choice; omitted or "gemini" is the default generator."""
+    if provider == "claude":
+        return ClaudeStudyNoteGenerator()
+    if provider == "none":
+        return NoModelStudyNoteGenerator()
+    return default_study_note_generator()
 
 
 def default_study_note_generator() -> BaseStudyNoteGenerator:

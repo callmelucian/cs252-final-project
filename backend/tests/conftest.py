@@ -26,6 +26,10 @@ for stage_flag in [
 ]:
     os.environ[stage_flag] = "0"
 
+# Empty (not unset) so the local .env cannot fill them in: tests never use a real cloud key.
+for key_name in ["GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_MODEL"]:
+    os.environ[key_name] = ""
+
 from fastapi.testclient import TestClient
 from main import app
 from app.pipeline.orchestrator import default_orchestrator, PipelineOrchestrator

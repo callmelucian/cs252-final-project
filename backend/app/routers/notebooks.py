@@ -1,3 +1,5 @@
+from typing import Literal, Optional
+
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
@@ -96,15 +98,19 @@ def remove_notebook_item(notebook_id: str, item_id: str, db: Session = Depends(g
     response_model=StudyNoteResponse,
     summary="Create Study Note",
     description=(
-        "Ask the AI (Gemini) for a Markdown study note built from the notebook's moments: their slide "
+        "Ask the AI (`ai_provider`: gemini by default, claude, or none for an outline) for a Markdown study note built from the notebook's moments: their slide "
         "text, lecturer speech and slide images. Replaces the previous note. Without a Gemini key, or "
         "when every model fails, the note is a model-free outline (`ai_generated: false`, `warning` says why)."
     ),
 )
-async def create_study_note(notebook_id: str, db: Session = Depends(get_db)):
+async def create_study_note(
+    notebook_id: str,
+    ai_provider: Optional[Literal["gemini", "claude", "none"]] = None,
+    db: Session = Depends(get_db),
+):
     # Looked up on the module so tests can swap the generator.
     return await NotebookService.create_study_note(
-        db=db, notebook_id=notebook_id, generator=study_note.default_study_note_generator()
+        db=db, notebook_id=notebook_id, generator=study_note.study_note_generator_for(ai_provider)
     )
 
 

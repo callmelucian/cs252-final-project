@@ -24,6 +24,8 @@ export interface VideoListProps {
   onSelectVideo: (video: VideoItem) => void;
   onToggleCheck: (video: VideoItem) => void;
   onToggleFolderCheck: (folderId: string | null) => void;
+  /** Drag-and-drop: move a lecture to another folder (null = Uncategorized). */
+  onMoveVideo?: (video: VideoItem, folderId: string | null) => void;
   onDeleteVideo: (video: VideoItem) => void;
   /** Open the re-index dialog (reprocess / rebuild index) for a lecture. */
   onReprocessVideo?: (video: VideoItem) => void;
@@ -110,6 +112,7 @@ export const VideoList: React.FC<VideoListProps> = ({
   onSelectVideo,
   onToggleCheck,
   onToggleFolderCheck,
+  onMoveVideo,
   onDeleteVideo,
   onReprocessVideo,
   onToggleSelectAll,
@@ -117,6 +120,10 @@ export const VideoList: React.FC<VideoListProps> = ({
 }) => {
   const [filterText, setFilterText] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
+  // Drag-and-drop between folders: the lecture being dragged and the folder under the pointer.
+  const [draggedVideoId, setDraggedVideoId] = useState<string | null>(null);
+  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
+  const draggedVideo = draggedVideoId ? videos.find((v) => v.id === draggedVideoId) ?? null : null;
 
   const readyVideos = useMemo(() => videos.filter(canSearch), [videos]);
   const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
@@ -133,7 +140,8 @@ export const VideoList: React.FC<VideoListProps> = ({
     }));
 
     const uncategorizedItems = videos.filter((v) => !v.corpusId || !folderIds.has(v.corpusId));
-    if (uncategorizedItems.length > 0 || groups.length === 0) {
+    // While dragging, show Uncategorized even when empty so a lecture can be dropped there.
+    if (uncategorizedItems.length > 0 || groups.length === 0 || draggedVideoId !== null) {
       groups.push({
         id: null,
         key: '__uncategorized__',
@@ -153,7 +161,12 @@ export const VideoList: React.FC<VideoListProps> = ({
         return { ...g, items: matchingItems };
       })
       .filter((g) => g.items.length > 0 || g.name.toLowerCase().includes(normalizedFilter));
-  }, [folders, videos, normalizedFilter]);
+  }, [folders, videos, normalizedFilter, draggedVideoId]);
+
+  const endDrag = () => {
+    setDraggedVideoId(null);
+    setDropTargetKey(null);
+  };
 
   const toggleFolderOpen = (key: string) => {
     setCollapsedFolders((prev) => ({
@@ -265,12 +278,34 @@ export const VideoList: React.FC<VideoListProps> = ({
               const readyInGroup = group.items.filter(canSearch);
               const folderChecked =
                 readyInGroup.length > 0 && readyInGroup.every((v) => v.selected);
+              // A folder accepts the dragged lecture unless the lecture is already in it.
+              const canDrop = !!draggedVideo && !group.items.some((v) => v.id === draggedVideo.id);
+              const isDropTarget = canDrop && dropTargetKey === group.key;
 
               return (
                 <div
                   key={group.key}
-                  className={`corpus-folder-card ${isOpen ? 'is-open' : ''}`}
+                  className={`corpus-folder-card ${isOpen ? 'is-open' : ''} ${
+                    isDropTarget ? 'is-drop-target' : ''
+                  }`}
                   data-node-id={`folder-${group.key}`}
+                  onDragOver={(e) => {
+                    if (!canDrop) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dropTargetKey !== group.key) setDropTargetKey(group.key);
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                      setDropTargetKey((k) => (k === group.key ? null : k));
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const video = draggedVideo;
+                    endDrag();
+                    if (video && canDrop) onMoveVideo?.(video, group.id);
+                  }}
                 >
                   <div
                     className="corpus-folder-header"
@@ -327,8 +362,18 @@ export const VideoList: React.FC<VideoListProps> = ({
                               key={video.id}
                               className={`sidebar-lecture-item ${video.selected ? 'is-selected' : ''} ${
                                 isActive ? 'is-active' : ''
-                              } ${isProcessing ? 'is-processing' : ''} ${isFailed ? 'is-failed' : ''}`}
+                              } ${isProcessing ? 'is-processing' : ''} ${isFailed ? 'is-failed' : ''} ${
+                                draggedVideoId === video.id ? 'is-dragging' : ''
+                              }`}
                               onClick={() => onSelectVideo(video)}
+                              draggable={!!onMoveVideo}
+                              title={onMoveVideo ? 'Drag to another folder to move it' : undefined}
+                              onDragStart={(e) => {
+                                e.dataTransfer.effectAllowed = 'move';
+                                e.dataTransfer.setData('text/plain', video.title);
+                                setDraggedVideoId(video.id);
+                              }}
+                              onDragEnd={endDrag}
                             >
                               <div className="lecture-item-left">
                                 <div className="lecture-item-icon-box">

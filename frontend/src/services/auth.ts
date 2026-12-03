@@ -13,6 +13,7 @@ export const DEFAULT_MOCK_USER: UserProfile = {
 
 export const DEFAULT_PIPELINE_PREFERENCES: PipelinePreferences = {
   enableVerification: true,
+  aiProvider: 'gemini',
   maxResults: 10,
 };
 
@@ -106,6 +107,9 @@ export const mockAuthService = {
           typeof stored.enableVerification === 'boolean'
             ? stored.enableVerification
             : DEFAULT_PIPELINE_PREFERENCES.enableVerification,
+        aiProvider: ['gemini', 'claude', 'none'].includes(stored.aiProvider as string)
+          ? (stored.aiProvider as PipelinePreferences['aiProvider'])
+          : DEFAULT_PIPELINE_PREFERENCES.aiProvider,
         maxResults: MAX_RESULTS_CHOICES.includes(stored.maxResults as PipelinePreferences['maxResults'])
           ? (stored.maxResults as PipelinePreferences['maxResults'])
           : DEFAULT_PIPELINE_PREFERENCES.maxResults,

@@ -467,7 +467,8 @@ Users choose how much of the machine an ingestion job may use. Each level is a p
 
 What the server runs and holds; the UI's *Settings* modal, upload limit text and sidebar storage bar
 read it. `pipeline` is read from the live pipeline instances, so `real: false` means that stage runs
-the lightweight mock engine (`USE_REAL_*=0`).
+the lightweight mock engine (`USE_REAL_*=0`). `ai_providers` lists the choices for the search
+field `ai_provider`, each `{id, label, available, model, unavailable_reason}`.
 
 ```json
 {
@@ -593,7 +594,8 @@ Query one video, several videos, or a corpus using natural language.
 | `target.ids` | String[] | For `videos` | Non-empty list of video IDs. Unknown IDs are skipped. |
 | `max_results` | Integer | No | Max number of hits to return (default: `5`, max: `20`). |
 | `min_confidence` | Float | No | Minimum confidence threshold from `0.0` to `1.0` (default: `0.40`). |
-| `enable_vlm_verification`| Boolean | No | Verify ranked candidates with the Gemini verifier (default: `true`). |
+| `enable_vlm_verification`| Boolean | No | Verify ranked candidates with the AI verifier (default: `true`). |
+| `ai_provider` | String | No | `"gemini"`, `"claude"` or `"none"` (local text check, nothing sent to a cloud model). Omitted: the server's configured verifier. Cloud models need `USE_REAL_VERIFIER=1`. A failed Claude check falls back to the local one and adds a `warnings` entry. |
 
 A missing `id`/`ids` for the chosen type is a `422` validation error. If no target video exists, the
 response is `200` with no hits.
@@ -687,7 +689,7 @@ them into an AI-written Markdown study note. Notebook ids start with `nb_`, item
 | `DELETE` | `/notebooks/{notebook_id}` | | `204`; deletes its moments and note, never videos |
 | `POST` | `/notebooks/{notebook_id}/items` | see below | `201` moment |
 | `DELETE` | `/notebooks/{notebook_id}/items/{item_id}` | | `204` |
-| `POST` | `/notebooks/{notebook_id}/study-note` | | study note (generates and stores it, replacing the previous one) |
+| `POST` | `/notebooks/{notebook_id}/study-note` | | study note (generates and stores it, replacing the previous one); optional query `ai_provider=gemini\|claude\|none` |
 | `GET` | `/notebooks/{notebook_id}/study-note` | | the stored study note |
 
 **Notebook**: `notebook_id`, `name`, `description`, `item_count`, `created_at`, `updated_at`,
