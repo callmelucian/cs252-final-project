@@ -54,6 +54,7 @@ from app.pipeline.retrieval.intent_parser import BaseIntentParser, DefaultIntent
 from app.pipeline.retrieval.retrievers import LexicalSearchEngine, DenseVectorSearchEngine
 from app.pipeline.retrieval.ranker import BaseScoreFusionRanker, ReciprocalRankFusionRanker
 from app.pipeline.retrieval.claude_verifier import ClaudeVerifier
+from app.pipeline.retrieval.hf_reranker import HuggingFaceRerankVerifier
 from app.pipeline.retrieval.providers import select_verifier
 from app.pipeline.retrieval.verifier import BaseVLMVerifier, DefaultVLMVerifier, VerificationItem
 from app.schemas.pipeline import VLMVerificationRecord
@@ -1403,7 +1404,7 @@ class PipelineOrchestrator:
                 )
                 for i in to_verify
             ]
-            if isinstance(verifier, ClaudeVerifier):
+            if isinstance(verifier, (ClaudeVerifier, HuggingFaceRerankVerifier)):
                 results, warning = await verifier.verify_with_warning(items, req.query)
                 if warning and warnings is not None and warning not in warnings:
                     warnings.append(warning)

@@ -98,14 +98,14 @@ def remove_notebook_item(notebook_id: str, item_id: str, db: Session = Depends(g
     response_model=StudyNoteResponse,
     summary="Create Study Note",
     description=(
-        "Ask the AI (`ai_provider`: gemini by default, claude, or none for an outline) for a Markdown study note built from the notebook's moments: their slide "
+        "Ask the AI (`ai_provider`: gemini by default, claude, or none or hf_local for an outline) for a Markdown study note built from the notebook's moments: their slide "
         "text, lecturer speech and slide images. Replaces the previous note. Without a Gemini key, or "
         "when every model fails, the note is a model-free outline (`ai_generated: false`, `warning` says why)."
     ),
 )
 async def create_study_note(
     notebook_id: str,
-    ai_provider: Optional[Literal["gemini", "claude", "none"]] = None,
+    ai_provider: Optional[Literal["gemini", "claude", "hf_local", "none"]] = None,
     db: Session = Depends(get_db),
 ):
     # Looked up on the module so tests can swap the generator.

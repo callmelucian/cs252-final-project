@@ -343,11 +343,18 @@ class ClaudeStudyNoteGenerator(BaseStudyNoteGenerator):
 
 
 class NoModelStudyNoteGenerator(OutlineStudyNoteGenerator):
-    """The user chose no AI model: the outline, saying so."""
+    """The user chose no text-writing AI model: the outline, saying so."""
+
+    def __init__(self, choice_label: str = "None"):
+        self.choice_label = choice_label
 
     async def process(self, notebook_name: str, moments: List[StudyNoteMoment]) -> StudyNoteResult:
         result = await super().process(notebook_name, moments)
-        result.warning = "AI model is set to None, so this is an outline of the saved moments."
+        if self.choice_label == "None":
+            result.warning = "AI model is set to None, so this is an outline of the saved moments."
+        else:
+            result.warning = (f"AI model is set to {self.choice_label}, which only checks search results "
+                              "and cannot write notes, so this is an outline of the saved moments.")
         return result
 
 
@@ -357,6 +364,8 @@ def study_note_generator_for(provider: Optional[str]) -> BaseStudyNoteGenerator:
         return ClaudeStudyNoteGenerator()
     if provider == "none":
         return NoModelStudyNoteGenerator()
+    if provider == "hf_local":
+        return NoModelStudyNoteGenerator("Local (Hugging Face)")
     return default_study_note_generator()
 
 
