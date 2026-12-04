@@ -160,7 +160,7 @@ export interface BackendPipelineStageInfo {
 }
 
 export interface BackendAIProviderInfo {
-  id: 'gemini' | 'claude' | 'none';
+  id: 'gemini' | 'claude' | 'hf_local' | 'none';
   label: string;
   available: boolean;
   model?: string | null;
@@ -348,7 +348,7 @@ export const notebookApi = {
   // One AI request per call (the server refuses a second one for the same notebook while it runs).
   async createStudyNote(
     notebookId: string,
-    aiProvider?: 'gemini' | 'claude' | 'none'
+    aiProvider?: 'gemini' | 'claude' | 'hf_local' | 'none'
   ): Promise<BackendStudyNote> {
     const res = await apiClient.post<BackendStudyNote>(
       `/notebooks/${encodeURIComponent(notebookId)}/study-note`,
@@ -517,7 +517,7 @@ export const videoApi = {
     maxResults: number = 5,
     minConfidence: number = 0.4,
     enableVerification: boolean = true,
-    aiProvider?: 'gemini' | 'claude' | 'none'
+    aiProvider?: 'gemini' | 'claude' | 'hf_local' | 'none'
   ): Promise<BackendSearchResponse> {
     const res = await apiClient.post<BackendSearchResponse>(
       '/search',
