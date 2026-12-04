@@ -166,12 +166,22 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-8px) scale(0.95);
+  transition: opacity 0.18s ease, transform 0.18s ease, background 0.15s ease;
 }
 
-.sidebar-expand-fab:hover {
+.sidebar-expand-fab.is-visible,
+.sidebar-expand-fab:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0) scale(1);
+}
+
+.sidebar-expand-fab.is-visible:hover {
   background: #2e2e32;
-  transform: scale(1.04);
+  transform: translateX(0) scale(1.04);
 }
 
 .left-sidebar {

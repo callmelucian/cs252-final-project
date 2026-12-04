@@ -177,6 +177,7 @@ export interface BackendSystemInfo {
   storage: {
     videos: number;
     used_bytes: number;
+    quota_bytes?: number;
     disk_free_bytes?: number | null;
     disk_total_bytes?: number | null;
   };

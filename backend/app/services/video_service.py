@@ -35,16 +35,27 @@ logger = logging.getLogger("app.services.video_service")
 ALLOWED_VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".webm")
 # Default upload cap: 1 GiB, matching nginx's client_max_body_size in frontend/nginx.conf.
 DEFAULT_MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
+# Default soft app storage quota: 5 GiB across uploaded videos, keyframes, and indices.
+DEFAULT_STORAGE_QUOTA_BYTES = 5 * 1024 * 1024 * 1024
 UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+def _positive_int_env(name: str, default: int) -> int:
+    try:
+        value = int(os.getenv(name, default))
+    except ValueError:
+        return default
+    return value if value > 0 else default
 
 
 def max_upload_bytes() -> int:
     """MAX_UPLOAD_BYTES env override (bytes); invalid or non-positive values use the default."""
-    try:
-        value = int(os.getenv("MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES))
-    except ValueError:
-        return DEFAULT_MAX_UPLOAD_BYTES
-    return value if value > 0 else DEFAULT_MAX_UPLOAD_BYTES
+    return _positive_int_env("MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES)
+
+
+def storage_quota_bytes() -> int:
+    """STORAGE_QUOTA_BYTES env override (bytes); invalid or non-positive values use the default."""
+    return _positive_int_env("STORAGE_QUOTA_BYTES", DEFAULT_STORAGE_QUOTA_BYTES)
 
 
 async def _save_upload(file: UploadFile, dest: Path, limit: int) -> int:

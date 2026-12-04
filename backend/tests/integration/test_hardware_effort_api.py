@@ -123,3 +123,14 @@ def test_system_info_reports_pipeline_limits_and_storage(client):
     assert stages["asr"]["real"] is False and stages["asr"]["engine"].startswith("Mock")
     assert info["storage"]["videos"] >= 1
     assert info["storage"]["used_bytes"] >= 10
+    assert info["storage"]["quota_bytes"] == 5 * 1024 * 1024 * 1024
+
+
+def test_system_info_respects_storage_quota_env_override(client, monkeypatch):
+    monkeypatch.setenv("STORAGE_QUOTA_BYTES", str(2 * 1024 * 1024 * 1024))
+    info = client.get("/api/v1/system/info").json()
+    assert info["storage"]["quota_bytes"] == 2 * 1024 * 1024 * 1024
+
+    monkeypatch.setenv("STORAGE_QUOTA_BYTES", "invalid")
+    info_fallback = client.get("/api/v1/system/info").json()
+    assert info_fallback["storage"]["quota_bytes"] == 5 * 1024 * 1024 * 1024

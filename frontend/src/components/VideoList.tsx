@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 import type { CorpusFolder, StageProgress, VideoItem } from '../types';
 import { isSearchable, isServerVideo } from '../types';
@@ -51,6 +51,7 @@ const STAGE_ICONS: Record<StageProgress['status'], string> = {
 };
 
 const MODALITY_NAMES: Record<string, string> = { visual: 'slide images', asr: 'speech', ocr: 'slide text' };
+const LEFT_EDGE_TRIGGER_PX = 64;
 
 function stageAmount(st: StageProgress): string {
   if (st.status !== 'running') return '';
@@ -123,7 +124,30 @@ export const VideoList: React.FC<VideoListProps> = ({
   // Drag-and-drop between folders: the lecture being dragged and the folder under the pointer.
   const [draggedVideoId, setDraggedVideoId] = useState<string | null>(null);
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
+  const [isNearLeftEdge, setIsNearLeftEdge] = useState(false);
   const draggedVideo = draggedVideoId ? videos.find((v) => v.id === draggedVideoId) ?? null : null;
+
+  useEffect(() => {
+    if (!isCollapsed || !onToggleCollapse) {
+      setIsNearLeftEdge(false);
+      return;
+    }
+
+    const handleMouseMove = (e: MouseEvent) => {
+      setIsNearLeftEdge(e.clientX <= LEFT_EDGE_TRIGGER_PX);
+    };
+
+    const handleMouseLeave = () => {
+      setIsNearLeftEdge(false);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseleave', handleMouseLeave);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseleave', handleMouseLeave);
+    };
+  }, [isCollapsed, onToggleCollapse]);
 
   const readyVideos = useMemo(() => videos.filter(canSearch), [videos]);
   const allSelected = readyVideos.length > 0 && readyVideos.every((v) => v.selected);
@@ -175,10 +199,11 @@ export const VideoList: React.FC<VideoListProps> = ({
     }));
   };
 
-  // Share of the server disk in use (bar), and what the lectures themselves take (label).
-  const diskTotal = storage?.disk_total_bytes ?? 0;
-  const diskFree = storage?.disk_free_bytes ?? 0;
-  const capacityPct = diskTotal > 0 ? Math.min(100, Math.round(((diskTotal - diskFree) / diskTotal) * 100)) : 0;
+  // Lecture storage used against the server's configured soft app quota.
+  const quotaBytes = storage?.quota_bytes ?? 0;
+  const usedBytes = storage?.used_bytes ?? 0;
+  const quotaFree = quotaBytes > 0 ? Math.max(0, quotaBytes - usedBytes) : 0;
+  const capacityPct = quotaBytes > 0 ? Math.min(100, Math.round((usedBytes / quotaBytes) * 100)) : 0;
   const lectureCount = videos.filter((v) => !v.isLocalOnly).length;
 
   return (
@@ -186,7 +211,7 @@ export const VideoList: React.FC<VideoListProps> = ({
       {isCollapsed && onToggleCollapse && (
         <button
           type="button"
-          className="sidebar-expand-fab"
+          className={`sidebar-expand-fab ${isNearLeftEdge ? 'is-visible' : ''}`}
           title="Expand sidebar"
           aria-label="Expand sidebar"
           onClick={onToggleCollapse}
@@ -517,13 +542,17 @@ export const VideoList: React.FC<VideoListProps> = ({
             <span className="capacity-label">Storage</span>
             <span
               className="capacity-value"
-              title={diskTotal > 0 ? `${formatBytes(diskFree)} free of ${formatBytes(diskTotal)} on the server disk` : undefined}
+              title={quotaBytes > 0 ? `${formatBytes(quotaFree)} free of ${formatBytes(quotaBytes)} app quota` : undefined}
             >
               {lectureCount} {lectureCount === 1 ? 'lecture' : 'lectures'}
-              {storage ? ` · ${formatBytes(storage.used_bytes)}` : ''}
+              {storage
+                ? quotaBytes > 0
+                  ? ` · ${formatBytes(usedBytes)} / ${formatBytes(quotaBytes)}`
+                  : ` · ${formatBytes(usedBytes)}`
+                : ''}
             </span>
           </div>
-          <div className="capacity-track" title={diskTotal > 0 ? `Server disk ${capacityPct}% used` : undefined}>
+          <div className="capacity-track" title={quotaBytes > 0 ? `App quota ${capacityPct}% used` : undefined}>
             <div className="capacity-fill" style={{ width: `${capacityPct}%` }} />
           </div>
         </div>

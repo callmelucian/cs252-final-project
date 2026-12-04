@@ -67,6 +67,7 @@ class PipelineStageInfo(BaseModel):
 class StorageInfo(BaseModel):
     videos: int
     used_bytes: int  # uploads + keyframes + indices
+    quota_bytes: int
     disk_free_bytes: Optional[int] = None
     disk_total_bytes: Optional[int] = None
 
@@ -182,7 +183,7 @@ def _ai_providers() -> List[AIProviderInfo]:
     ),
 )
 def get_system_info(db: Session = Depends(get_db)):
-    from app.services.video_service import ALLOWED_VIDEO_EXTENSIONS, max_upload_bytes
+    from app.services.video_service import ALLOWED_VIDEO_EXTENSIONS, max_upload_bytes, storage_quota_bytes
 
     used = sum(_dir_size(d) for d in (UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR))
     try:
@@ -200,6 +201,7 @@ def get_system_info(db: Session = Depends(get_db)):
         storage=StorageInfo(
             videos=db.query(VideoModel.id).count(),
             used_bytes=used,
+            quota_bytes=storage_quota_bytes(),
             disk_free_bytes=free,
             disk_total_bytes=total,
         ),

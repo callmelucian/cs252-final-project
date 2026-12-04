@@ -61,9 +61,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const storage = systemInfo?.storage;
-  const diskTotal = storage?.disk_total_bytes ?? 0;
-  const diskFree = storage?.disk_free_bytes ?? 0;
-  const diskUsedPct = diskTotal > 0 ? Math.round(((diskTotal - diskFree) / diskTotal) * 100) : 0;
+  const quotaBytes = storage?.quota_bytes ?? 0;
+  const usedBytes = storage?.used_bytes ?? 0;
+  const quotaFree = quotaBytes > 0 ? Math.max(0, quotaBytes - usedBytes) : 0;
+  const quotaUsedPct = quotaBytes > 0 ? Math.min(100, Math.round((usedBytes / quotaBytes) * 100)) : 0;
   const lectureCount = storage?.videos ?? videos.filter((v) => !v.isLocalOnly).length;
 
   const currentEffort = draftEffort ?? hardware?.default_effort ?? null;
@@ -173,21 +174,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </span>
                 <span className="settings-quota-value">
                   {storage
-                    ? diskTotal > 0
-                      ? `${formatBytes(diskFree)} free of ${formatBytes(diskTotal)}`
-                      : 'Disk size unknown'
+                    ? quotaBytes > 0
+                      ? `${formatBytes(quotaFree)} free of ${formatBytes(quotaBytes)}`
+                      : 'Quota not configured'
                     : 'Server unreachable'}
                 </span>
               </div>
               <div
                 className="settings-quota-track"
                 role="progressbar"
-                aria-label="Server disk used"
-                aria-valuenow={diskUsedPct}
+                aria-label="App storage quota used"
+                aria-valuenow={quotaUsedPct}
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
-                <div className="settings-quota-fill" style={{ width: `${diskUsedPct}%` }} />
+                <div className="settings-quota-fill" style={{ width: `${quotaUsedPct}%` }} />
               </div>
             </div>
           </div>
