@@ -164,7 +164,8 @@ def print_report(results: List[QueryResult], summary: Dict[str, Any]) -> None:
     print(f"latency mean {secs(summary['mean_latency_s'])}   median {secs(summary['median_latency_s'])}")
 
 
-def make_inprocess_search(max_results: int, min_confidence: Optional[float], vlm: bool) -> SearchFn:
+def make_inprocess_search(max_results: int, min_confidence: Optional[float], vlm: bool,
+                          ai_provider: Optional[str] = None) -> SearchFn:
     from app.core.database import SessionLocal
     from app.pipeline.orchestrator import default_orchestrator
     from app.schemas.search import SearchRequest, SearchTarget
@@ -174,6 +175,8 @@ def make_inprocess_search(max_results: int, min_confidence: Optional[float], vlm
                                       max_results=max_results, enable_vlm_verification=vlm)
         if min_confidence is not None:
             kwargs["min_confidence"] = min_confidence
+        if ai_provider is not None:
+            kwargs["ai_provider"] = ai_provider
         db = SessionLocal()
         try:
             resp = asyncio.run(default_orchestrator.execute_search(db=db, req=SearchRequest(**kwargs)))
@@ -184,7 +187,8 @@ def make_inprocess_search(max_results: int, min_confidence: Optional[float], vlm
     return _search
 
 
-def make_api_search(base_url: str, max_results: int, min_confidence: Optional[float], vlm: bool) -> SearchFn:
+def make_api_search(base_url: str, max_results: int, min_confidence: Optional[float], vlm: bool,
+                    ai_provider: Optional[str] = None) -> SearchFn:
     import httpx
 
     url = base_url.rstrip("/") + "/api/v1/search"
@@ -194,6 +198,8 @@ def make_api_search(base_url: str, max_results: int, min_confidence: Optional[fl
                                 "max_results": max_results, "enable_vlm_verification": vlm}
         if min_confidence is not None:
             body["min_confidence"] = min_confidence
+        if ai_provider is not None:
+            body["ai_provider"] = ai_provider
         r = httpx.post(url, json=body, timeout=120.0)
         r.raise_for_status()
         return r.json().get("hits", [])
@@ -226,13 +232,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--min-confidence", type=float, default=None, help="Default: the API default")
     parser.add_argument("--no-vlm", action="store_true", help="Disable the Gemini/VLM verifier")
+    parser.add_argument("--ai-provider", choices=["gemini", "claude", "hf_local", "none"],
+                        help="Verifier to use for each search (default: the server's own)")
     parser.add_argument("--json-out", type=Path, help="Write per-query results + summary here")
     args = parser.parse_args(argv)
 
     entries = load_queries(args.queries)
     vlm = not args.no_vlm
     if args.api:
-        search_fn = make_api_search(args.api, args.max_results, args.min_confidence, vlm)
+        search_fn = make_api_search(args.api, args.max_results, args.min_confidence, vlm, args.ai_provider)
     else:
         from dotenv import load_dotenv
 
@@ -243,7 +251,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         Base.metadata.create_all(bind=engine)  # same startup schema setup as main.py
         run_schema_migrations(engine)
         resolve_titles(entries)
-        search_fn = make_inprocess_search(args.max_results, args.min_confidence, vlm)
+        search_fn = make_inprocess_search(args.max_results, args.min_confidence, vlm, args.ai_provider)
 
     results = run_eval(entries, search_fn, default_video_id=args.video_id)
     summary = summarize(results)
