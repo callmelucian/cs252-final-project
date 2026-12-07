@@ -24,6 +24,8 @@ export interface VideoSearchLayoutProps {
   isSearching?: boolean;
   onSearch: (query: string) => void;
   onSelectResult: (hit: SearchHitItem) => void;
+  outlineButton?: React.ReactNode;
+  onReviewChapter?: (hit: SearchHitItem) => void;
   /** Notebooks offered by each result's "Add to notebook" menu; omit to hide the menu. */
   notebooks?: NotebookSummary[];
   /** momentKey(video, segment) -> ids of the notebooks that already hold that moment. */
@@ -97,6 +99,8 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
   isSearching = false,
   onSearch,
   onSelectResult,
+  outlineButton,
+  onReviewChapter,
   notebooks = [],
   savedMoments,
   onAddToNotebook,
@@ -212,16 +216,19 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            className="sort-dropdown-btn"
-            data-node-id="176:838"
-            onClick={cycleSortMode}
-            title="Change result sort order"
-          >
-            <span>{SORT_LABELS[sortMode]}</span>
-            <ArrowUpDown size={14} strokeWidth={2} aria-hidden="true" />
-          </button>
+          <div className="outline-toolbar-actions">
+            <button
+              type="button"
+              className="sort-dropdown-btn"
+              data-node-id="176:838"
+              onClick={cycleSortMode}
+              title="Change result sort order"
+            >
+              <span>{SORT_LABELS[sortMode]}</span>
+              <ArrowUpDown size={14} strokeWidth={2} aria-hidden="true" />
+            </button>
+            {outlineButton}
+          </div>
         </div>
       </div>
 
@@ -367,6 +374,14 @@ export const VideoSearchLayout: React.FC<VideoSearchLayoutProps> = ({
                     </div>
 
                     <div className="discovery-card-actions">
+                      {onReviewChapter && (
+                        <button type="button" className="new-folder-btn outline-toggle" onClick={(e) => {
+                          e.stopPropagation();
+                          onReviewChapter(hit);
+                        }}>
+                          Review chapter
+                        </button>
+                      )}
                       {onAddToNotebook && onCreateNotebookAndAdd && (
                         <AddToNotebookMenu
                           notebooks={notebooks}

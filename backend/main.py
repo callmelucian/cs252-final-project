@@ -12,6 +12,7 @@ load_dotenv()
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import videos, corpora, jobs, search, media, metadata, system, notebooks
+from app.lecture_outline.router import router as lecture_outline_router
 from app.core.database import Base, engine, run_schema_migrations
 from app.core.logging_config import setup_logging
 import app.models  # Ensure models are loaded for table creation
@@ -106,6 +107,7 @@ app.include_router(media.router, prefix="/api/v1")
 app.include_router(metadata.router, prefix="/api/v1")
 app.include_router(system.router, prefix="/api/v1")
 app.include_router(notebooks.router, prefix="/api/v1")
+app.include_router(lecture_outline_router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():

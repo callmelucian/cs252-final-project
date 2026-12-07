@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { PanelRightOpen, PanelRightClose, Maximize, Minimize, FastForward, Gauge } from 'lucide-react';
 import type { VideoItem, TimestampEntry } from '../types';
+import { LectureOutline, OutlineToggle } from './lecture-outline/LectureOutline';
 import arrowLeftSvg from '../assets/arrow-left.svg';
 import playBadgeSvg from '../assets/play-badge.svg';
 import playControlSvg from '../assets/play-control.svg';
@@ -14,6 +15,9 @@ export interface VideoPreviewProps {
   /** Search hits in this video when opened from a search result, else null/undefined. */
   matchedEntries?: TimestampEntry[] | null;
   initialSeekSeconds?: number;
+  canOpenOutline?: boolean;
+  canEditOutline?: boolean;
+  renderOutlineNotebookMenu?: React.ComponentProps<typeof LectureOutline>['renderSaveMoment'];
   onBack: () => void;
   onToast: (msg: string) => void;
 }
@@ -43,6 +47,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   video,
   matchedEntries,
   initialSeekSeconds = 0,
+  canOpenOutline = false,
+  canEditOutline = false,
+  renderOutlineNotebookMenu,
   onBack,
   onToast,
 }) => {
@@ -76,6 +83,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
   const [videoSrc, setVideoSrc] = useState<string>('');
   const [isContentOpen, setIsContentOpen] = useState<boolean>(false);
+  const [outlineTime, setOutlineTime] = useState<number | null>(null);
   const [areControlsVisible, setAreControlsVisible] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isDraggingScrubber, setIsDraggingScrubber] = useState<boolean>(false);
@@ -526,7 +534,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     }
   };
 
-  const handleCardClick = (entryId: string, secs: number, ts: string) => {
+  const handleCardClick = (entryId: string | null, secs: number, ts: string) => {
     seekTo(secs);
     setActiveEntryId(entryId);
     if (videoRef.current && videoSrc) {
@@ -673,10 +681,14 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
         <h1 className="preview-title" data-node-id="35:7">
           Video Preview
         </h1>
+        {canOpenOutline && (
+          <OutlineToggle open={outlineTime !== null}
+            onClick={() => setOutlineTime(outlineTime === null ? currentSeconds : null)} />
+        )}
       </div>
 
       {/* Main Panels (Node 35:11) */}
-      <div className="preview-panels" data-node-id="35:11">
+      <div className={outlineTime === null ? 'preview-panels' : 'preview-panels outline-preview-host'} data-node-id="35:11">
         {/* Left Panel: Video Playback Panel (Node 35:12) */}
         <div className="video-playback-panel" data-node-id="35:12">
           {/* Video Title Block (Node 35:14) */}
@@ -1087,6 +1099,18 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
             )}
           </div>
         </div>
+        {canOpenOutline && outlineTime !== null && (
+          <LectureOutline
+            videos={[video]}
+            videoId={video.id}
+            focusTime={outlineTime}
+            canEdit={canEditOutline}
+            onClose={() => setOutlineTime(null)}
+            onToast={onToast}
+            onJump={(seconds) => handleCardClick(entryIdAt(entries, seconds), seconds, formatTime(seconds))}
+            renderSaveMoment={renderOutlineNotebookMenu}
+          />
+        )}
       </div>
     </div>
   );
