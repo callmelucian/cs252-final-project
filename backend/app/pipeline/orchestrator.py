@@ -1115,7 +1115,12 @@ class PipelineOrchestrator:
     # Part 2: Online Retrieval Pipeline Execution
     # -----------------------------------------------------------------------
 
-    async def execute_search(self, db: Session, req: SearchRequest) -> SearchResponse:
+    async def execute_search(
+        self,
+        db: Session,
+        req: SearchRequest,
+        allowed_video_ids: Optional[Set[str]] = None,
+    ) -> SearchResponse:
         """
         Executes the online retrieval pipeline:
         1. Prompt Intent Parsing (natural language to structured schema).
@@ -1151,6 +1156,9 @@ class PipelineOrchestrator:
             corpus = db.query(CorpusModel).filter(CorpusModel.id == req.target.id).first()
             if corpus:
                 target_videos.extend(corpus.videos)
+
+        if allowed_video_ids is not None:
+            target_videos = [v for v in target_videos if v.id in allowed_video_ids]
 
         video_ids = [v.id for v in target_videos if is_searchable(v)]
         partial_video_ids: Set[str] = {v.id for v in target_videos if is_partial(v)}

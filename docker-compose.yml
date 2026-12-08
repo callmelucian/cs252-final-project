@@ -6,9 +6,8 @@ services:
       args:
         INSTALL_CHART_PROCESSOR: ${INSTALL_CHART_PROCESSOR:-0}
     container_name: lecture_nav_backend
-    # The API has no authentication, so it is published on this machine only. The frontend
-    # reaches it over the Docker network (nginx proxies /api). To open it to the LAN on
-    # purpose, change this to "8000:8000".
+    # The API publishes on localhost only by default; the frontend proxies /api over the
+    # Docker network. To open it to the LAN on purpose, change this to "8000:8000".
     ports:
       - "127.0.0.1:8000:8000"
     # Defaults mirror backend/.env.example; override any of them from a root .env file
@@ -21,6 +20,13 @@ services:
       - STORAGE_QUOTA_BYTES=${STORAGE_QUOTA_BYTES:-5368709120}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
       - ENABLE_ADMIN_ENDPOINTS=${ENABLE_ADMIN_ENDPOINTS:-0}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-1}
+      - ALLOW_USER_UPLOADS=${ALLOW_USER_UPLOADS:-1}
+      - SESSION_TTL_HOURS=${SESSION_TTL_HOURS:-24}
+      - SESSION_REMEMBER_DAYS=${SESSION_REMEMBER_DAYS:-30}
+      - COOKIE_SECURE=${COOKIE_SECURE:-0}
       - USE_REAL_SEGMENTER=${USE_REAL_SEGMENTER:-0}
       - USE_REAL_ASR=${USE_REAL_ASR:-0}
       - USE_REAL_OCR=${USE_REAL_OCR:-0}

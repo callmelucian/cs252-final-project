@@ -49,7 +49,7 @@ export const ReprocessModal: React.FC<ReprocessModalProps> = ({
   const run = async (kind: 'reprocess' | 'reindex') => {
     setBusy(kind);
     try {
-      if (kind === 'reprocess') await onReprocess(video, effort);
+      if (kind === 'reprocess') await onReprocess(video, hardware ? effort : undefined);
       else await onReindex(video);
       onClose();
     } finally {

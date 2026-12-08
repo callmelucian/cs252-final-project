@@ -32,11 +32,20 @@ def test_stream_video_not_found(client):
     assert res.status_code == 404
 
 def test_keyframe_thumbnail_serving(client):
-    from app.core.database import KEYFRAMES_DIR
+    from app.core.database import KEYFRAMES_DIR, SessionLocal
+    from app.models.db_models import VideoModel
 
-    # Create dummy keyframe
+    # Create dummy video record + keyframe file
     test_vid = "vid_test_kf"
     test_seg = "seg_test_01"
+    db = SessionLocal()
+    try:
+        if not db.query(VideoModel).filter(VideoModel.id == test_vid).first():
+            db.add(VideoModel(id=test_vid, title="KF Test", filename="kf.mp4", file_path="kf.mp4"))
+            db.commit()
+    finally:
+        db.close()
+
     kf_dir = KEYFRAMES_DIR / test_vid
     kf_dir.mkdir(parents=True, exist_ok=True)
     kf_file = kf_dir / f"{test_seg}.jpg"
@@ -48,7 +57,7 @@ def test_keyframe_thumbnail_serving(client):
     res = client.get(f"/api/v1/media/keyframes/{test_vid}/{test_seg}.jpg")
     assert res.status_code == 200
     assert res.headers["content-type"] == "image/jpeg"
-    assert "public, max-age=86400" in res.headers.get("cache-control", "")
+    assert "private, max-age=86400" in res.headers.get("cache-control", "")
 
 def test_keyframe_not_found(client):
     res = client.get("/api/v1/media/keyframes/vid_test_kf/non_existent.jpg")

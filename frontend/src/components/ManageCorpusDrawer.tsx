@@ -64,6 +64,7 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
       key: string;
       id: string | null;
       name: string;
+      canEdit?: boolean;
       items: VideoItem[];
       totalSecs: number;
       statusLabel: 'Indexed' | 'Partial' | 'Empty';
@@ -77,6 +78,7 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
         key: f.id,
         id: f.id,
         name: f.name,
+        canEdit: f.canEdit,
         items,
         totalSecs,
         statusLabel,
@@ -90,6 +92,7 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
       key: '__uncategorized__',
       id: null,
       name: 'Uncategorized Uploads',
+      canEdit: true,
       items: uncategorized,
       totalSecs: uncatSecs,
       statusLabel:
@@ -208,6 +211,7 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
         <div className="corpus-drawer-list">
           {folderEntries.map((entry) => {
             const isUncategorized = entry.id === null;
+            const canEditFolder = entry.canEdit !== false;
             const isRenaming = renamingId === entry.key;
             const isMoving = movingKey === entry.key;
             const isMerging = mergingId === entry.key;
@@ -339,7 +343,7 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
                     <button
                       type="button"
                       className="drawer-action-btn"
-                      disabled={isUncategorized}
+                      disabled={isUncategorized || !canEditFolder}
                       onClick={() => {
                         setRenamingId(entry.key);
                         setRenameValue(entry.name);
@@ -350,9 +354,9 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
                     <button
                       type="button"
                       className="drawer-action-btn"
-                      disabled={isUncategorized || folders.length < 2}
+                      disabled={isUncategorized || !canEditFolder || folders.filter((f) => f.canEdit !== false).length < 2}
                       onClick={() => {
-                        const firstOther = folders.find((f) => f.id !== entry.id);
+                        const firstOther = folders.find((f) => f.id !== entry.id && f.canEdit !== false);
                         setMergeTargetId(firstOther?.id || '');
                         setMergingId(isMerging ? null : entry.key);
                         setMovingKey(null);
@@ -363,9 +367,9 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
                     <button
                       type="button"
                       className="drawer-action-btn"
-                      disabled={entry.items.length === 0}
+                      disabled={entry.items.filter((v) => v.canEdit !== false).length === 0}
                       onClick={() => {
-                        const firstOther = folders.find((f) => f.id !== entry.id);
+                        const firstOther = folders.find((f) => f.id !== entry.id && f.canEdit !== false);
                         setMoveTargetId(firstOther?.id || '');
                         setMovingKey(isMoving ? null : entry.key);
                         setMergingId(null);
@@ -385,7 +389,7 @@ export const ManageCorpusDrawer: React.FC<ManageCorpusDrawerProps> = ({
                   <button
                     type="button"
                     className="drawer-action-btn drawer-delete-btn"
-                    disabled={isUncategorized}
+                    disabled={isUncategorized || !canEditFolder}
                     onClick={() => {
                       if (entry.id) onDeleteFolder(entry.id);
                     }}

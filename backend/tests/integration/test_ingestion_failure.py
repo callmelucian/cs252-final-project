@@ -9,6 +9,7 @@ from main import app
 from app.core.database import SessionLocal
 from app.models.db_models import JobModel, VideoModel
 from app.pipeline.orchestrator import INTERRUPTED_REASON, default_orchestrator, fail_interrupted_jobs
+from tests.conftest import authenticate_test_client
 
 
 def _tiny_mp4(path):
@@ -24,7 +25,7 @@ def test_failed_ingestion_marks_video_and_job_failed(tmp_path):
     failing_segmenter.process.side_effect = RuntimeError("Ensure file is valid video")
     default_orchestrator.segmenter = failing_segmenter  # conftest restores the mock stages after each test
 
-    client = TestClient(app, raise_server_exceptions=False)
+    client = authenticate_test_client(TestClient(app, raise_server_exceptions=False))
     res = client.post(
         "/api/v1/videos/upload",
         # A decodable file (undecodable ones are refused at upload): the segmenter itself fails.

@@ -11,9 +11,10 @@ load_dotenv()
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import videos, corpora, jobs, search, media, metadata, system, notebooks
+from app.routers import auth, corpora, jobs, media, metadata, notebooks, search, system, users, videos
 from app.core.database import Base, engine, run_schema_migrations
 from app.core.logging_config import setup_logging
+from app.services.auth_service import bootstrap_auth
 import app.models  # Ensure models are loaded for table creation
 
 # Initialize centralized monitoring logger
@@ -22,6 +23,7 @@ logger = setup_logging()
 # Create SQLite database tables if they do not exist
 Base.metadata.create_all(bind=engine)
 run_schema_migrations(engine)
+bootstrap_auth()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -34,6 +36,10 @@ async def lifespan(_app: FastAPI):
         preload_models,
     )
 
+    try:
+        bootstrap_auth()
+    except Exception as exc:
+        logger.warning(f"[Startup] Could not bootstrap auth state: {exc}")
     try:
         fail_interrupted_jobs()
     except Exception as exc:
@@ -91,13 +97,15 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,
     # Browsers reject credentialed requests to a wildcard origin; only allow them for
-    # an explicit list. The UI uses no cookies/auth, so this is never required.
+    # an explicit origin list since cookie-based auth requires credentials.
     allow_credentials="*" not in _origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Register API Routers under /api/v1
+app.include_router(auth.router, prefix="/api/v1")
+app.include_router(users.router, prefix="/api/v1")
 app.include_router(videos.router, prefix="/api/v1")
 app.include_router(corpora.router, prefix="/api/v1")
 app.include_router(jobs.router, prefix="/api/v1")

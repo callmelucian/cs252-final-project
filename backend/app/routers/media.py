@@ -5,8 +5,10 @@ from fastapi import APIRouter, HTTPException, Request, Depends, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from app.core.database import KEYFRAMES_DIR, UPLOADS_DIR, get_db
+from app.core.deps import get_current_user
 from app.core.paths import is_within, resolve_stored_path
-from app.models.db_models import SegmentModel, VideoModel
+from app.models.db_models import SegmentModel, UserModel
+from app.services.access_service import get_video_for_view
 
 router = APIRouter(prefix="/media", tags=["Media"])
 
@@ -51,7 +53,13 @@ def _parse_range(header: str, file_size: int):
         404: {"description": "Keyframe not found"},
     },
 )
-def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends(get_db)):
+def get_keyframe_thumbnail(
+    video_id: str,
+    segment_id: str,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_video_for_view(db, video_id, user)
     file_path = _keyframe_file(db, video_id, segment_id)
     if file_path is None:
         raise HTTPException(
@@ -64,7 +72,7 @@ def get_keyframe_thumbnail(video_id: str, segment_id: str, db: Session = Depends
     return FileResponse(
         str(file_path),
         media_type="image/jpeg",
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers={"Cache-Control": "private, max-age=86400"},
     )
 
 
@@ -88,11 +96,16 @@ def _keyframe_file(db: Session, video_id: str, segment_id: str) -> Optional[Path
     return None
 
 @router.get("/videos/{video_id}", summary="Stream Video")
-def stream_video(video_id: str, request: Request, db: Session = Depends(get_db)):
+def stream_video(
+    video_id: str,
+    request: Request,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     # Plain def: the DB lookup and file stat run in a worker thread, not on the event loop
     # (the browser sends many range requests while a lecture plays).
-    video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
-    if not video or not video.file_path:
+    video = get_video_for_view(db, video_id, user)
+    if not video.file_path:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},

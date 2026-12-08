@@ -17,6 +17,8 @@ export interface CorpusFolder {
   id: string;
   name: string;
   description?: string;
+  ownerId?: string;
+  canEdit?: boolean;
   createdAt?: string;
 }
 
@@ -58,6 +60,8 @@ export interface VideoItem {
   progressPercent?: number;
   statusDetail?: string;
   slideCount?: number;
+  ownerId?: string;
+  canEdit?: boolean;
   entries?: TimestampEntry[];
   /** Progressive indexing: a processing video can already be searched (with partial results). */
   searchable?: boolean;
@@ -119,9 +123,11 @@ export type ActiveScreen = 'input' | 'preview';
 
 export interface UserProfile {
   id: string;
+  username: string;
   name: string;
   email: string;
   initials: string;
+  role: 'user' | 'admin';
 }
 
 /** Per-browser search preferences (Settings modal). The upload effort level is stored separately. */

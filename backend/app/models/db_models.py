@@ -16,10 +16,45 @@ from app.core.database import Base
 def generate_id(prefix: str = "id") -> str:
     return f"{prefix}_{uuid.uuid4().hex[:8]}"
 
+class UserModel(Base):
+    __tablename__ = "users"
+
+    id = Column(String(64), primary_key=True, default=lambda: generate_id("usr"))
+    username = Column(String(128), unique=True, nullable=False, index=True)
+    display_name = Column(String(255), nullable=False)
+    password_hash = Column(Text, nullable=False)
+    role = Column(String(16), nullable=False, default="user")  # user | admin
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    last_login_at = Column(DateTime, nullable=True)
+
+    sessions = relationship(
+        "SessionModel",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class SessionModel(Base):
+    __tablename__ = "sessions"
+
+    # Primary key is SHA-256(raw_token); raw token lives only in the HttpOnly cookie.
+    id = Column(String(64), primary_key=True)
+    user_id = Column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    expires_at = Column(DateTime, nullable=False)
+    remember_session = Column(Boolean, nullable=False, default=False)
+    user_agent = Column(String(512), nullable=True)
+
+    user = relationship("UserModel", back_populates="sessions")
+
+
 class CorpusModel(Base):
     __tablename__ = "corpora"
 
     id = Column(String(64), primary_key=True, default=lambda: generate_id("corp"))
+    owner_id = Column(String(64), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -34,6 +69,7 @@ class VideoModel(Base):
 
     id = Column(String(64), primary_key=True, default=lambda: generate_id("vid"))
     corpus_id = Column(String(64), ForeignKey("corpora.id", ondelete="SET NULL"), nullable=True)
+    owner_id = Column(String(64), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     title = Column(String(255), nullable=False)
     filename = Column(String(255), nullable=False)
     file_path = Column(String(512), nullable=False)
@@ -132,6 +168,7 @@ class NotebookModel(Base):
     __tablename__ = "notebooks"
 
     id = Column(String(64), primary_key=True, default=lambda: generate_id("nb"))
+    owner_id = Column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

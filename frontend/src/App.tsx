@@ -23,17 +23,18 @@ import { VideoPreview } from './components/VideoPreview';
 import { UploadVideoModal } from './components/UploadVideoModal';
 import { ManageCorpusDrawer } from './components/ManageCorpusDrawer';
 import { LoginPage } from './components/LoginPage';
-import { AuthGateModal } from './components/AuthGateModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ReprocessModal } from './components/ReprocessModal';
 import { NotebooksDrawer } from './components/NotebooksDrawer';
 import { StudyNoteModal } from './components/StudyNoteModal';
-import { mockAuthService } from './services/auth';
+import { authService } from './services/auth';
 import {
   notebookApi,
+  registerUnauthorizedHandler,
   videoApi,
   watchJob,
   TERMINAL_JOB_STATUSES,
+  type BackendAuthConfig,
   type BackendHardwareInfo,
   type BackendIndexState,
   type BackendJobStatusResponse,
@@ -212,15 +213,15 @@ function loadStoredEffort(): EffortLevel | null {
 
 export const App: React.FC = () => {
   const [routePath, setRoutePath] = useState<string>(() => window.location.pathname || '/');
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() =>
-    mockAuthService.getCurrentUser()
-  );
-  const [isAuthGateOpen, setIsAuthGateOpen] = useState<boolean>(
-    () => !mockAuthService.getCurrentUser()
-  );
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+  const [authConfig, setAuthConfig] = useState<BackendAuthConfig>({
+    allow_registration: true,
+    allow_user_uploads: true,
+  });
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
   const [pipelinePreferences, setPipelinePreferences] = useState<PipelinePreferences>(() =>
-    mockAuthService.getPreferences()
+    authService.getPreferences()
   );
 
   const navigate = (path: string) => {
@@ -260,7 +261,8 @@ export const App: React.FC = () => {
 
   // Hardware effort levels offered by the server, and the one used for new uploads.
   const [hardware, setHardware] = useState<BackendHardwareInfo | null>(null);
-  const [effort, setEffort] = useState<EffortLevel | null>(loadStoredEffort);
+  const [effort, setEffort] = useState<EffortLevel | null>(null);
+  const isAdmin = currentUser?.role === 'admin';
   // Server pipeline engines, upload limits and storage (Settings, upload modal, sidebar).
   const [systemInfo, setSystemInfo] = useState<BackendSystemInfo | null>(null);
 
@@ -419,18 +421,26 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!authChecked || !currentUser || currentUser.role !== 'admin') {
+      setHardware(null);
+      setEffort(null);
+      return;
+    }
+    const stored = loadStoredEffort();
     videoApi
       .getHardware()
       .then((info) => {
         setHardware(info);
         // Keep a remembered choice only if the server still offers it.
-        setEffort((current) =>
-          current && info.effort_levels.some((l) => l.level === current) ? current : info.default_effort
-        );
+        setEffort((current) => {
+          const candidate = current ?? stored;
+          return candidate && info.effort_levels.some((l) => l.level === candidate)
+            ? candidate
+            : info.default_effort;
+        });
       })
       .catch((err) => console.warn('Hardware effort levels unavailable:', err));
-    refreshSystemInfo();
-  }, []);
+  }, [authChecked, currentUser?.id, currentUser?.role]);
 
   const refreshNotebooks = async () => {
     try {
@@ -456,6 +466,45 @@ export const App: React.FC = () => {
   const bumpNotebookView = () => setNotebookRefreshToken((t) => t + 1);
 
   useEffect(() => {
+    let active = true;
+    (async () => {
+      const [cfg, user] = await Promise.all([
+        authService.fetchConfig(),
+        authService.fetchCurrentUser(),
+      ]);
+      if (!active) return;
+      setAuthConfig(cfg);
+      setCurrentUser(user);
+      setAuthChecked(true);
+    })();
+
+    registerUnauthorizedHandler(() => {
+      setCurrentUser((prev) => {
+        if (!prev) return null;
+        showToast('Session expired. Please sign in again.');
+        return null;
+      });
+      setNotebooks([]);
+      setSavedMoments(new Map());
+      setIsNotebooksOpen(false);
+      setIsCorpusDrawerOpen(false);
+      setIsUploadModalOpen(false);
+      setIsSettingsModalOpen(false);
+    });
+
+    return () => {
+      active = false;
+      registerUnauthorizedHandler(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authChecked) return;
+    if (!currentUser) {
+      setNotebooks([]);
+      setSavedMoments(new Map());
+      return;
+    }
     // Notebooks and which moments they hold (for the checkmarks on search results).
     let cancelled = false;
     (async () => {
@@ -483,7 +532,7 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authChecked, currentUser?.id]);
 
   const handleEffortChange = (level: EffortLevel) => {
     setEffort(level);
@@ -494,9 +543,26 @@ export const App: React.FC = () => {
     }
   };
 
-  // Initial Load: Fetch corpora and videos from backend
+  // Load (or reload) corpora and videos once signed in, or clear state on sign-out.
   useEffect(() => {
+    if (!authChecked) return;
+    jobWatchers.current.forEach((stop) => stop());
+    jobWatchers.current.clear();
+    setSelectedVideo(null);
+    setMatchedEntries(null);
+    setSearchResults([]);
+    setActiveScreen('input');
+
+    if (!currentUser) {
+      setVideos([]);
+      setFolders([]);
+      setSystemInfo(null);
+      return;
+    }
+
     let isMounted = true;
+    refreshSystemInfo();
+
     async function loadInitialData() {
       const [corporaRes, videosRes] = await Promise.allSettled([
         videoApi.listCorpora(),
@@ -510,12 +576,16 @@ export const App: React.FC = () => {
           id: c.corpus_id,
           name: c.name,
           description: c.description,
+          ownerId: c.owner_id ?? undefined,
+          canEdit: c.can_edit ?? true,
           createdAt: c.created_at,
         }));
         setFolders(loadedFolders);
-        if (loadedFolders.length > 0) {
-          setUploadTargetFolderId((prev) => prev || loadedFolders[0].id);
-        }
+        setUploadTargetFolderId((prev) =>
+          loadedFolders.some((f) => f.id === prev && f.canEdit !== false)
+            ? prev
+            : loadedFolders.find((f) => f.canEdit !== false)?.id ?? ''
+        );
       }
 
       if (videosRes.status === 'fulfilled' && videosRes.value.items) {
@@ -526,6 +596,8 @@ export const App: React.FC = () => {
           durationSecs: item.duration,
           status: item.status,
           corpusId: item.corpus_id,
+          ownerId: item.owner_id ?? undefined,
+          canEdit: item.can_edit ?? true,
           slideCount: item.slide_count,
           selected: item.status === 'ready',
           entries: [],
@@ -553,7 +625,7 @@ export const App: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [authChecked, currentUser?.id]);
 
   // Compute Scope Chips from selected ready videos
   const scopeChips = useMemo<ScopeChip[]>(() => {
@@ -694,7 +766,8 @@ export const App: React.FC = () => {
 
   const handleReprocessVideo = async (video: VideoItem, level: EffortLevel | undefined) => {
     try {
-      const res = await videoApi.reprocessVideo(video.id, level);
+      const requestedEffort = isAdmin ? level : undefined;
+      const res = await videoApi.reprocessVideo(video.id, requestedEffort);
       patchVideo(video.id, {
         status: 'processing',
         jobId: res.job_id,
@@ -702,7 +775,7 @@ export const App: React.FC = () => {
         progress: undefined,
       });
       startWatchingJob(video.id, res.job_id, video.title);
-      showToast(`Reprocessing "${video.title}"${res.effort ? ` at ${res.effort} effort` : ''}…`);
+      showToast(`Reprocessing "${video.title}"${isAdmin && res.effort ? ` at ${res.effort} effort` : ''}…`);
     } catch (err) {
       console.error('Reprocess request failed:', err);
       showToast(`Could not reprocess "${video.title}": ${describeApiError(err)}`);
@@ -821,7 +894,12 @@ export const App: React.FC = () => {
     );
 
     try {
-      const uploadRes = await videoApi.uploadVideo(item.file, item.title, targetCorpusId, effort ?? undefined);
+      const uploadRes = await videoApi.uploadVideo(
+        item.file,
+        item.title,
+        targetCorpusId,
+        isAdmin ? (effort ?? undefined) : undefined
+      );
       const assignedId = uploadRes.video_id || localId;
       const jobId = uploadRes.job_id;
 
@@ -1433,47 +1511,52 @@ export const App: React.FC = () => {
 
   const requireAuth = (actionLabel: string): boolean => {
     if (currentUser) return true;
-    setIsAuthGateOpen(true);
+    navigate('/login');
     showToast(`Sign in required to ${actionLabel}.`);
     return false;
   };
 
   const handleLoginSuccess = (user: UserProfile) => {
     setCurrentUser(user);
-    setIsAuthGateOpen(false);
+    setAuthChecked(true);
     navigate('/');
     showToast(`Signed in as ${user.name}`);
   };
 
-  const handleLogout = () => {
-    mockAuthService.logout();
+  const handleLogout = async () => {
+    await authService.logout();
     setCurrentUser(null);
+    setHardware(null);
+    setEffort(null);
+    setNotebooks([]);
+    setSavedMoments(new Map());
     setIsSettingsModalOpen(false);
     setIsCorpusDrawerOpen(false);
     setIsNotebooksOpen(false);
     setStudyNote(null);
     setIsUploadModalOpen(false);
-    setIsAuthGateOpen(true);
+    navigate('/login');
     showToast('Signed out of workspace');
   };
 
   const handleSavePreferences = (prefs: PipelinePreferences, nextEffort: EffortLevel | null) => {
-    const saved = mockAuthService.savePreferences(prefs);
+    const saved = authService.savePreferences(prefs);
     setPipelinePreferences(saved);
-    if (nextEffort && nextEffort !== effort) handleEffortChange(nextEffort);
-    showToast('Saved search & indexing preferences');
+    if (isAdmin && nextEffort && nextEffort !== effort) handleEffortChange(nextEffort);
+    showToast(isAdmin ? 'Saved search & indexing preferences' : 'Saved search preferences');
   };
 
-  if (routePath === '/login') {
+  if (!authChecked) {
+    return <div className="login-page-shell" />;
+  }
+
+  if (!currentUser || routePath === '/login') {
     return (
       <>
         {toastMessage && <div className="toast-notice">{toastMessage}</div>}
         <LoginPage
+          allowRegistration={authConfig.allow_registration}
           onLoginSuccess={handleLoginSuccess}
-          onExplorePreview={() => {
-            setIsAuthGateOpen(false);
-            navigate('/');
-          }}
         />
       </>
     );
@@ -1490,7 +1573,7 @@ export const App: React.FC = () => {
           data-name="Html → Body"
         >
           <MainHeader
-            isAuthenticated={Boolean(currentUser)}
+            user={currentUser}
             onOpenManageCorpus={() => {
               if (requireAuth('manage corpus folders')) {
                 setIsCorpusDrawerOpen(true);
@@ -1506,7 +1589,6 @@ export const App: React.FC = () => {
               refreshSystemInfo();
               setIsSettingsModalOpen(true);
             }}
-            onGoToLogin={() => navigate('/login')}
           />
 
           <div className="workspace-main-body" data-node-id="176:665">
@@ -1517,9 +1599,12 @@ export const App: React.FC = () => {
               isCollapsed={isSidebarCollapsed}
               onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
               onOpenUploadModal={() => {
-                if (requireAuth('upload lecture videos')) {
-                  setIsUploadModalOpen(true);
+                if (!requireAuth('upload lecture videos')) return;
+                if (currentUser?.role !== 'admin' && !authConfig.allow_user_uploads) {
+                  showToast('Uploading videos is currently restricted to administrators.');
+                  return;
                 }
+                setIsUploadModalOpen(true);
               }}
               onSelectVideo={handleSelectVideo}
               onToggleCheck={handleToggleCheck}
@@ -1571,16 +1656,16 @@ export const App: React.FC = () => {
             onRemoveQueueItem={handleRemoveQueueItem}
             onStartIndexing={handleStartIndexing}
             onClose={() => setIsUploadModalOpen(false)}
-            hardware={hardware}
-            effort={effort}
-            onEffortChange={handleEffortChange}
+            hardware={isAdmin ? hardware : null}
+            effort={isAdmin ? effort : null}
+            onEffortChange={isAdmin ? handleEffortChange : undefined}
             maxUploadBytes={systemInfo?.max_upload_bytes}
           />
 
           <ReprocessModal
             video={reprocessTarget}
-            hardware={hardware}
-            defaultEffort={effort}
+            hardware={isAdmin ? hardware : null}
+            defaultEffort={isAdmin ? effort : null}
             onReprocess={handleReprocessVideo}
             onReindex={handleReindexVideo}
             onClose={() => setReprocessTarget(null)}
@@ -1636,8 +1721,8 @@ export const App: React.FC = () => {
             user={currentUser}
             videos={videos}
             preferences={pipelinePreferences}
-            hardware={hardware}
-            effort={effort}
+            hardware={isAdmin ? hardware : null}
+            effort={isAdmin ? effort : null}
             systemInfo={systemInfo}
             onSavePreferences={handleSavePreferences}
             onLogout={handleLogout}
@@ -1646,15 +1731,6 @@ export const App: React.FC = () => {
               navigate('/login');
             }}
             onClose={() => setIsSettingsModalOpen(false)}
-          />
-
-          <AuthGateModal
-            isOpen={!currentUser && isAuthGateOpen}
-            onGoToLogin={() => navigate('/login')}
-            onExplorePreview={() => {
-              setIsAuthGateOpen(false);
-              showToast('Exploring in read-only preview mode');
-            }}
           />
         </div>
       ) : (

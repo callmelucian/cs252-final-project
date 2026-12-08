@@ -1,9 +1,11 @@
 from typing import Optional
-from fastapi import APIRouter, UploadFile, File, Form, Query, Depends, BackgroundTasks, status
+from fastapi import APIRouter, UploadFile, File, Form, Query, Depends, BackgroundTasks, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.deps import get_current_user, require_upload_permission
 from app.core.hardware import EffortLevel
+from app.models.db_models import UserModel
 from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
@@ -33,8 +35,17 @@ async def upload_video(
     title: Optional[str] = Form(None),
     corpus_id: Optional[str] = Form(None),
     effort: Optional[EffortLevel] = Form(None, description="Hardware effort level; default HARDWARE_EFFORT"),
+    user: UserModel = Depends(require_upload_permission),
     db: Session = Depends(get_db),
 ):
+    if effort is not None and user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ADMIN_REQUIRED",
+                "message": "Only administrators can change hardware effort / CPU threads.",
+            },
+        )
     return await VideoService.upload_video(
         db=db,
         file=file,
@@ -42,6 +53,7 @@ async def upload_video(
         corpus_id=corpus_id,
         background_tasks=background_tasks,
         effort=effort,
+        user=user,
     )
 
 @router.get(
@@ -56,6 +68,7 @@ def list_videos(
     status: Optional[str] = Query(None, description="Filter by status (ready, processing, failed)"),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     return VideoService.list_videos(
@@ -64,6 +77,7 @@ def list_videos(
         status=status,
         limit=limit,
         offset=offset,
+        user=user,
     )
 
 @router.post(
@@ -73,8 +87,12 @@ def list_videos(
     summary="Move Videos",
     description="Move several videos to one corpus (`corpus_id: null` = uncategorized). Unknown ids are listed in `not_found`.",
 )
-def move_videos(req: VideoMoveRequest, db: Session = Depends(get_db)):
-    return VideoService.move_videos(db=db, req=req)
+def move_videos(
+    req: VideoMoveRequest,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return VideoService.move_videos(db=db, req=req, user=user)
 
 @router.get(
     "/{video_id}",
@@ -83,8 +101,12 @@ def move_videos(req: VideoMoveRequest, db: Session = Depends(get_db)):
     summary="Get Video Details",
     description="Fetch comprehensive metadata and segment breakdown for a single video.",
 )
-def get_video_details(video_id: str, db: Session = Depends(get_db)):
-    return VideoService.get_video(db=db, video_id=video_id)
+def get_video_details(
+    video_id: str,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return VideoService.get_video(db=db, video_id=video_id, user=user)
 
 @router.patch(
     "/{video_id}",
@@ -93,8 +115,13 @@ def get_video_details(video_id: str, db: Session = Depends(get_db)):
     summary="Update Video",
     description="Rename a video and/or move it to another corpus (`corpus_id: null` = uncategorized).",
 )
-def update_video(video_id: str, req: VideoUpdateRequest, db: Session = Depends(get_db)):
-    return VideoService.update_video(db=db, video_id=video_id, req=req)
+def update_video(
+    video_id: str,
+    req: VideoUpdateRequest,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return VideoService.update_video(db=db, video_id=video_id, req=req, user=user)
 
 @router.delete(
     "/{video_id}",
@@ -102,8 +129,12 @@ def update_video(video_id: str, req: VideoUpdateRequest, db: Session = Depends(g
     summary="Delete Video",
     description="Deletes a video, its indexes, extracted thumbnails, and associated assets.",
 )
-def delete_video(video_id: str, db: Session = Depends(get_db)):
-    VideoService.delete_video(db=db, video_id=video_id)
+def delete_video(
+    video_id: str,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    VideoService.delete_video(db=db, video_id=video_id, user=user)
     return None
 
 @router.post(
@@ -121,9 +152,20 @@ def reprocess_video(
     video_id: str,
     req: ReprocessRequest,
     background_tasks: BackgroundTasks,
+    user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return JobService.reprocess_video(db=db, video_id=video_id, req=req, background_tasks=background_tasks)
+    if req.effort is not None and user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ADMIN_REQUIRED",
+                "message": "Only administrators can change hardware effort / CPU threads.",
+            },
+        )
+    return JobService.reprocess_video(
+        db=db, video_id=video_id, req=req, background_tasks=background_tasks, user=user
+    )
 
 @router.post(
     "/{video_id}/reindex",
@@ -136,6 +178,10 @@ def reprocess_video(
         "Use /reprocess to re-run the whole pipeline instead."
     ),
 )
-def reindex_video(video_id: str, db: Session = Depends(get_db)):
+def reindex_video(
+    video_id: str,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     # Plain def: FastAPI runs it in a worker thread, so re-embedding does not block the event loop.
-    return VideoService.reindex_video(db=db, video_id=video_id)
+    return VideoService.reindex_video(db=db, video_id=video_id, user=user)

@@ -156,10 +156,17 @@ export const VideoList: React.FC<VideoListProps> = ({
 
   const folderGroups = useMemo(() => {
     const folderIds = new Set(folders.map((f) => f.id));
-    const groups: { id: string | null; key: string; name: string; items: VideoItem[] }[] = folders.map((f) => ({
+    const groups: {
+      id: string | null;
+      key: string;
+      name: string;
+      canEdit?: boolean;
+      items: VideoItem[];
+    }[] = folders.map((f) => ({
       id: f.id,
       key: f.id,
       name: f.name,
+      canEdit: f.canEdit,
       items: videos.filter((v) => v.corpusId === f.id),
     }));
 
@@ -170,6 +177,7 @@ export const VideoList: React.FC<VideoListProps> = ({
         id: null,
         key: '__uncategorized__',
         name: 'Uncategorized',
+        canEdit: true,
         items: uncategorizedItems,
       });
     }
@@ -303,8 +311,11 @@ export const VideoList: React.FC<VideoListProps> = ({
               const readyInGroup = group.items.filter(canSearch);
               const folderChecked =
                 readyInGroup.length > 0 && readyInGroup.every((v) => v.selected);
-              // A folder accepts the dragged lecture unless the lecture is already in it.
-              const canDrop = !!draggedVideo && !group.items.some((v) => v.id === draggedVideo.id);
+              // A folder accepts the dragged lecture if it is editable and doesn't already hold it.
+              const canDrop =
+                !!draggedVideo &&
+                group.canEdit !== false &&
+                !group.items.some((v) => v.id === draggedVideo.id);
               const isDropTarget = canDrop && dropTargetKey === group.key;
 
               return (
@@ -373,6 +384,7 @@ export const VideoList: React.FC<VideoListProps> = ({
                           const isFailed = video.status === 'failed';
                           const isLocalOnly = !!video.isLocalOnly;
                           const isActive = activeVideoId === video.id;
+                          const canEditVideo = video.canEdit !== false;
                           const searchable = canSearch(video);
                           const missingModalities =
                             video.status === 'ready' && !isLocalOnly && video.indexedModalities
@@ -391,9 +403,14 @@ export const VideoList: React.FC<VideoListProps> = ({
                                 draggedVideoId === video.id ? 'is-dragging' : ''
                               }`}
                               onClick={() => onSelectVideo(video)}
-                              draggable={!!onMoveVideo}
-                              title={onMoveVideo ? 'Drag to another folder to move it' : undefined}
+                              draggable={!!onMoveVideo && canEditVideo}
+                              title={
+                                onMoveVideo && canEditVideo
+                                  ? 'Drag to another folder to move it'
+                                  : undefined
+                              }
                               onDragStart={(e) => {
+                                if (!canEditVideo) return;
                                 e.dataTransfer.effectAllowed = 'move';
                                 e.dataTransfer.setData('text/plain', video.title);
                                 setDraggedVideoId(video.id);
@@ -486,7 +503,7 @@ export const VideoList: React.FC<VideoListProps> = ({
                                   )}
                                 </button>
 
-                                {onReprocessVideo && (
+                                {canEditVideo && onReprocessVideo && (
                                   <button
                                     type="button"
                                     className="lecture-action-btn reprocess-btn"
@@ -512,17 +529,19 @@ export const VideoList: React.FC<VideoListProps> = ({
                                   </button>
                                 )}
 
-                                <button
-                                  type="button"
-                                  className="lecture-action-btn delete-btn"
-                                  title="Delete lecture"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onDeleteVideo(video);
-                                  }}
-                                >
-                                  <img src={itemTrashSvg} width={12} height={12} alt="" />
-                                </button>
+                                {canEditVideo && (
+                                  <button
+                                    type="button"
+                                    className="lecture-action-btn delete-btn"
+                                    title="Delete lecture"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onDeleteVideo(video);
+                                    }}
+                                  >
+                                    <img src={itemTrashSvg} width={12} height={12} alt="" />
+                                  </button>
+                                )}
                               </div>
                             </div>
                           );

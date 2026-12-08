@@ -34,6 +34,8 @@ class VideoListItem(IndexStateFields):
     status: VideoStatus
     slide_count: int
     corpus_id: Optional[str] = None
+    owner_id: Optional[str] = None
+    can_edit: bool = True
     created_at: datetime
     updated_at: datetime
     latest_job: Optional[VideoJobSummary] = None
@@ -60,6 +62,8 @@ class VideoDetailResponse(IndexStateFields):
     corpus_id: Optional[str] = None
     slide_count: int
     segments: List[SegmentSummary]
+    owner_id: Optional[str] = None
+    can_edit: bool = True
     created_at: datetime
 
 class ReindexResponse(BaseModel):

@@ -8,9 +8,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import INDICES_DIR, KEYFRAMES_DIR, UPLOADS_DIR, get_db
+from app.core.deps import get_current_user, require_admin
 from app.core.hardware import EFFORT_LEVELS, EffortLevel, all_budgets, cpu_count, default_effort
 from app.pipeline.ingestion.asr import default_asr_model
-from app.models.db_models import VideoModel
+from app.models.db_models import UserModel, VideoModel
+from app.services.access_service import filter_viewable_videos
 
 router = APIRouter(prefix="/system", tags=["System"])
 
@@ -35,11 +37,12 @@ class HardwareInfo(BaseModel):
     status_code=status.HTTP_200_OK,
     summary="Hardware Effort Levels",
     description=(
-        "CPU threads available to the server and, for each hardware effort level a user can pick "
-        "on upload/reprocess, how many threads an ingestion job may use per engine on this machine."
+        "Admin-only: CPU threads available to the server and, for each hardware effort level an "
+        "administrator can pick on upload/reprocess, how many threads an ingestion job may use per "
+        "engine on this machine."
     ),
 )
-def get_hardware_info():
+def get_hardware_info(_user: UserModel = Depends(require_admin)):
     return HardwareInfo(
         cpu_count=cpu_count(),
         default_effort=default_effort(),
@@ -182,7 +185,10 @@ def _ai_providers() -> List[AIProviderInfo]:
         "upload limits, the default hardware effort level, and storage used by lectures."
     ),
 )
-def get_system_info(db: Session = Depends(get_db)):
+def get_system_info(
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     from app.services.video_service import ALLOWED_VIDEO_EXTENSIONS, max_upload_bytes, storage_quota_bytes
 
     used = sum(_dir_size(d) for d in (UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR))
@@ -199,7 +205,7 @@ def get_system_info(db: Session = Depends(get_db)):
         pipeline=pipeline_info(),
         ai_providers=_ai_providers(),
         storage=StorageInfo(
-            videos=db.query(VideoModel.id).count(),
+            videos=filter_viewable_videos(db.query(VideoModel.id), user).count(),
             used_bytes=used,
             quota_bytes=storage_quota_bytes(),
             disk_free_bytes=free,

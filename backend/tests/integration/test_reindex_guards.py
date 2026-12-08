@@ -17,6 +17,7 @@ from app.models.db_models import JobModel, generate_id
 from app.pipeline.ingestion.embedder import DefaultDenseEmbedder
 from app.pipeline.orchestrator import default_orchestrator
 from main import app
+from tests.conftest import authenticate_test_client
 
 
 class BlockingEmbedder(DefaultDenseEmbedder):
@@ -46,6 +47,7 @@ def test_reindex_runs_off_the_event_loop_and_only_once_per_video(monkeypatch):
     entered, release = threading.Event(), threading.Event()
     results = {}
     with TestClient(app) as client:
+        authenticate_test_client(client)
         video_id = _upload_ready_video(client)
         monkeypatch.setattr(default_orchestrator, "embedder", BlockingEmbedder(entered, release))
 

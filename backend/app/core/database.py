@@ -109,6 +109,21 @@ def run_schema_migrations(target_engine):
                 cursor.execute(
                     "UPDATE videos SET indexed_modalities = '[\"visual\", \"asr\", \"ocr\"]' WHERE status = 'ready';"
                 )
+            if "owner_id" not in v_cols:
+                cursor.execute("ALTER TABLE videos ADD COLUMN owner_id VARCHAR(64);")
+            cursor.execute("CREATE INDEX IF NOT EXISTS ix_videos_owner_id ON videos(owner_id);")
+
+        if "corpora" in tables:
+            c_cols = {row[1] for row in cursor.execute("PRAGMA table_info(corpora);").fetchall()}
+            if "owner_id" not in c_cols:
+                cursor.execute("ALTER TABLE corpora ADD COLUMN owner_id VARCHAR(64);")
+            cursor.execute("CREATE INDEX IF NOT EXISTS ix_corpora_owner_id ON corpora(owner_id);")
+
+        if "notebooks" in tables:
+            n_cols = {row[1] for row in cursor.execute("PRAGMA table_info(notebooks);").fetchall()}
+            if "owner_id" not in n_cols:
+                cursor.execute("ALTER TABLE notebooks ADD COLUMN owner_id VARCHAR(64);")
+            cursor.execute("CREATE INDEX IF NOT EXISTS ix_notebooks_owner_id ON notebooks(owner_id);")
                 
         if "jobs" in tables:
             j_cols = {row[1] for row in cursor.execute("PRAGMA table_info(jobs);").fetchall()}

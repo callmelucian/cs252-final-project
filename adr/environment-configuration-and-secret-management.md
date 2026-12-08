@@ -50,10 +50,11 @@ We decompose the project's configuration space into five functional tiers based 
   * `OCR_REUSE_MAX_HAMMING`, `PADDLE_PDX_CACHE_HOME`, `EMBEDDER_MODEL`, `EMBEDDING_DIM`: see the table below.
   * `FFMPEG`: Optional path override for the FFmpeg binary.
 * **Tier 4b: Retrieval & Verification Tuning**: `RANKER_DENSE_MIN_COSINE`, `SEARCH_VERIFY_BATCH_SIZE`, `SEARCH_MAX_VERIFY_ROUNDS`, `GEMINI_MODELS`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_S`, `GEMINI_LADDER_BUDGET_S`, `GEMINI_BUSY_COOLDOWN_S`, `STUDY_NOTE_TIMEOUT_S`, `STUDY_NOTE_MAX_IMAGES`, `STUDY_NOTE_LADDER_BUDGET_S`.
-* **Tier 4c: API Safety (demo, no user auth)**: `CORS_ORIGINS`, `ENABLE_ADMIN_ENDPOINTS`, `MAX_UPLOAD_BYTES`.
+* **Tier 4c: API Safety & AuthN/AuthZ**: `CORS_ORIGINS`, `ENABLE_ADMIN_ENDPOINTS`, `MAX_UPLOAD_BYTES`, `ADMIN_USERNAME`, `ALLOW_REGISTRATION`, `ALLOW_USER_UPLOADS`, `SESSION_TTL_HOURS`, `SESSION_REMEMBER_DAYS`, `COOKIE_SECURE`.
 * **Tier 4d: Frontend (Vite build time)**: `VITE_USE_MOCK`.
 * **Tier 5: External Cloud Credentials & Secrets (SENSITIVE)**:
   * `GEMINI_API_KEY` / `GOOGLE_API_KEY`: API key for Google Gemini Flash multimodal verifier.
+  * `ADMIN_PASSWORD`: Initial admin password used on first boot when `users` is empty (auto-generated if omitted).
 
 #### 2. Pattern Recognition
 * **The 12-Factor App (Factor III - Config)**: Configuration that varies across deploys is strictly decoupled from code and read from the environment.
@@ -140,8 +141,15 @@ We implement the following configuration and secret management architecture:
 | `STUDY_NOTE_LADDER_BUDGET_S` | Notebooks | **Safe / Public** | `150` | Time budget for climbing the model ladder for one study note (s) |
 | `CORS_ORIGINS` | API Safety | **Safe / Public** | `http://localhost:3000,http://localhost:5173` | Allowed browser origins (`*` = any, then without credentials) |
 | `ENABLE_ADMIN_ENDPOINTS` | API Safety | **Safe / Public** | `0` | Enables admin/dev endpoints (metadata import); otherwise they return 403 |
+| `ADMIN_USERNAME` | Auth | **Safe / Public** | `admin` | Bootstrap admin username created on first startup |
+| `ALLOW_REGISTRATION` | Auth | **Safe / Public** | `1` | `1` allows self-registration; `0` restricts account creation to admins |
+| `ALLOW_USER_UPLOADS` | Auth | **Safe / Public** | `1` | `1` allows regular users to upload/process their own videos; `0` restricts uploads to admins |
+| `SESSION_TTL_HOURS` | Auth | **Safe / Public** | `24` | Standard session TTL (hours) when "Remember session" is unchecked |
+| `SESSION_REMEMBER_DAYS` | Auth | **Safe / Public** | `30` | Persistent cookie/session TTL (days) when "Remember session" is checked |
+| `COOKIE_SECURE` | Auth | **Safe / Public** | `0` | Set to `1` behind HTTPS so cookies carry `Secure` |
 | `MAX_UPLOAD_BYTES` | API Safety | **Safe / Public** | `1073741824` (1 GiB) | Max upload size; keep nginx `client_max_body_size` (1G) in sync |
 | `VITE_USE_MOCK` | Frontend | **Safe / Public** | `0` | `1` = demo mock data and local fallbacks in the UI (set in `frontend/.env`, build time) |
+| `ADMIN_PASSWORD` | Auth Secret | **SENSITIVE / SECRET** | Empty (`""`) | Initial password for bootstrap admin; auto-generated & logged if blank |
 | `GEMINI_API_KEY` | External Secret | **SENSITIVE / SECRET** | Empty (`""`) | Google Gemini API key for VLM verifier |
 | `GOOGLE_API_KEY` | External Secret | **SENSITIVE / SECRET** | Empty (`""`) | Alias for `GEMINI_API_KEY` |
 

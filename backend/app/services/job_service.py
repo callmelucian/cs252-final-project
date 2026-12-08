@@ -3,8 +3,9 @@ import logging
 from typing import Optional
 from fastapi import HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
-from app.models.db_models import JobModel, VideoModel, generate_id
+from app.models.db_models import JobModel, UserModel, VideoModel, generate_id
 from app.schemas.job import JobStageStatus, JobStatusResponse, ReprocessRequest, ReprocessResponse
+from app.services.access_service import can_view_video, get_video_for_edit
 from app.services.index_state import index_state
 from app.core.hardware import parse_effort, thread_budget
 from app.services.mock_pipeline import run_mock_pipeline
@@ -22,9 +23,9 @@ def _stage_percent(row) -> int:
 
 class JobService:
     @staticmethod
-    def get_job_status(db: Session, job_id: str) -> JobStatusResponse:
+    def get_job_status(db: Session, job_id: str, user: Optional[UserModel] = None) -> JobStatusResponse:
         job = db.query(JobModel).filter(JobModel.id == job_id).first()
-        if not job:
+        if not job or job.video is None or not can_view_video(user, job.video):
             raise HTTPException(
                 status_code=404,
                 detail={"code": "JOB_NOT_FOUND", "message": f"Job '{job_id}' not found."},
@@ -76,13 +77,17 @@ class JobService:
         video_id: str,
         req: ReprocessRequest,
         background_tasks: Optional[BackgroundTasks] = None,
+        user: Optional[UserModel] = None,
     ) -> ReprocessResponse:
-        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
-        if not video:
-            raise HTTPException(
-                status_code=404,
-                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
-            )
+        if user is not None:
+            video = get_video_for_edit(db, video_id, user)
+        else:
+            video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+            if not video:
+                raise HTTPException(
+                    status_code=404,
+                    detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+                )
 
         active = (
             db.query(JobModel)

@@ -1,23 +1,22 @@
 import React from 'react';
 import { NotebookPen } from 'lucide-react';
+import type { UserProfile } from '../types';
 import brandIconSvg from '../assets/figma/brand-icon.svg';
 import manageCorpusSvg from '../assets/figma/manage-corpus.svg';
 import settingsSvg from '../assets/figma/settings.svg';
 
 export interface MainHeaderProps {
-  isAuthenticated?: boolean;
+  user?: UserProfile | null;
   onOpenManageCorpus: () => void;
   onOpenNotebooks?: () => void;
   onOpenSettings?: () => void;
-  onGoToLogin?: () => void;
 }
 
 export const MainHeader: React.FC<MainHeaderProps> = ({
-  isAuthenticated = true,
+  user = null,
   onOpenManageCorpus,
   onOpenNotebooks,
   onOpenSettings,
-  onGoToLogin,
 }) => {
   return (
     <header className="main-header" data-node-id="176:631" data-name="MainHeader">
@@ -31,13 +30,16 @@ export const MainHeader: React.FC<MainHeaderProps> = ({
       </div>
 
       <div className="main-header-utilities" data-node-id="176:649">
-        {!isAuthenticated && onGoToLogin && (
+        {user && (
           <button
             type="button"
-            className="header-signin-pill"
-            onClick={onGoToLogin}
+            className="header-user-pill"
+            title={`${user.name} (${user.role}) — Open Settings`}
+            onClick={onOpenSettings}
           >
-            Sign In
+            <span className="header-user-avatar">{user.initials}</span>
+            <span className="header-user-name">{user.name}</span>
+            {user.role === 'admin' && <span className="role-pill is-admin">Admin</span>}
           </button>
         )}
 

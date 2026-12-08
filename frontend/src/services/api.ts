@@ -2,17 +2,40 @@ import axios from 'axios';
 
 export const apiClient = axios.create({
   baseURL: '/api/v1',
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
   timeout: 30000,
 });
 
+let unauthorizedHandler: (() => void) | null = null;
+
+export function registerUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+const AUTH_EXEMPT_401_PATHS = ['/auth/me', '/auth/login', '/auth/register', '/auth/logout'];
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = (error as { response?: { status?: number }; config?: { url?: string } })?.response?.status;
+    const url = (error as { config?: { url?: string } })?.config?.url ?? '';
+    if (status === 401 && unauthorizedHandler && !AUTH_EXEMPT_401_PATHS.some((p) => url.includes(p))) {
+      unauthorizedHandler();
+    }
+    return Promise.reject(error);
+  }
+);
+
 export interface BackendCorpusItem {
   corpus_id: string;
   name: string;
   description?: string;
   video_count: number;
+  owner_id?: string | null;
+  can_edit?: boolean;
   created_at: string;
 }
 
@@ -38,6 +61,8 @@ export interface BackendVideoListItem extends BackendIndexState {
   status: 'ready' | 'processing' | 'failed';
   slide_count: number;
   corpus_id?: string;
+  owner_id?: string | null;
+  can_edit?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -72,6 +97,8 @@ export interface BackendVideoDetailResponse extends BackendIndexState {
   corpus_id?: string;
   slide_count: number;
   segments: BackendSegmentSummary[];
+  owner_id?: string | null;
+  can_edit?: boolean;
   created_at: string;
 }
 
@@ -362,6 +389,116 @@ export const notebookApi = {
   async getStudyNote(notebookId: string): Promise<BackendStudyNote> {
     const res = await apiClient.get<BackendStudyNote>(`/notebooks/${encodeURIComponent(notebookId)}/study-note`);
     return res.data;
+  },
+};
+
+export interface BackendAuthConfig {
+  allow_registration: boolean;
+  allow_user_uploads: boolean;
+}
+
+export interface BackendUser {
+  user_id: string;
+  username: string;
+  display_name: string;
+  initials: string;
+  role: 'user' | 'admin';
+  is_active: boolean;
+  created_at: string;
+  last_login_at?: string | null;
+}
+
+export interface BackendAdminUser extends BackendUser {
+  video_count: number;
+}
+
+export interface BackendAdminUserListResponse {
+  total: number;
+  items: BackendAdminUser[];
+}
+
+export const authApi = {
+  async getConfig(): Promise<BackendAuthConfig> {
+    const res = await apiClient.get<BackendAuthConfig>('/auth/config');
+    return res.data;
+  },
+
+  async me(): Promise<BackendUser> {
+    const res = await apiClient.get<BackendUser>('/auth/me');
+    return res.data;
+  },
+
+  async login(
+    identifier: string,
+    password: string,
+    rememberSession: boolean
+  ): Promise<BackendUser> {
+    const res = await apiClient.post<BackendUser>('/auth/login', {
+      identifier,
+      password,
+      remember_session: rememberSession,
+    });
+    return res.data;
+  },
+
+  async register(
+    username: string,
+    password: string,
+    displayName: string | undefined,
+    rememberSession: boolean
+  ): Promise<BackendUser> {
+    const res = await apiClient.post<BackendUser>('/auth/register', {
+      username,
+      password,
+      display_name: displayName || undefined,
+      remember_session: rememberSession,
+    });
+    return res.data;
+  },
+
+  async logout(): Promise<void> {
+    await apiClient.post('/auth/logout');
+  },
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await apiClient.post('/auth/change-password', {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  },
+};
+
+export const usersApi = {
+  async list(): Promise<BackendAdminUserListResponse> {
+    const res = await apiClient.get<BackendAdminUserListResponse>('/users');
+    return res.data;
+  },
+
+  async create(payload: {
+    username: string;
+    password: string;
+    display_name?: string;
+    role: 'user' | 'admin';
+  }): Promise<BackendAdminUser> {
+    const res = await apiClient.post<BackendAdminUser>('/users', payload);
+    return res.data;
+  },
+
+  async update(
+    userId: string,
+    patch: {
+      display_name?: string;
+      role?: 'user' | 'admin';
+      is_active?: boolean;
+      new_password?: string;
+    }
+  ): Promise<BackendAdminUser> {
+    const res = await apiClient.patch<BackendAdminUser>(`/users/${encodeURIComponent(userId)}`, patch);
+    return res.data;
+  },
+
+  async remove(userId: string): Promise<void> {
+    await apiClient.delete(`/users/${encodeURIComponent(userId)}`);
   },
 };
 

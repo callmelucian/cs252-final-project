@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import KEYFRAMES_DIR
 from app.core.paths import resolve_stored_path
-from app.models.db_models import NotebookItemModel, NotebookModel, SegmentModel, VideoModel
+from app.models.db_models import NotebookItemModel, NotebookModel, SegmentModel, UserModel, VideoModel
+from app.services.access_service import get_notebook_for_access, get_video_for_view, is_admin
 from app.pipeline.notes.study_note import BaseStudyNoteGenerator, StudyNoteMoment
 from app.schemas.notebook import (
     NotebookCreateRequest,
@@ -169,7 +170,9 @@ def _moment(db: Session, item: NotebookItemModel) -> StudyNoteMoment:
 
 class NotebookService:
     @staticmethod
-    def get_or_404(db: Session, notebook_id: str) -> NotebookModel:
+    def get_or_404(db: Session, notebook_id: str, user: Optional[UserModel] = None) -> NotebookModel:
+        if user is not None:
+            return get_notebook_for_access(db, notebook_id, user)
         nb = db.query(NotebookModel).filter(NotebookModel.id == notebook_id).first()
         if nb is None:
             raise _error(404, "NOTEBOOK_NOT_FOUND", f"Notebook '{notebook_id}' not found.")
@@ -180,34 +183,58 @@ class NotebookService:
         return db.query(NotebookItemModel.id).filter(NotebookItemModel.notebook_id == notebook_id).count()
 
     @staticmethod
-    def create_notebook(db: Session, req: NotebookCreateRequest) -> NotebookResponse:
+    def create_notebook(
+        db: Session,
+        req: NotebookCreateRequest,
+        user: Optional[UserModel] = None,
+    ) -> NotebookResponse:
         now = _now()
-        nb = NotebookModel(name=req.name, description=req.description, created_at=now, updated_at=now)
+        nb = NotebookModel(
+            owner_id=user.id if user is not None else None,
+            name=req.name,
+            description=req.description,
+            created_at=now,
+            updated_at=now,
+        )
         db.add(nb)
         db.commit()
         db.refresh(nb)
         return _summary(nb, 0)
 
     @staticmethod
-    def list_notebooks(db: Session) -> NotebookListResponse:
+    def list_notebooks(
+        db: Session,
+        user: Optional[UserModel] = None,
+        all_users: bool = False,
+    ) -> NotebookListResponse:
         counts = dict(
             db.query(NotebookItemModel.notebook_id, func.count(NotebookItemModel.id))
             .group_by(NotebookItemModel.notebook_id)
             .all()
         )
-        notebooks = db.query(NotebookModel).order_by(NotebookModel.created_at, NotebookModel.id).all()
+        query = db.query(NotebookModel)
+        if user is not None and not (all_users and is_admin(user)):
+            query = query.filter(NotebookModel.owner_id == user.id)
+        notebooks = query.order_by(NotebookModel.created_at, NotebookModel.id).all()
         items = [_summary(nb, counts.get(nb.id, 0)) for nb in notebooks]
         return NotebookListResponse(total=len(items), items=items)
 
     @staticmethod
-    def get_notebook(db: Session, notebook_id: str) -> NotebookDetailResponse:
-        nb = NotebookService.get_or_404(db, notebook_id)
+    def get_notebook(
+        db: Session, notebook_id: str, user: Optional[UserModel] = None
+    ) -> NotebookDetailResponse:
+        nb = NotebookService.get_or_404(db, notebook_id, user=user)
         items = [_item_response(db, it) for it in nb.items]
         return NotebookDetailResponse(**_summary(nb, len(items)).model_dump(), items=items)
 
     @staticmethod
-    def update_notebook(db: Session, notebook_id: str, req: NotebookUpdateRequest) -> NotebookResponse:
-        nb = NotebookService.get_or_404(db, notebook_id)
+    def update_notebook(
+        db: Session,
+        notebook_id: str,
+        req: NotebookUpdateRequest,
+        user: Optional[UserModel] = None,
+    ) -> NotebookResponse:
+        nb = NotebookService.get_or_404(db, notebook_id, user=user)
         if req.name is not None:
             nb.name = req.name
         if "description" in req.model_fields_set:
@@ -218,17 +245,25 @@ class NotebookService:
         return _summary(nb, NotebookService._count(db, nb.id))
 
     @staticmethod
-    def delete_notebook(db: Session, notebook_id: str) -> None:
-        nb = NotebookService.get_or_404(db, notebook_id)
+    def delete_notebook(db: Session, notebook_id: str, user: Optional[UserModel] = None) -> None:
+        nb = NotebookService.get_or_404(db, notebook_id, user=user)
         db.delete(nb)  # items go with it (ORM delete-orphan + FK cascade)
         db.commit()
 
     @staticmethod
-    def add_item(db: Session, notebook_id: str, req: NotebookItemCreateRequest) -> NotebookItemResponse:
-        nb = NotebookService.get_or_404(db, notebook_id)
-        video = db.query(VideoModel).filter(VideoModel.id == req.video_id).first()
-        if video is None:
-            raise _error(404, "VIDEO_NOT_FOUND", f"Video '{req.video_id}' not found.")
+    def add_item(
+        db: Session,
+        notebook_id: str,
+        req: NotebookItemCreateRequest,
+        user: Optional[UserModel] = None,
+    ) -> NotebookItemResponse:
+        nb = NotebookService.get_or_404(db, notebook_id, user=user)
+        if user is not None:
+            video = get_video_for_view(db, req.video_id, user)
+        else:
+            video = db.query(VideoModel).filter(VideoModel.id == req.video_id).first()
+            if video is None:
+                raise _error(404, "VIDEO_NOT_FOUND", f"Video '{req.video_id}' not found.")
 
         dup = db.query(NotebookItemModel).filter(
             NotebookItemModel.notebook_id == nb.id, NotebookItemModel.video_id == video.id
@@ -271,8 +306,10 @@ class NotebookService:
         return _item_response(db, item)
 
     @staticmethod
-    def remove_item(db: Session, notebook_id: str, item_id: str) -> None:
-        nb = NotebookService.get_or_404(db, notebook_id)
+    def remove_item(
+        db: Session, notebook_id: str, item_id: str, user: Optional[UserModel] = None
+    ) -> None:
+        nb = NotebookService.get_or_404(db, notebook_id, user=user)
         item = (
             db.query(NotebookItemModel)
             .filter(NotebookItemModel.id == item_id, NotebookItemModel.notebook_id == nb.id)
@@ -298,18 +335,23 @@ class NotebookService:
         )
 
     @staticmethod
-    def get_study_note(db: Session, notebook_id: str) -> StudyNoteResponse:
-        nb = NotebookService.get_or_404(db, notebook_id)
+    def get_study_note(
+        db: Session, notebook_id: str, user: Optional[UserModel] = None
+    ) -> StudyNoteResponse:
+        nb = NotebookService.get_or_404(db, notebook_id, user=user)
         if _study_note_info(nb) is None:
             raise _error(404, "STUDY_NOTE_NOT_FOUND", f"Notebook '{nb.name}' has no study note yet.")
         return NotebookService._note_response(nb)
 
     @staticmethod
     async def create_study_note(
-        db: Session, notebook_id: str, generator: BaseStudyNoteGenerator
+        db: Session,
+        notebook_id: str,
+        generator: BaseStudyNoteGenerator,
+        user: Optional[UserModel] = None,
     ) -> StudyNoteResponse:
         """Build the moments (lecture order), ask the generator for a note, store it on the notebook."""
-        nb = NotebookService.get_or_404(db, notebook_id)
+        nb = NotebookService.get_or_404(db, notebook_id, user=user)
         items = sorted(nb.items, key=lambda it: ((it.video.title if it.video else ""), it.video_id, it.start_time))
         if not items:
             raise _error(

@@ -11,7 +11,14 @@ from sqlalchemy.orm import Session
 from app.core.database import UPLOADS_DIR, KEYFRAMES_DIR, INDICES_DIR, METADATA_DIR
 from app.core.hardware import EffortLevel, parse_effort
 from app.core.paths import resolve_stored_path
-from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, generate_id
+from app.models.db_models import VideoModel, SegmentModel, JobModel, CorpusModel, UserModel, generate_id
+from app.services.access_service import (
+    can_edit_video,
+    filter_viewable_videos,
+    get_corpus_for_edit,
+    get_video_for_edit,
+    get_video_for_view,
+)
 from app.schemas.video import (
     VideoUploadResponse,
     VideoListResponse,
@@ -98,14 +105,18 @@ class VideoService:
         corpus_id: Optional[str] = None,
         background_tasks: Optional[BackgroundTasks] = None,
         effort: Optional[EffortLevel] = None,
+        user: Optional[UserModel] = None,
     ) -> VideoUploadResponse:
         if corpus_id:
-            corpus = db.query(CorpusModel).filter(CorpusModel.id == corpus_id).first()
-            if not corpus:
-                raise HTTPException(
-                    status_code=404,
-                    detail={"code": "CORPUS_NOT_FOUND", "message": f"Corpus '{corpus_id}' not found."},
-                )
+            if user is not None:
+                get_corpus_for_edit(db, corpus_id, user)
+            else:
+                corpus = db.query(CorpusModel).filter(CorpusModel.id == corpus_id).first()
+                if not corpus:
+                    raise HTTPException(
+                        status_code=404,
+                        detail={"code": "CORPUS_NOT_FOUND", "message": f"Corpus '{corpus_id}' not found."},
+                    )
 
         file_ext = Path(file.filename or "").suffix.lower()
         if file_ext not in ALLOWED_VIDEO_EXTENSIONS:
@@ -148,6 +159,7 @@ class VideoService:
         video = VideoModel(
             id=video_id,
             corpus_id=corpus_id,
+            owner_id=user.id if user is not None else None,
             title=display_title,
             filename=saved_filename,
             file_path=saved_filename,  # relative to UPLOADS_DIR (portable across hosts)
@@ -202,8 +214,9 @@ class VideoService:
         status: Optional[str] = None,
         limit: int = 20,
         offset: int = 0,
+        user: Optional[UserModel] = None,
     ) -> VideoListResponse:
-        query = db.query(VideoModel)
+        query = filter_viewable_videos(db.query(VideoModel), user)
         if corpus_id:
             query = query.filter(VideoModel.corpus_id == corpus_id)
         if status:
@@ -224,11 +237,16 @@ class VideoService:
             for j in jobs:
                 latest_jobs[j.video_id] = j  # ascending order: the last one wins
 
-        items = [VideoService._list_item(db, v, latest_jobs.get(v.id)) for v in videos]
+        items = [VideoService._list_item(db, v, latest_jobs.get(v.id), user=user) for v in videos]
         return VideoListResponse(total=total, items=items)
 
     @staticmethod
-    def _list_item(db: Session, v: VideoModel, latest_job: Optional[JobModel]) -> VideoListItem:
+    def _list_item(
+        db: Session,
+        v: VideoModel,
+        latest_job: Optional[JobModel],
+        user: Optional[UserModel] = None,
+    ) -> VideoListItem:
         st = VideoStatus.READY
         if v.status == "processing":
             st = VideoStatus.PROCESSING
@@ -241,6 +259,8 @@ class VideoService:
             status=st,
             slide_count=v.slide_count or 0,
             corpus_id=v.corpus_id,
+            owner_id=v.owner_id,
+            can_edit=can_edit_video(user, v),
             created_at=v.created_at,
             updated_at=v.updated_at,
             latest_job=VideoService._job_summary(latest_job),
@@ -248,26 +268,39 @@ class VideoService:
         )
 
     @staticmethod
-    def _require_corpus(db: Session, corpus_id: Optional[str]) -> None:
-        if corpus_id and not db.query(CorpusModel.id).filter(CorpusModel.id == corpus_id).first():
+    def _require_corpus(db: Session, corpus_id: Optional[str], user: Optional[UserModel] = None) -> None:
+        if not corpus_id:
+            return
+        if user is not None:
+            get_corpus_for_edit(db, corpus_id, user)
+            return
+        if not db.query(CorpusModel.id).filter(CorpusModel.id == corpus_id).first():
             raise HTTPException(
                 status_code=404,
                 detail={"code": "CORPUS_NOT_FOUND", "message": f"Corpus '{corpus_id}' not found."},
             )
 
     @staticmethod
-    def update_video(db: Session, video_id: str, req: VideoUpdateRequest) -> VideoListItem:
+    def update_video(
+        db: Session,
+        video_id: str,
+        req: VideoUpdateRequest,
+        user: Optional[UserModel] = None,
+    ) -> VideoListItem:
         """Rename a video and/or move it to another corpus (corpus_id null = uncategorized)."""
-        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
-        if not video:
-            raise HTTPException(
-                status_code=404,
-                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
-            )
+        if user is not None:
+            video = get_video_for_edit(db, video_id, user)
+        else:
+            video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+            if not video:
+                raise HTTPException(
+                    status_code=404,
+                    detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+                )
         if req.title is not None:
             video.title = req.title
         if "corpus_id" in req.model_fields_set:
-            VideoService._require_corpus(db, req.corpus_id)
+            VideoService._require_corpus(db, req.corpus_id, user=user)
             video.corpus_id = req.corpus_id
         video.updated_at = datetime.now(timezone.utc)
         db.commit()
@@ -275,14 +308,30 @@ class VideoService:
         latest = (
             db.query(JobModel).filter(JobModel.video_id == video.id).order_by(JobModel.started_at.desc()).first()
         )
-        return VideoService._list_item(db, video, latest)
+        return VideoService._list_item(db, video, latest, user=user)
 
     @staticmethod
-    def move_videos(db: Session, req: VideoMoveRequest) -> VideoMoveResponse:
+    def move_videos(
+        db: Session,
+        req: VideoMoveRequest,
+        user: Optional[UserModel] = None,
+    ) -> VideoMoveResponse:
         """Move several videos to one corpus (or uncategorized). Unknown video ids are reported, not moved."""
-        VideoService._require_corpus(db, req.corpus_id)
+        VideoService._require_corpus(db, req.corpus_id, user=user)
         wanted = list(dict.fromkeys(req.video_ids))
-        found = {row.id for row in db.query(VideoModel.id).filter(VideoModel.id.in_(wanted)).all()}
+        if user is not None:
+            visible = filter_viewable_videos(db.query(VideoModel), user).filter(VideoModel.id.in_(wanted)).all()
+            if any(not can_edit_video(user, v) for v in visible):
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "code": "FORBIDDEN",
+                        "message": "You do not have permission to move one or more selected lectures.",
+                    },
+                )
+            found = {v.id for v in visible}
+        else:
+            found = {row.id for row in db.query(VideoModel.id).filter(VideoModel.id.in_(wanted)).all()}
         if found:
             db.query(VideoModel).filter(VideoModel.id.in_(found)).update(
                 {VideoModel.corpus_id: req.corpus_id, VideoModel.updated_at: datetime.now(timezone.utc)},
@@ -309,13 +358,8 @@ class VideoService:
         )
 
     @staticmethod
-    def get_video(db: Session, video_id: str) -> VideoDetailResponse:
-        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
-        if not video:
-            raise HTTPException(
-                status_code=404,
-                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
-            )
+    def get_video(db: Session, video_id: str, user: Optional[UserModel] = None) -> VideoDetailResponse:
+        video = get_video_for_view(db, video_id, user)
 
         segments = [
             SegmentSummary(
@@ -345,18 +389,23 @@ class VideoService:
             corpus_id=video.corpus_id,
             slide_count=video.slide_count or len(segments),
             segments=segments,
+            owner_id=video.owner_id,
+            can_edit=can_edit_video(user, video),
             created_at=video.created_at,
             **index_state(db, video),
         )
 
     @staticmethod
-    def delete_video(db: Session, video_id: str) -> None:
-        video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
-        if not video:
-            raise HTTPException(
-                status_code=404,
-                detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
-            )
+    def delete_video(db: Session, video_id: str, user: Optional[UserModel] = None) -> None:
+        if user is not None:
+            video = get_video_for_edit(db, video_id, user)
+        else:
+            video = db.query(VideoModel).filter(VideoModel.id == video_id).first()
+            if not video:
+                raise HTTPException(
+                    status_code=404,
+                    detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},
+                )
 
         source = resolve_stored_path(video.file_path, UPLOADS_DIR)
         if source is not None and source.is_file():
@@ -386,7 +435,7 @@ class VideoService:
         return None
 
     @staticmethod
-    def reindex_video(db: Session, video_id: str) -> ReindexResponse:
+    def reindex_video(db: Session, video_id: str, user: Optional[UserModel] = None) -> ReindexResponse:
         """Re-embed a video's stored segments and rebuild its FAISS/BM25 indices (no re-ingestion).
 
         Synchronous on purpose: the router runs it in a worker thread, so embedding every
@@ -394,7 +443,9 @@ class VideoService:
         """
         from app.pipeline.orchestrator import ReindexInProgress, default_orchestrator
 
-        if not db.query(VideoModel.id).filter(VideoModel.id == video_id).first():
+        if user is not None:
+            get_video_for_edit(db, video_id, user)
+        elif not db.query(VideoModel.id).filter(VideoModel.id == video_id).first():
             raise HTTPException(
                 status_code=404,
                 detail={"code": "VIDEO_NOT_FOUND", "message": f"Video '{video_id}' not found."},

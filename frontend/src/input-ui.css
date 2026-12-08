@@ -3164,3 +3164,199 @@
   background: #1d1d21;
   color: #ffffff;
 }
+
+/* --- MVP AuthN / AuthZ Additions --- */
+
+.login-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid #2e2e32;
+  border-radius: 10px;
+}
+
+.login-mode-tab {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.login-mode-tab.is-active {
+  background: #27272a;
+  color: #ffffff;
+}
+
+.login-text-input-plain {
+  padding-left: 14px !important;
+}
+
+.header-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid #2e2e32;
+  border-radius: 999px;
+  padding: 4px 10px 4px 4px;
+  color: #f4f4f5;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.header-user-pill:hover {
+  border-color: #4b4b52;
+}
+
+.header-user-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #2b6cb0;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-user-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.role-pill.is-admin {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.role-pill.is-user {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.role-pill.is-disabled {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.settings-subform,
+.settings-users-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #2e2e32;
+}
+
+.settings-subform-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.settings-text-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #141416;
+  border: 1px solid #2e2e32;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #f4f4f5;
+  font-size: 13px;
+}
+
+.settings-text-input:focus {
+  outline: none;
+  border-color: #52525b;
+}
+
+.settings-subform-actions,
+.settings-users-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.settings-users-toolbar {
+  justify-content: flex-start;
+}
+
+.settings-inline-notice {
+  margin: 0;
+  font-size: 12px;
+}
+
+.settings-inline-notice.is-error {
+  color: #fca5a5;
+}
+
+.settings-inline-notice.is-ok {
+  color: #86efac;
+}
+
+.settings-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.settings-user-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid #27272a;
+}
+
+.settings-user-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-user-reset-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}

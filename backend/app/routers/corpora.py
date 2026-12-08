@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.deps import get_current_user
+from app.models.db_models import UserModel
 from app.schemas.corpus import (
     CorpusCreateRequest,
     CorpusListResponse,
@@ -19,8 +21,12 @@ router = APIRouter(prefix="/corpora", tags=["Corpora"])
     summary="Create Corpus",
     description="Create a named collection/folder to group multiple lecture videos.",
 )
-def create_corpus(req: CorpusCreateRequest, db: Session = Depends(get_db)):
-    return CorpusService.create_corpus(db=db, req=req)
+def create_corpus(
+    req: CorpusCreateRequest,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return CorpusService.create_corpus(db=db, req=req, user=user)
 
 @router.get(
     "",
@@ -29,8 +35,11 @@ def create_corpus(req: CorpusCreateRequest, db: Session = Depends(get_db)):
     summary="List Corpora",
     description="Retrieve a list of video collections, oldest first.",
 )
-def list_corpora(db: Session = Depends(get_db)):
-    return CorpusService.list_corpora(db=db)
+def list_corpora(
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return CorpusService.list_corpora(db=db, user=user)
 
 @router.patch(
     "/{corpus_id}",
@@ -39,8 +48,13 @@ def list_corpora(db: Session = Depends(get_db)):
     summary="Update Corpus",
     description="Rename a corpus and/or change its description. Omitted fields are left unchanged.",
 )
-def update_corpus(corpus_id: str, req: CorpusUpdateRequest, db: Session = Depends(get_db)):
-    return CorpusService.update_corpus(db=db, corpus_id=corpus_id, req=req)
+def update_corpus(
+    corpus_id: str,
+    req: CorpusUpdateRequest,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return CorpusService.update_corpus(db=db, corpus_id=corpus_id, req=req, user=user)
 
 @router.delete(
     "/{corpus_id}",
@@ -48,8 +62,12 @@ def update_corpus(corpus_id: str, req: CorpusUpdateRequest, db: Session = Depend
     summary="Delete Corpus",
     description="Delete a corpus. Its videos are kept and become uncategorized (corpus_id = null).",
 )
-def delete_corpus(corpus_id: str, db: Session = Depends(get_db)):
-    CorpusService.delete_corpus(db=db, corpus_id=corpus_id)
+def delete_corpus(
+    corpus_id: str,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    CorpusService.delete_corpus(db=db, corpus_id=corpus_id, user=user)
     return None
 
 @router.post(
@@ -59,5 +77,10 @@ def delete_corpus(corpus_id: str, db: Session = Depends(get_db)):
     summary="Merge Corpus",
     description="Move every video of this corpus into `target_corpus_id`, then delete this corpus. Returns the target.",
 )
-def merge_corpus(corpus_id: str, req: CorpusMergeRequest, db: Session = Depends(get_db)):
-    return CorpusService.merge_corpus(db=db, corpus_id=corpus_id, req=req)
+def merge_corpus(
+    corpus_id: str,
+    req: CorpusMergeRequest,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return CorpusService.merge_corpus(db=db, corpus_id=corpus_id, req=req, user=user)

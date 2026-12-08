@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import type { PipelinePreferences, UserProfile, VideoItem } from '../types';
-import type { BackendHardwareInfo, BackendSystemInfo, EffortLevel } from '../services/api';
+import {
+  usersApi,
+  type BackendAdminUser,
+  type BackendHardwareInfo,
+  type BackendSystemInfo,
+  type EffortLevel,
+} from '../services/api';
+import { authService } from '../services/auth';
 import settingsSvg from '../assets/figma/settings.svg';
 import logoutIconSvg from '../assets/figma/logout-icon.svg';
 import settingsChevronSvg from '../assets/figma/settings-chevron.svg';
@@ -51,12 +58,60 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [draftEffort, setDraftEffort] = useState<EffortLevel | null>(effort ?? null);
   const [isPipelineOpen, setIsPipelineOpen] = useState(false);
 
+  // Password update state (signed-in users)
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMessage, setPwMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
+
+  // Admin user management state
+  const [isUsersOpen, setIsUsersOpen] = useState(false);
+  const [adminUsers, setAdminUsers] = useState<BackendAdminUser[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserDisplayName, setNewUserDisplayName] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserRole, setNewUserRole] = useState<'user' | 'admin'>('user');
+  const [resetUserId, setResetUserId] = useState<string | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+
+  const loadAdminUsers = async () => {
+    if (user?.role !== 'admin') return;
+    setUsersLoading(true);
+    setUsersError(null);
+    try {
+      const res = await usersApi.list();
+      setAdminUsers(res.items);
+    } catch (err) {
+      setUsersError(err instanceof Error ? err.message : 'Failed to load users.');
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       setDraft(preferences);
       setDraftEffort(effort ?? null);
+      setPwMessage(null);
+      setCurrentPw('');
+      setNewPw('');
+      setConfirmPw('');
+      setUsersError(null);
+      setResetUserId(null);
+      setResetPasswordValue('');
     }
   }, [isOpen, preferences, effort]);
+
+  useEffect(() => {
+    if (isOpen && isUsersOpen && user?.role === 'admin') {
+      void loadAdminUsers();
+    }
+  }, [isOpen, isUsersOpen, user?.role]);
 
   if (!isOpen) return null;
 
@@ -80,12 +135,89 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const selectedProvider = systemInfo?.ai_providers?.find((p) => p.id === draft.aiProvider);
 
   const handleSave = () => {
-    onSavePreferences(draft, draftEffort);
+    onSavePreferences(draft, user?.role === 'admin' ? draftEffort : null);
     onClose();
   };
 
   const toggleVerification = () =>
     setDraft((prev) => ({ ...prev, enableVerification: !prev.enableVerification }));
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwMessage(null);
+    if (newPw.length < 8) {
+      setPwMessage({ kind: 'error', text: 'New password must be at least 8 characters.' });
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setPwMessage({ kind: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await authService.changePassword(currentPw, newPw);
+      setCurrentPw('');
+      setNewPw('');
+      setConfirmPw('');
+      setPwMessage({ kind: 'ok', text: 'Password updated. Other sessions have been signed out.' });
+    } catch (err) {
+      setPwMessage({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Could not update password.',
+      });
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUsersError(null);
+    try {
+      await usersApi.create({
+        username: newUserEmail.trim(),
+        display_name: newUserDisplayName.trim() || undefined,
+        password: newUserPassword,
+        role: newUserRole,
+      });
+      setNewUserEmail('');
+      setNewUserDisplayName('');
+      setNewUserPassword('');
+      setNewUserRole('user');
+      setShowAddUser(false);
+      await loadAdminUsers();
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: { message?: string } } } })?.response?.data?.detail;
+      setUsersError(detail?.message || (err instanceof Error ? err.message : 'Could not create user.'));
+    }
+  };
+
+  const handlePatchUser = async (
+    targetId: string,
+    patch: { role?: 'user' | 'admin'; is_active?: boolean; new_password?: string }
+  ) => {
+    setUsersError(null);
+    try {
+      await usersApi.update(targetId, patch);
+      setResetUserId(null);
+      setResetPasswordValue('');
+      await loadAdminUsers();
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: { message?: string } } } })?.response?.data?.detail;
+      setUsersError(detail?.message || (err instanceof Error ? err.message : 'Could not update user.'));
+    }
+  };
+
+  const handleDeleteUser = async (target: BackendAdminUser) => {
+    setUsersError(null);
+    try {
+      await usersApi.remove(target.user_id);
+      await loadAdminUsers();
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: { message?: string } } } })?.response?.data?.detail;
+      setUsersError(detail?.message || (err instanceof Error ? err.message : 'Could not delete user.'));
+    }
+  };
 
   return (
     <div
@@ -130,14 +262,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="settings-profile-card" data-node-id="205:1048">
             <div className="settings-profile-left">
               <div className="settings-avatar-circle" data-node-id="205:1050">
-                <span>{user ? user.initials : 'GU'}</span>
+                <span>{user ? user.initials : 'US'}</span>
               </div>
               <div className="settings-profile-info">
                 <span className="settings-profile-name" data-node-id="205:1055">
-                  {user ? user.name : 'Guest Preview'}
+                  {user ? user.name : 'Signed Out'}
+                  {user && (
+                    <span className={`role-pill ${user.role === 'admin' ? 'is-admin' : 'is-user'}`}>
+                      {user.role === 'admin' ? 'Admin' : 'User'}
+                    </span>
+                  )}
                 </span>
                 <span className="settings-profile-email" data-node-id="205:1057">
-                  {user ? user.email : 'Read-only preview session'}
+                  {user ? user.username : 'Not signed in'}
                 </span>
               </div>
             </div>
@@ -299,47 +436,49 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Indexing */}
-          <div className="settings-section">
-            <span className="settings-section-label">INDEXING</span>
-            <div className="settings-options-list">
-              <div className="settings-option-card">
-                <div className="settings-option-text">
-                  <span className="settings-option-title">Default Hardware Effort</span>
-                  <span className="settings-option-desc">
-                    {selectedEffort
-                      ? selectedEffort.description
-                      : hardware
-                      ? 'CPU share an indexing job may use'
-                      : 'Unavailable: the server is unreachable'}
-                  </span>
-                </div>
-                {hardware && hardware.effort_levels.length > 0 && (
-                  <div className="settings-select-wrap">
-                    <select
-                      className="settings-model-select"
-                      aria-label="Default hardware effort"
-                      value={currentEffort ?? undefined}
-                      onChange={(e) => setDraftEffort(e.target.value as EffortLevel)}
-                    >
-                      {hardware.effort_levels.map((lv) => (
-                        <option key={lv.level} value={lv.level}>
-                          {lv.label} ({lv.cpu_threads.total}/{hardware.cpu_count} threads)
-                        </option>
-                      ))}
-                    </select>
-                    <img
-                      src={selectChevronSvg}
-                      width={16}
-                      height={16}
-                      className="settings-select-chevron"
-                      alt=""
-                    />
+          {/* Indexing (administrators only) */}
+          {user?.role === 'admin' && (
+            <div className="settings-section">
+              <span className="settings-section-label">INDEXING</span>
+              <div className="settings-options-list">
+                <div className="settings-option-card">
+                  <div className="settings-option-text">
+                    <span className="settings-option-title">Default Hardware Effort</span>
+                    <span className="settings-option-desc">
+                      {selectedEffort
+                        ? selectedEffort.description
+                        : hardware
+                        ? 'CPU share an indexing job may use'
+                        : 'Unavailable: the server is unreachable'}
+                    </span>
                   </div>
-                )}
+                  {hardware && hardware.effort_levels.length > 0 && (
+                    <div className="settings-select-wrap">
+                      <select
+                        className="settings-model-select"
+                        aria-label="Default hardware effort"
+                        value={currentEffort ?? undefined}
+                        onChange={(e) => setDraftEffort(e.target.value as EffortLevel)}
+                      >
+                        {hardware.effort_levels.map((lv) => (
+                          <option key={lv.level} value={lv.level}>
+                            {lv.label} ({lv.cpu_threads.total}/{hardware.cpu_count} threads)
+                          </option>
+                        ))}
+                      </select>
+                      <img
+                        src={selectChevronSvg}
+                        width={16}
+                        height={16}
+                        className="settings-select-chevron"
+                        alt=""
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Server Pipeline (read-only) */}
           <div className="settings-section" data-node-id="205:1075">
@@ -395,6 +534,260 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             )}
           </div>
+
+          {user && (
+            <div className="settings-section">
+              <button
+                type="button"
+                className="settings-accordion-trigger"
+                onClick={() => setIsPasswordOpen((prev) => !prev)}
+                aria-expanded={isPasswordOpen}
+              >
+                <span className="settings-section-label">SECURITY · CHANGE PASSWORD</span>
+                <img
+                  src={settingsChevronSvg}
+                  width={16}
+                  height={16}
+                  className={`settings-accordion-chevron ${isPasswordOpen ? 'is-open' : ''}`}
+                  alt=""
+                />
+              </button>
+
+              {isPasswordOpen && (
+                <form className="settings-subform" onSubmit={handlePasswordSubmit}>
+                  <input
+                    type="password"
+                    className="settings-text-input"
+                    placeholder="Current password"
+                    value={currentPw}
+                    onChange={(e) => setCurrentPw(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <div className="settings-subform-row">
+                    <input
+                      type="password"
+                      className="settings-text-input"
+                      placeholder="New password (min 8 chars)"
+                      value={newPw}
+                      onChange={(e) => setNewPw(e.target.value)}
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                    />
+                    <input
+                      type="password"
+                      className="settings-text-input"
+                      placeholder="Confirm new password"
+                      value={confirmPw}
+                      onChange={(e) => setConfirmPw(e.target.value)}
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                    />
+                  </div>
+                  {pwMessage && (
+                    <p className={`settings-inline-notice ${pwMessage.kind === 'error' ? 'is-error' : 'is-ok'}`}>
+                      {pwMessage.text}
+                    </p>
+                  )}
+                  <div className="settings-subform-actions">
+                    <button type="submit" className="drawer-inline-save-btn" disabled={pwSaving}>
+                      {pwSaving ? 'Updating…' : 'Update Password'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
+          {user?.role === 'admin' && (
+            <div className="settings-section">
+              <button
+                type="button"
+                className="settings-accordion-trigger"
+                onClick={() => setIsUsersOpen((prev) => !prev)}
+                aria-expanded={isUsersOpen}
+              >
+                <span className="settings-section-label">
+                  USER MANAGEMENT (ADMIN){adminUsers.length > 0 ? ` · ${adminUsers.length}` : ''}
+                </span>
+                <img
+                  src={settingsChevronSvg}
+                  width={16}
+                  height={16}
+                  className={`settings-accordion-chevron ${isUsersOpen ? 'is-open' : ''}`}
+                  alt=""
+                />
+              </button>
+
+              {isUsersOpen && (
+                <div className="settings-users-panel">
+                  <div className="settings-users-toolbar">
+                    <button
+                      type="button"
+                      className="drawer-action-btn"
+                      onClick={() => setShowAddUser((prev) => !prev)}
+                    >
+                      {showAddUser ? 'Cancel' : '+ Add User'}
+                    </button>
+                    <button
+                      type="button"
+                      className="drawer-action-btn"
+                      onClick={() => void loadAdminUsers()}
+                      disabled={usersLoading}
+                    >
+                      Refresh
+                    </button>
+                  </div>
+
+                  {showAddUser && (
+                    <form className="settings-subform" onSubmit={handleCreateUser}>
+                      <div className="settings-subform-row">
+                        <input
+                          type="text"
+                          className="settings-text-input"
+                          placeholder="Username / email"
+                          value={newUserEmail}
+                          onChange={(e) => setNewUserEmail(e.target.value)}
+                          required
+                        />
+                        <input
+                          type="text"
+                          className="settings-text-input"
+                          placeholder="Display name (optional)"
+                          value={newUserDisplayName}
+                          onChange={(e) => setNewUserDisplayName(e.target.value)}
+                        />
+                      </div>
+                      <div className="settings-subform-row">
+                        <input
+                          type="password"
+                          className="settings-text-input"
+                          placeholder="Password (min 8 chars)"
+                          value={newUserPassword}
+                          onChange={(e) => setNewUserPassword(e.target.value)}
+                          minLength={8}
+                          required
+                        />
+                        <select
+                          className="settings-model-select"
+                          aria-label="New user role"
+                          value={newUserRole}
+                          onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
+                        >
+                          <option value="user">User</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                      </div>
+                      <div className="settings-subform-actions">
+                        <button type="submit" className="drawer-inline-save-btn">
+                          Create User
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {usersError && <p className="settings-inline-notice is-error">{usersError}</p>}
+
+                  {usersLoading && adminUsers.length === 0 ? (
+                    <p className="settings-pipeline-note">Loading users…</p>
+                  ) : (
+                    <div className="settings-users-list">
+                      {adminUsers.map((u) => {
+                        const isSelf = u.user_id === user.id;
+                        return (
+                          <div key={u.user_id} className="settings-user-row">
+                            <div className="settings-user-meta">
+                              <span className="settings-option-title">
+                                {u.display_name}{' '}
+                                <span className={`role-pill ${u.role === 'admin' ? 'is-admin' : 'is-user'}`}>
+                                  {u.role}
+                                </span>
+                                {!u.is_active && <span className="role-pill is-disabled">disabled</span>}
+                              </span>
+                              <span className="settings-option-desc">
+                                {u.username} · {u.video_count} {u.video_count === 1 ? 'lecture' : 'lectures'}
+                              </span>
+                            </div>
+
+                            <div className="settings-user-actions">
+                              <button
+                                type="button"
+                                className="drawer-action-btn"
+                                disabled={isSelf}
+                                title={isSelf ? 'Cannot demote your own role' : 'Toggle admin/user role'}
+                                onClick={() =>
+                                  void handlePatchUser(u.user_id, {
+                                    role: u.role === 'admin' ? 'user' : 'admin',
+                                  })
+                                }
+                              >
+                                {u.role === 'admin' ? 'Make User' : 'Make Admin'}
+                              </button>
+                              <button
+                                type="button"
+                                className="drawer-action-btn"
+                                disabled={isSelf}
+                                title={isSelf ? 'Cannot disable your own account' : 'Enable or disable account'}
+                                onClick={() =>
+                                  void handlePatchUser(u.user_id, { is_active: !u.is_active })
+                                }
+                              >
+                                {u.is_active ? 'Disable' : 'Enable'}
+                              </button>
+                              <button
+                                type="button"
+                                className="drawer-action-btn"
+                                onClick={() => {
+                                  setResetUserId((prev) => (prev === u.user_id ? null : u.user_id));
+                                  setResetPasswordValue('');
+                                }}
+                              >
+                                Reset PW
+                              </button>
+                              <button
+                                type="button"
+                                className="drawer-action-btn drawer-delete-btn"
+                                disabled={isSelf}
+                                title={isSelf ? 'Cannot delete your own account' : 'Delete user'}
+                                onClick={() => void handleDeleteUser(u)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+
+                            {resetUserId === u.user_id && (
+                              <div className="settings-user-reset-row">
+                                <input
+                                  type="password"
+                                  className="settings-text-input"
+                                  placeholder="New password (min 8 chars)"
+                                  value={resetPasswordValue}
+                                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                                  minLength={8}
+                                />
+                                <button
+                                  type="button"
+                                  className="drawer-inline-save-btn"
+                                  disabled={resetPasswordValue.length < 8}
+                                  onClick={() =>
+                                    void handlePatchUser(u.user_id, { new_password: resetPasswordValue })
+                                  }
+                                >
+                                  Set
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Footer */}

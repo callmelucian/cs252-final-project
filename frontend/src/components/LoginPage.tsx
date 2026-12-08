@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye } from 'lucide-react';
 import type { UserProfile } from '../types';
-import { mockAuthService } from '../services/auth';
+import { authService } from '../services/auth';
 import loginBrandSvg from '../assets/figma/login-brand.svg';
 import loginAtSvg from '../assets/figma/login-at.svg';
 import loginLockSvg from '../assets/figma/login-lock.svg';
@@ -10,35 +10,60 @@ import loginArrowRightSvg from '../assets/figma/login-arrow-right.svg';
 import checkboxCheckSvg from '../assets/figma/checkbox-check.svg';
 
 export interface LoginPageProps {
+  allowRegistration?: boolean;
+  initialMode?: 'login' | 'register';
   onLoginSuccess: (user: UserProfile) => void;
-  onExplorePreview?: () => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
+  allowRegistration = true,
+  initialMode = 'login',
   onLoginSuccess,
-  onExplorePreview,
 }) => {
-  const [identifier, setIdentifier] = useState('sterling@cs.stanford.edu');
-  const [password, setPassword] = useState('••••••••••••');
+  const [mode, setMode] = useState<'login' | 'register'>(
+    allowRegistration && initialMode === 'register' ? 'register' : 'login'
+  );
+  const [identifier, setIdentifier] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberSession, setRememberSession] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const isRegister = allowRegistration && mode === 'register';
+
+  const switchMode = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    setErrorMessage(null);
+    setConfirmPassword('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     setErrorMessage(null);
+
+    if (isRegister && password !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const user = await mockAuthService.loginWithPassword(
-        identifier,
-        password,
-        rememberSession
-      );
+      const user = isRegister
+        ? await authService.registerAccount(identifier, password, displayName, rememberSession)
+        : await authService.loginWithPassword(identifier, password, rememberSession);
       onLoginSuccess(user);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to sign in.');
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : isRegister
+          ? 'Unable to create account.'
+          : 'Unable to sign in.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -69,11 +94,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {/* Horizontal Divider */}
           <div className="login-divider" data-node-id="201:299" />
 
-          {/* Password Login Form */}
+          {allowRegistration && (
+            <div className="login-mode-tabs" role="tablist" aria-label="Authentication mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isRegister}
+                className={`login-mode-tab ${!isRegister ? 'is-active' : ''}`}
+                onClick={() => switchMode('login')}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isRegister}
+                className={`login-mode-tab ${isRegister ? 'is-active' : ''}`}
+                onClick={() => switchMode('register')}
+              >
+                Create Account
+              </button>
+            </div>
+          )}
+
+          {/* Password Auth Form */}
           <form className="login-form" data-node-id="201:303" onSubmit={handleSubmit}>
             <div className="login-field-group" data-node-id="201:304">
               <label htmlFor="login-identifier" className="login-field-label">
-                Institutional Email / Username
+                {isRegister ? 'Username or Institutional Email' : 'Username / Institutional Email'}
               </label>
               <div className="login-input-wrap">
                 <img
@@ -89,16 +137,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   className="login-text-input"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="sterling@cs.stanford.edu"
+                  placeholder={isRegister ? 'e.g. alice or alice@university.edu' : 'admin or you@university.edu'}
                   autoComplete="username"
                   required
                 />
               </div>
             </div>
 
+            {isRegister && (
+              <div className="login-field-group">
+                <label htmlFor="login-display-name" className="login-field-label">
+                  Display Name (optional)
+                </label>
+                <div className="login-input-wrap">
+                  <input
+                    id="login-display-name"
+                    type="text"
+                    className="login-text-input login-text-input-plain"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="e.g. Alice Chen"
+                    autoComplete="name"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="login-field-group" data-node-id="201:312">
               <label htmlFor="login-password" className="login-field-label">
-                Password
+                Password {isRegister ? '(minimum 8 characters)' : ''}
               </label>
               <div className="login-input-wrap">
                 <img
@@ -114,8 +181,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   className="login-text-input login-password-input"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
+                  placeholder={isRegister ? 'Choose a password (min 8 chars)' : 'Enter your password'}
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  minLength={isRegister ? 8 : 1}
                   required
                 />
                 <button
@@ -134,6 +202,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
             </div>
 
+            {isRegister && (
+              <div className="login-field-group">
+                <label htmlFor="login-confirm-password" className="login-field-label">
+                  Confirm Password
+                </label>
+                <div className="login-input-wrap">
+                  <img
+                    src={loginLockSvg}
+                    width={12}
+                    height={16}
+                    className="login-input-icon-left login-lock-icon"
+                    alt=""
+                  />
+                  <input
+                    id="login-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="login-text-input login-password-input"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
             <label className="login-remember-row" data-node-id="201:324">
               <button
                 type="button"
@@ -147,11 +243,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <span className="login-remember-label">Remember session for 30 days</span>
             </label>
 
-            <p className="login-demo-note">
-              Demo sign-in: there are no accounts yet. Any email and a password of 4 or more
-              characters work, and signing in does not protect anything on the server.
-            </p>
-
             {errorMessage && (
               <p className="login-error-banner" role="alert">
                 {errorMessage}
@@ -164,19 +255,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               data-node-id="201:328"
               disabled={isSubmitting}
             >
-              <span>{isSubmitting ? 'Signing In…' : 'Sign In to Workspace'}</span>
+              <span>
+                {isSubmitting
+                  ? isRegister
+                    ? 'Creating Account…'
+                    : 'Signing In…'
+                  : isRegister
+                  ? 'Create Account & Sign In'
+                  : 'Sign In to Workspace'}
+              </span>
               <img src={loginArrowRightSvg} width={12} height={12} alt="" />
             </button>
-
-            {onExplorePreview && (
-              <button
-                type="button"
-                className="login-preview-back-link"
-                onClick={onExplorePreview}
-              >
-                Return to read-only preview mode
-              </button>
-            )}
           </form>
         </div>
       </main>

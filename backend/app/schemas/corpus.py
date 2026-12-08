@@ -38,6 +38,8 @@ class CorpusResponse(BaseModel):
     name: str
     description: Optional[str] = None
     video_count: int
+    owner_id: Optional[str] = None
+    can_edit: bool = True
     created_at: datetime
 
 class CorpusListResponse(BaseModel):

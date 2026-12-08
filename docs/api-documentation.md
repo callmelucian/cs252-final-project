@@ -11,7 +11,8 @@
 ## Table of Contents
 
 1. [Overview & Standards](#1-overview--standards)
-2. [Data Models & Types](#2-data-models--types)
+2. [Authentication & User Management](#2a-authentication--user-management)
+3. [Data Models & Types](#2-data-models--types)
 3. [Video & Corpus Management](#3-video--corpus-management)
    - [Upload Video](#31-upload-video)
    - [List Videos](#32-list-videos)
@@ -48,7 +49,26 @@ All API requests and responses adhere to standard REST conventions:
 - **Client & Server Errors**: Return standard error envelopes with machine-readable error codes.
 - **Asynchronous Execution**: Long-running multimodal tasks (speech-to-text, OCR, vector embedding) return `202 Accepted` with a `job_id` for polling.
 - **Video Playback**: Media stream endpoints support HTTP `Range` headers (`206 Partial Content`) for instant timeline scrubbing.
-- **Auth & CORS**: there is no user authentication (single-user course demo). Browser origins allowed by CORS come from `CORS_ORIGINS`; admin/dev-only endpoints are disabled unless `ENABLE_ADMIN_ENDPOINTS=1`.
+- **Auth & CORS**: Cookie-backed password authentication (`lecture_nav_session` `HttpOnly` cookie, `SameSite=Lax`, `Path=/api`) with SQLite-backed server sessions, per-user workspace isolation, and an `admin` role. All workspace endpoints (`videos`, `corpora`, `jobs`, `search`, `media`, `metadata`, `notebooks`, `system`) require an authenticated session (`401 UNAUTHENTICATED` otherwise); only `/`, `/api/v1/health`, and `/api/v1/auth/{config,login,register,logout}` are public. Browser origins allowed by CORS come from `CORS_ORIGINS`; admin/dev-only endpoints additionally require `ENABLE_ADMIN_ENDPOINTS=1`.
+
+---
+
+## 2a. Authentication & User Management
+
+All `/auth/*` and `/users/*` routes operate over standard JSON and set/read the `lecture_nav_session` cookie.
+
+| Method | Path | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/auth/config` | Public | Returns `{ allow_registration, allow_user_uploads }`. |
+| `POST` | `/auth/login` | Public | Verifies `{ identifier, password, remember_session }`, sets `lecture_nav_session` cookie, returns `UserResponse`. |
+| `POST` | `/auth/register` | Public (`ALLOW_REGISTRATION=1`) | Creates a `user` account (`409 USERNAME_TAKEN`), sets session cookie, returns `201 UserResponse`. |
+| `POST` | `/auth/logout` | Public | Deletes server session and clears cookie (`204`). |
+| `GET` | `/auth/me` | Required (`401`) | Returns the current `UserResponse`. |
+| `POST` | `/auth/change-password` | Required (`401`) | Verifies `current_password`, updates password (`new_password`), revokes all other sessions (`204`). |
+| `GET` | `/users` | Admin (`403`) | Lists all user accounts and their owned video counts. |
+| `POST` | `/users` | Admin (`403`) | Creates a `user` or `admin` account (`201`). |
+| `PATCH` | `/users/{user_id}` | Admin (`403`) | Updates `display_name`, `role`, `is_active`, or `new_password`; disabling/resetting revokes active sessions. |
+| `DELETE` | `/users/{user_id}` | Admin (`403`) | Deletes a user account (cannot delete self; owned videos/corpora set `owner_id=null`). |
 
 ---
 
@@ -440,9 +460,9 @@ Browser clients can use `new EventSource('/api/v1/jobs/{job_id}/events')`, and s
 
 ---
 
-### 4.1c Hardware Effort Levels
+### 4.1c Hardware Effort Levels (Admin-Only Control)
 
-Users choose how much of the machine an ingestion job may use. Each level is a predefined share of the server's CPU threads, split between the engines. Speech recognition runs alongside the other stages, so it gets 40 % of the budget. Segmentation, embedding and OCR run one after another and share the rest.
+Administrators can choose how much of the machine an ingestion job may use. Regular `user` accounts always run with the server default (`HARDWARE_EFFORT`) and receive `403 ADMIN_REQUIRED` if they request `GET /system/hardware` or pass a non-null `effort`. Each level is a predefined share of the server's CPU threads, split between the engines. Speech recognition runs alongside the other stages, so it gets 40 % of the budget. Segmentation, embedding and OCR run one after another and share the rest.
 
 | Level | CPU threads used | e.g. 12 threads: total / OCR / speech / embedding / video |
 |---|---|---|
@@ -451,8 +471,8 @@ Users choose how much of the machine an ingestion job may use. Each level is a p
 | `high` | 75 % | 9 / 5 / 4 / 5 / 5 |
 | `max` | 100 % | 12 / 7 / 5 / 7 / 7 |
 
-- **Choose it**: `effort` form field on `POST /videos/upload`, or `"effort"` in the `POST /videos/{id}/reprocess` body. Leave it out to use the server default. Unknown values return `422`.
-- **List the levels**: `GET /system/hardware` returns `cpu_count`, `default_effort` and, for each level, its `label`, `description`, `cpu_share` and `cpu_threads` on this machine.
+- **Choose it (admin-only)**: `effort` form field on `POST /videos/upload`, or `"effort"` in the `POST /videos/{id}/reprocess` body. Leave it out to use the server default. Non-admin overrides return `403 ADMIN_REQUIRED`; unknown values return `422`.
+- **List the levels (admin-only)**: `GET /system/hardware` returns `cpu_count`, `default_effort` and, for each level, its `label`, `description`, `cpu_share` and `cpu_threads` on this machine (`403 ADMIN_REQUIRED` for regular users).
 - **Job status**: `GET /jobs/{id}` (and the event stream) include `effort` and `cpu_threads`.
 - **Where the limits apply**:
   - PaddleOCR and faster-whisper `cpu_threads` are fixed when the model is created, so the first job at a different level reloads that model once. PP-StructureV3 takes about 50 s to load on CPU.
@@ -512,7 +532,7 @@ segmented; then the old segments are replaced and it becomes searchable again st
 
 | Field | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `effort` | String | No | `low`, `balanced`, `high` or `max`. Omitted: the server default (`HARDWARE_EFFORT`). |
+| `effort` | String | No | `low`, `balanced`, `high` or `max` (admin-only). Omitted: the server default (`HARDWARE_EFFORT`). |
 
 #### Response (`202 Accepted`)
 ```json
@@ -529,6 +549,7 @@ Follow the job with `GET /jobs/{job_id}` or the event stream (§4.1b).
 
 | Error | When |
 | :--- | :--- |
+| `403 ADMIN_REQUIRED` | Non-admin user supplied a custom `effort`. |
 | `404 VIDEO_NOT_FOUND` | Unknown video. |
 | `409 JOB_IN_PROGRESS` | The video already has a queued or running job. |
 | `422` | Unknown `effort` value. |
@@ -772,7 +793,7 @@ to `KEYFRAMES_DIR/{video_id}/{segment_id}.jpg`. Only files inside `KEYFRAMES_DIR
 #### Response (`200 OK`)
 - **Headers**:
   - `Content-Type: image/jpeg`
-  - `Cache-Control: public, max-age=86400`
+  - `Cache-Control: private, max-age=86400`
 - **Body**: Binary JPEG image. `404 KEYFRAME_NOT_FOUND` if there is no such file.
 
 ---
@@ -796,7 +817,14 @@ When a non-2xx status code is returned by the application, the JSON body contain
 | :--- | :--- | :--- |
 | `400 Bad Request` | `VIDEO_UNSUPPORTED_FORMAT` | Upload with an extension other than `.mp4`, `.mkv`, `.mov`, `.webm`. |
 | `400 Bad Request` | `VIDEO_UNREADABLE` | Upload OpenCV cannot decode (corrupt file, unsupported codec), when a real segmenter is configured (`USE_REAL_SEGMENTER=1`; the mock segmenter accepts any bytes). |
+| `400 Bad Request` | `INVALID_CURRENT_PASSWORD` | `POST /auth/change-password` with wrong current password. |
+| `400 Bad Request` | `CANNOT_DISABLE_SELF` / `CANNOT_DEMOTE_SELF` / `CANNOT_DELETE_SELF` | Admin self-lockout protection on `/users/{id}`. |
+| `401 Unauthorized` | `UNAUTHENTICATED` / `INVALID_CREDENTIALS` | Missing/expired session cookie or invalid login password. |
+| `403 Forbidden` | `FORBIDDEN` / `ADMIN_REQUIRED` / `REGISTRATION_DISABLED` / `UPLOADS_RESTRICTED` / `ACCOUNT_DISABLED` | Permission, role, or policy check failed. |
 | `403 Forbidden` | `ADMIN_ENDPOINTS_DISABLED` | `POST /videos/{id}/metadata/import` while `ENABLE_ADMIN_ENDPOINTS` is not `1`. |
+| `404 Not Found` | `USER_NOT_FOUND` | Unknown `user_id` on `/users/{id}`. |
+| `409 Conflict` | `USERNAME_TAKEN` | Duplicate username during registration or admin user creation. |
+| `429 Too Many Requests` | `TOO_MANY_ATTEMPTS` | More than 10 failed login attempts from the same IP/username within 60 seconds. |
 | `404 Not Found` | `VIDEO_NOT_FOUND` | Unknown `video_id` (video, metadata, reindex, delete, stream routes). |
 | `404 Not Found` | `CORPUS_NOT_FOUND` | Upload with an unknown `corpus_id`. |
 | `404 Not Found` | `JOB_NOT_FOUND` | Unknown `job_id`. |

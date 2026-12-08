@@ -16,6 +16,7 @@ from app.models.db_models import SegmentModel
 from app.pipeline.ingestion.segmenter import DefaultVisualSegmenter, generate_placeholder_keyframe
 from app.pipeline.orchestrator import default_orchestrator
 from main import app
+from tests.conftest import authenticate_test_client
 
 
 class TwoSlideSegmenter(DefaultVisualSegmenter):
@@ -69,7 +70,9 @@ def test_failed_reprocess_keeps_the_old_keyframes(client, monkeypatch):
     before = {sid: p.read_bytes() for sid, p in old.items()}
 
     monkeypatch.setattr(default_orchestrator, "segmenter", FailingSegmenter())
-    client = TestClient(app, raise_server_exceptions=False)  # the failed job re-raises in its background task
+    client = authenticate_test_client(
+        TestClient(app, raise_server_exceptions=False)  # the failed job re-raises in its background task
+    )
     res = client.post(f"/api/v1/videos/{video_id}/reprocess", json={})
     assert res.status_code == 202
     job = client.get(f"/api/v1/jobs/{res.json()['job_id']}").json()
