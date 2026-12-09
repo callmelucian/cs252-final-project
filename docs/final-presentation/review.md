@@ -1,0 +1,22 @@
+- Slide 1: Add team member's name and student ID
+- Slide 5: Make the title "Abstraction of Problem Definition into Formal Specification"
+- Slide 10: Write out the prompt we used, what did the tools do wrong, we can even split them into 2 slides
+- Slide 12: "separate problem" -> "out of scope"
+- Slide 20:
+  - We have to show the dependency between the modules
+  - How did we know when do each module finishes?
+- Slide 22: Rewrite the statement, something like "The amount of spoken words (audio) is usually more than written words (texts on screen) within a slide.", that is not natural.
+- Slide 25: Which pattern did we use for each step? In section 5, what is copied? Explain them
+- Slide 26: same as slide 25; "time" -> "timestamp"; justify why we choose the number 10 (balancing efficiency and token usage efficiency).
+- Slide 30: Which pattern is used?
+- Slide 32: For the graphs, we must specify what is the axes showing.
+- Slide 34: x-axis, must be "seconds to process an image on CPU (t)", is CPU the unit?? What is "small" and "medium", must be the small (less parameter) variant of the formula processing model. You must them write them out. Change "Round" to "Trial" (for all similar slides), after each trial we must conclude which thing are we choosing, how do we justify that. "+5 points" -> "+5%". Write everything clearly.
+- Slide 35: The slide must be able to show our thought-flow, justifications. Provide the full experiment result? Show numbers?
+
+---
+
+- Remove slide 10, 13, 27, 30, 34
+- Slide 16: "Audio-guided", "Visual-guided", "On-screen text", "Figure-guided", "Temporal", "Not in the video", is it better?
+- I want pattern 3 as 1 slide, in the timeline, draw dependency arrows, and add a legend; remove the "observation" thing, remove slide 24.
+- Replace slide 33 with a short explanation in slide 32, same with slide 37, replace it with a short explanation in slide 36
+- Compress the system design section into 2-3 slides, making it more briefly.
