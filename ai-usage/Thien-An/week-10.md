@@ -1,0 +1,5 @@
+# AI Usage Log: Week 10
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 16:33 on December 09, 2026, prompt: “i forgot to hide the cursor when the cursor is in the video area and the playback control is hiding. Also the text showing when hover on the video: "Click to Play / Pause, or drag horizontally to adjust speed (0.25x-2x)" is a bit annoyinng, consider remove it”, used to hide the idle cursor inside the video player area and remove the hover tooltip; AI added the is-controls-hidden class in VideoPreview.tsx and cursor: none styling in style.css when playback controls auto-hide (except during speed drag), removed the canvas title attribute, and verified the TypeScript/Vite build.
+
+– Antigravity. Gemini 4, Google, Antigravity IDE, accessed 16:37 on December 09, 2026, prompt: “the duration time for the playback control to hide is a bit too long, maybe around 2 second is okay”, used to tighten the overlay playback control auto-hide timeout; AI updated revealControls in VideoPreview.tsx from 5000ms to 2000ms and verified the TypeScript/Vite build.

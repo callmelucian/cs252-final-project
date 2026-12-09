@@ -1199,6 +1199,11 @@ html, body {
   background: #000000;
 }
 
+.video-player-container.is-controls-hidden,
+.video-player-container.is-controls-hidden .video-canvas {
+  cursor: none;
+}
+
 .video-canvas {
   flex: 1;
   background: rgba(0, 0, 0, 0.25);

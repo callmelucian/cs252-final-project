@@ -145,7 +145,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     }
     hideControlsTimeoutRef.current = window.setTimeout(() => {
       setAreControlsVisible(false);
-    }, 5000);
+    }, 2000);
   };
 
   const handlePlayerMouseLeave = () => {
@@ -689,7 +689,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
           {/* Video Player Container (Node 35:20) */}
           <div
             ref={playerContainerRef}
-            className="video-player-container"
+            className={`video-player-container ${!areControlsVisible && !isSpeedDragging ? 'is-controls-hidden' : ''}`}
             data-node-id="35:20"
             onMouseEnter={revealControls}
             onMouseMove={revealControls}
@@ -700,7 +700,6 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
               ref={videoCanvasRef}
               className={`video-canvas ${isSpeedDragging ? 'is-speed-dragging' : ''}`}
               data-node-id="35:21"
-              title="Click to Play / Pause, or drag horizontally to adjust speed (0.25x–2x)"
               onMouseDown={handleCanvasMouseDown}
               onClick={handleCanvasClick}
             >
