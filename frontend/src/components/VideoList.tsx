@@ -3,6 +3,7 @@ import { AlertTriangle, RotateCw } from 'lucide-react';
 import type { CorpusFolder, StageProgress, VideoItem } from '../types';
 import { isSearchable, isServerVideo } from '../types';
 import type { BackendSystemInfo } from '../services/api';
+import { IndexingProgressBar } from './IndexingProgressBar';
 import uploadBtnSvg from '../assets/figma/upload-btn.svg';
 import collapseSidebarSvg from '../assets/figma/collapse-sidebar.svg';
 import filterSearchSvg from '../assets/figma/filter-search.svg';
@@ -70,9 +71,7 @@ const IndexingProgressView: React.FC<{ video: VideoItem }> = ({ video }) => {
   if (!progress) return null;
   return (
     <div className="indexing-progress" aria-label={`Indexing ${progress.percent}%`}>
-      <div className="indexing-progress-bar">
-        <div className="indexing-progress-fill" style={{ width: `${progress.percent}%` }} />
-      </div>
+      <IndexingProgressBar percent={progress.percent} label="Indexing video" />
       {progress.effort && (
         <span className="indexing-effort">
           {progress.effort.charAt(0).toUpperCase() + progress.effort.slice(1)} effort

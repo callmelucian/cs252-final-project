@@ -34,6 +34,7 @@
 5. [Search & Navigation Engine](#5-search--navigation-engine)
    - [Execute Search Query](#51-execute-search-query)
 5a. [Notebooks & Study Notes](#5a-notebooks--study-notes)
+5b. [Lecture Outline](#5b-lecture-outline)
 6. [Media Streaming & Static Assets](#6-media-streaming--static-assets)
    - [Stream Video](#61-stream-video)
    - [Get Keyframe Thumbnail](#62-get-keyframe-thumbnail)
@@ -698,7 +699,7 @@ When a prompt refers to content not present in the searched videos, or confidenc
 
 ## 5a. Notebooks & Study Notes
 
-A notebook collects video moments (search hits) the user wants to study; the server can turn
+A notebook collects moments from search results or lecture outlines. The server can turn
 them into an AI-written Markdown study note. Notebook ids start with `nb_`, item ids with `nbi_`.
 
 | Method | Path | Body | Response |
@@ -752,6 +753,28 @@ of the moments instead and says why:
 }
 ```
 The UI renders `markdown` and offers it as a `.md` download.
+
+---
+
+## 5b. Lecture Outline
+
+The outline is computed on demand from saved slide text and timed speech. It is
+cached per video and preprocessing revision in SQLite.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/videos/{video_id}/outline` | Read cached chapters or current progress. |
+| `POST` | `/videos/{video_id}/outline` | Queue an outline if the video is ready. Returns `202` and the current state. |
+| `PATCH` | `/videos/{video_id}/outline` | Save edits with `{"version": 1, "chapters": [{"title": "...", "start": 0}]}`. |
+
+The state includes `status` (`idle`, `waiting`, `queued`, `running`, `ready`,
+`unavailable`, or `failed`), `progress` (0–100), `message`, `sources`,
+`version`, and `chapters`. Chapter ranges are in seconds and cover the
+video from zero to its duration. Moments have `time`, `text`, `source`
+(`slide` or `speech`), and optional `segment_id` and `end_time`. Clients
+can send a selected moment to the existing Notebook items endpoint.
+Edits with an outdated version return `409 OUTLINE_CHANGED`. Invalid chapter
+boundaries return `422 INVALID_CHAPTER_TIMES`.
 
 ---
 
