@@ -76,7 +76,7 @@ class StorageInfo(BaseModel):
 
 
 class AIProviderInfo(BaseModel):
-    id: str  # gemini, claude, none
+    id: str  # gemini, claude, hf_local, none
     label: str
     available: bool
     model: Optional[str] = None
