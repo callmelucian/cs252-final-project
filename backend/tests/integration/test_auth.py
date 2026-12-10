@@ -180,3 +180,40 @@ def test_admin_user_management_and_self_protection(client, make_user_client):
     assert client.delete(f"/api/v1/users/{ta_id}").status_code == 204
     listed_ids = [u["user_id"] for u in client.get("/api/v1/users").json()["items"]]
     assert ta_id not in listed_ids
+
+
+def test_self_delete_account(client, make_user_client):
+    # Last active admin cannot remove themselves
+    last_admin_res = client.request(
+        "DELETE",
+        "/api/v1/auth/me",
+        json={"password": "test-admin-pass-123"},
+    )
+    assert last_admin_res.status_code == 400
+    assert last_admin_res.json()["detail"]["code"] == "CANNOT_DELETE_LAST_ADMIN"
+
+    # Regular user registers/logs in
+    user_client = make_user_client("self_delete_user", "delete-me-123")
+    user_id = user_client.get("/api/v1/auth/me").json()["user_id"]
+
+    # Wrong password is rejected and account stays intact
+    wrong = user_client.request("DELETE", "/api/v1/auth/me", json={"password": "wrong-password"})
+    assert wrong.status_code == 400
+    assert wrong.json()["detail"]["code"] == "INVALID_CURRENT_PASSWORD"
+    assert user_client.get("/api/v1/auth/me").status_code == 200
+
+    # Correct password permanently deletes the user and clears session
+    ok = user_client.request("DELETE", "/api/v1/auth/me", json={"password": "delete-me-123"})
+    assert ok.status_code == 204
+    assert user_client.get("/api/v1/auth/me").status_code == 401
+    assert (
+        user_client.post(
+            "/api/v1/auth/login",
+            json={"identifier": "self_delete_user", "password": "delete-me-123"},
+        ).status_code
+        == 401
+    )
+
+    # Admin user list no longer contains the deleted user
+    listed_ids = [u["user_id"] for u in client.get("/api/v1/users").json()["items"]]
+    assert user_id not in listed_ids

@@ -27,6 +27,7 @@ export interface SettingsModalProps {
   systemInfo?: BackendSystemInfo | null;
   onSavePreferences: (prefs: PipelinePreferences, effort: EffortLevel | null) => void;
   onLogout: () => void;
+  onAccountDeleted: () => void;
   onGoToLogin: () => void;
   onClose: () => void;
 }
@@ -51,6 +52,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   systemInfo,
   onSavePreferences,
   onLogout,
+  onAccountDeleted,
   onGoToLogin,
   onClose,
 }) => {
@@ -65,6 +67,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [confirmPw, setConfirmPw] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
   const [pwMessage, setPwMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
+
+  // Self-service account removal state
+  const [isRemoveAccountOpen, setIsRemoveAccountOpen] = useState(false);
+  const [deletePw, setDeletePw] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Admin user management state
   const [isUsersOpen, setIsUsersOpen] = useState(false);
@@ -101,6 +109,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setCurrentPw('');
       setNewPw('');
       setConfirmPw('');
+      setIsRemoveAccountOpen(false);
+      setDeletePw('');
+      setDeleteError(null);
       setUsersError(null);
       setResetUserId(null);
       setResetPasswordValue('');
@@ -124,7 +135,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const currentEffort = draftEffort ?? hardware?.default_effort ?? null;
   const selectedEffort = hardware?.effort_levels.find((l) => l.level === currentEffort);
-  const mockStages = systemInfo?.pipeline.filter((st) => !st.real) ?? [];
 
   // Until the server answers, offer every choice.
   const aiProviders = systemInfo?.ai_providers ?? [
@@ -167,6 +177,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
     } finally {
       setPwSaving(false);
+    }
+  };
+
+  const handleRemoveAccountSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeleteError(null);
+    if (!deletePw) {
+      setDeleteError('Please enter your password to confirm.');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await authService.deleteAccount(deletePw);
+      setDeletePw('');
+      setIsRemoveAccountOpen(false);
+      onAccountDeleted();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not remove account.');
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -491,7 +521,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             >
               <span className="settings-section-label">
                 SERVER PIPELINE
-                {mockStages.length > 0 ? ` · ${mockStages.length} MOCK STAGE${mockStages.length === 1 ? '' : 'S'}` : ''}
               </span>
               <img
                 src={settingsChevronSvg}
@@ -594,6 +623,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="settings-subform-actions">
                     <button type="submit" className="drawer-inline-save-btn" disabled={pwSaving}>
                       {pwSaving ? 'Updating…' : 'Update Password'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
+          {user && (
+            <div className="settings-section">
+              <div className="settings-option-row">
+                <div className="settings-option-text">
+                  <span className="settings-option-title">Remove Account</span>
+                  <span className="settings-option-desc">
+                    Permanently delete your account, active sessions, and saved notebooks.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="drawer-action-btn drawer-delete-btn"
+                  onClick={() => {
+                    setIsRemoveAccountOpen((prev) => !prev);
+                    setDeletePw('');
+                    setDeleteError(null);
+                  }}
+                >
+                  {isRemoveAccountOpen ? 'Cancel' : 'Remove Account'}
+                </button>
+              </div>
+
+              {isRemoveAccountOpen && (
+                <form className="settings-subform" onSubmit={handleRemoveAccountSubmit}>
+                  <p className="settings-inline-notice is-error">
+                    This action is permanent and cannot be undone. Enter your password to confirm.
+                  </p>
+                  <input
+                    type="password"
+                    className="settings-text-input"
+                    placeholder="Current password"
+                    value={deletePw}
+                    onChange={(e) => setDeletePw(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                  {deleteError && <p className="settings-inline-notice is-error">{deleteError}</p>}
+                  <div className="settings-subform-actions">
+                    <button
+                      type="submit"
+                      className="drawer-action-btn drawer-delete-btn"
+                      disabled={deletingAccount || !deletePw}
+                    >
+                      {deletingAccount ? 'Removing…' : 'Confirm Remove Account'}
                     </button>
                   </div>
                 </form>

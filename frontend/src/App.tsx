@@ -277,6 +277,8 @@ export const App: React.FC = () => {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [uploadTargetFolderId, setUploadTargetFolderId] = useState<string>('');
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  // Incremented on sign-out / account switch so in-flight uploads cannot mutate the next session.
+  const authEpochRef = useRef<number>(0);
   // One live progress subscription per video being indexed (video id -> stop function).
   const jobWatchers = useRef(new Map<string, () => void>());
 
@@ -479,6 +481,7 @@ export const App: React.FC = () => {
     })();
 
     registerUnauthorizedHandler(() => {
+      authEpochRef.current += 1;
       setCurrentUser((prev) => {
         if (!prev) return null;
         showToast('Session expired. Please sign in again.');
@@ -486,6 +489,10 @@ export const App: React.FC = () => {
       });
       setNotebooks([]);
       setSavedMoments(new Map());
+      setUploadQueue([]);
+      setUploadTargetFolderId('');
+      setReprocessTarget(null);
+      setStudyNote(null);
       setIsNotebooksOpen(false);
       setIsCorpusDrawerOpen(false);
       setIsUploadModalOpen(false);
@@ -546,11 +553,19 @@ export const App: React.FC = () => {
   // Load (or reload) corpora and videos once signed in, or clear state on sign-out.
   useEffect(() => {
     if (!authChecked) return;
+    authEpochRef.current += 1;
     jobWatchers.current.forEach((stop) => stop());
     jobWatchers.current.clear();
+    setUploadQueue([]);
+    setUploadTargetFolderId('');
+    setReprocessTarget(null);
+    setStudyNote(null);
     setSelectedVideo(null);
     setMatchedEntries(null);
     setSearchResults([]);
+    setSearchQuery('');
+    setSearchError(null);
+    setSearchWarnings([]);
     setActiveScreen('input');
 
     if (!currentUser) {
@@ -834,7 +849,8 @@ export const App: React.FC = () => {
     );
   };
 
-  const uploadSingleQueueItem = async (item: UploadQueueItem) => {
+  const uploadSingleQueueItem = async (item: UploadQueueItem, epoch: number) => {
+    if (authEpochRef.current !== epoch) return;
     const localId = `${LOCAL_UPLOAD_ID_PREFIX}${item.id}`;
     const targetCorpusId = item.corpusId || uploadTargetFolderId || undefined;
 
@@ -853,6 +869,7 @@ export const App: React.FC = () => {
     tempVideo.src = blobUrl;
     tempVideo.onloadedmetadata = () => {
       URL.revokeObjectURL(blobUrl);
+      if (authEpochRef.current !== epoch) return;
       const totalSecs = Math.floor(tempVideo.duration);
       initialDurationStr = formatSecondsToTimeString(totalSecs);
       initialSecs = totalSecs;
@@ -900,6 +917,7 @@ export const App: React.FC = () => {
         targetCorpusId,
         isAdmin ? (effort ?? undefined) : undefined
       );
+      if (authEpochRef.current !== epoch) return;
       const assignedId = uploadRes.video_id || localId;
       const jobId = uploadRes.job_id;
 
@@ -931,6 +949,7 @@ export const App: React.FC = () => {
         startWatchingJob(assignedId, jobId, item.title, item.id);
       }
     } catch (err) {
+      if (authEpochRef.current !== epoch) return;
       const httpStatus = (err as { response?: { status?: number } })?.response?.status;
       const isBackendOffline = !httpStatus || httpStatus >= 500;
 
@@ -1003,11 +1022,13 @@ export const App: React.FC = () => {
           : q
       )
     );
+    const epoch = authEpochRef.current;
     const next = [...pendingItems];
     const uploadNext = async (): Promise<void> => {
+      if (authEpochRef.current !== epoch) return;
       const item = next.shift();
       if (!item) return;
-      await uploadSingleQueueItem(item);
+      await uploadSingleQueueItem(item, epoch);
       return uploadNext();
     };
     for (let i = 0; i < Math.min(MAX_PARALLEL_UPLOADS, next.length); i++) {
@@ -1523,20 +1544,33 @@ export const App: React.FC = () => {
     showToast(`Signed in as ${user.name}`);
   };
 
-  const handleLogout = async () => {
-    await authService.logout();
+  const clearSessionState = () => {
+    authEpochRef.current += 1;
     setCurrentUser(null);
     setHardware(null);
     setEffort(null);
     setNotebooks([]);
     setSavedMoments(new Map());
+    setUploadQueue([]);
+    setUploadTargetFolderId('');
+    setReprocessTarget(null);
     setIsSettingsModalOpen(false);
     setIsCorpusDrawerOpen(false);
     setIsNotebooksOpen(false);
     setStudyNote(null);
     setIsUploadModalOpen(false);
     navigate('/login');
+  };
+
+  const handleLogout = async () => {
+    await authService.logout();
+    clearSessionState();
     showToast('Signed out of workspace');
+  };
+
+  const handleAccountDeleted = () => {
+    clearSessionState();
+    showToast('Account permanently removed');
   };
 
   const handleSavePreferences = (prefs: PipelinePreferences, nextEffort: EffortLevel | null) => {
@@ -1726,6 +1760,7 @@ export const App: React.FC = () => {
             systemInfo={systemInfo}
             onSavePreferences={handleSavePreferences}
             onLogout={handleLogout}
+            onAccountDeleted={handleAccountDeleted}
             onGoToLogin={() => {
               setIsSettingsModalOpen(false);
               navigate('/login');

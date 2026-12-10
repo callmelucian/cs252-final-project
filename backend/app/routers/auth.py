@@ -10,6 +10,7 @@ from app.models.db_models import UserModel
 from app.schemas.auth import (
     AuthConfigResponse,
     ChangePasswordRequest,
+    DeleteAccountRequest,
     LoginRequest,
     RegisterRequest,
     UserResponse,
@@ -114,4 +115,21 @@ def change_password(
 ):
     raw_token = request.cookies.get(SESSION_COOKIE_NAME)
     AuthService.change_password(db=db, user=user, req=req, current_raw_token=raw_token)
+    return None
+
+
+@router.delete(
+    "/me",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove Account",
+    description="Permanently delete the signed-in user's account after verifying their password.",
+)
+def delete_my_account(
+    req: DeleteAccountRequest,
+    response: Response,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    AuthService.delete_account(db=db, user=user, req=req)
+    response.delete_cookie(SESSION_COOKIE_NAME, path="/api")
     return None

@@ -39,6 +39,7 @@ from app.schemas.auth import (
     AdminUserUpdateRequest,
     AuthConfigResponse,
     ChangePasswordRequest,
+    DeleteAccountRequest,
     LoginRequest,
     RegisterRequest,
     UserResponse,
@@ -293,6 +294,48 @@ class AuthService:
         if current_raw_token:
             other_sessions = other_sessions.filter(SessionModel.id != hash_session_token(current_raw_token))
         other_sessions.delete(synchronize_session=False)
+        db.commit()
+
+    @staticmethod
+    def delete_account(
+        db: Session,
+        user: UserModel,
+        req: DeleteAccountRequest,
+    ) -> None:
+        if not verify_password(req.password, user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "INVALID_CURRENT_PASSWORD", "message": "Password is incorrect."},
+            )
+
+        if user.role == "admin":
+            other_admin = (
+                db.query(UserModel.id)
+                .filter(
+                    UserModel.role == "admin",
+                    UserModel.is_active.is_(True),
+                    UserModel.id != user.id,
+                )
+                .first()
+            )
+            if other_admin is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail={
+                        "code": "CANNOT_DELETE_LAST_ADMIN",
+                        "message": "You cannot remove the last active administrator account.",
+                    },
+                )
+
+        db.query(SessionModel).filter(SessionModel.user_id == user.id).delete(synchronize_session=False)
+        db.query(NotebookModel).filter(NotebookModel.owner_id == user.id).delete(synchronize_session=False)
+        db.query(VideoModel).filter(VideoModel.owner_id == user.id).update(
+            {VideoModel.owner_id: None}, synchronize_session=False
+        )
+        db.query(CorpusModel).filter(CorpusModel.owner_id == user.id).update(
+            {CorpusModel.owner_id: None}, synchronize_session=False
+        )
+        db.delete(user)
         db.commit()
 
 

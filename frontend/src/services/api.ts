@@ -466,6 +466,12 @@ export const authApi = {
       new_password: newPassword,
     });
   },
+
+  async deleteAccount(password: string): Promise<void> {
+    await apiClient.delete('/auth/me', {
+      data: { password },
+    });
+  },
 };
 
 export const usersApi = {

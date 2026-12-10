@@ -166,6 +166,22 @@ export const authService = {
     }
   },
 
+  async deleteAccount(password: string): Promise<void> {
+    if (!password) {
+      throw new Error('Please enter your password to confirm account removal.');
+    }
+    if (USE_MOCK) {
+      window.localStorage.removeItem(AUTH_LOCAL_KEY);
+      window.sessionStorage.removeItem(AUTH_SESSION_KEY);
+      return;
+    }
+    try {
+      await authApi.deleteAccount(password);
+    } catch (err) {
+      throw new Error(extractAuthErrorMessage(err, 'Could not remove account.'));
+    }
+  },
+
   getPreferences(): PipelinePreferences {
     try {
       const raw = window.localStorage.getItem(PREFS_KEY);
