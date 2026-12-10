@@ -219,7 +219,7 @@ def _search_verify_batch_size(max_results: int) -> int:
     return max(max_results, _env_int("SEARCH_VERIFY_BATCH_SIZE", SEARCH_VERIFY_BATCH_SIZE))
 
 
-# A segment whose keyframe dHash64 is within this many bits of the previous segment's
+# A segment whose keyframe dHash64 is within this many bits of an earlier slide's
 # is the same slide shown again: its OCR + figure results are copied instead of
 # re-running PP-StructureV3. Override with OCR_REUSE_MAX_HAMMING (negative disables).
 OCR_REUSE_MAX_HAMMING = 4
@@ -234,24 +234,39 @@ def _ocr_reuse_max_hamming() -> int:
 
 def plan_ocr_reuse(keyframe_hashes: List[Optional[str]], max_bits: Optional[int] = None) -> List[Optional[int]]:
     """
-    For each segment, the index of an earlier segment whose OCR/figure results can be
-    reused (the previous segment, when the two keyframe hashes are within max_bits),
-    else None. Hashes that are not hex dHashes (e.g. mock "hash_vid_001") never match.
+    For each segment, the index of an earlier OCR'd ("canonical") segment whose OCR/figure
+    results can be reused, else None. The closest canonical slide within max_bits Hamming
+    distance wins, ties going to the most recent one, so a slide shown again later (A -> B -> A)
+    is not OCR'd twice. Reused segments never become canonical, so small differences cannot
+    drift along a chain. Hashes that are not hex dHashes (e.g. mock "hash_vid_001") never match.
     """
     limit = _ocr_reuse_max_hamming() if max_bits is None else max_bits
     plan: List[Optional[int]] = [None] * len(keyframe_hashes)
     if limit < 0:
         return plan
-    for i in range(1, len(keyframe_hashes)):
-        prev, cur = keyframe_hashes[i - 1], keyframe_hashes[i]
-        if not prev or not cur:
+    canonical: List[Tuple[int, str]] = []
+    for i, cur in enumerate(keyframe_hashes):
+        if not cur:
+            continue
+        best_idx: Optional[int] = None
+        best_dist = limit + 1
+        for src_idx, prev in reversed(canonical):
+            try:
+                dist = _hamming(prev, cur)
+            except (ValueError, TypeError):
+                continue
+            if dist < best_dist:
+                best_dist, best_idx = dist, src_idx
+                if dist == 0:
+                    break
+        if best_idx is not None:
+            plan[i] = best_idx
             continue
         try:
-            close = _hamming(prev, cur) <= limit
+            int(cur, 16)
         except (ValueError, TypeError):
             continue
-        if close:
-            plan[i] = plan[i - 1] if plan[i - 1] is not None else i - 1
+        canonical.append((i, cur))
     return plan
 
 
@@ -697,7 +712,7 @@ class PipelineOrchestrator:
             reused = sum(1 for src in reuse_plan if src is not None)
             logger.info(
                 f"[Stage 4: OCR Start] Running text/formula/figure extraction on {len(segments) - reused} keyframes in worker thread "
-                f"({reused} repeated slide(s) reuse the previous slide's OCR/figures; skipped {reused} OCR and {reused} figure call(s))..."
+                f"({reused} repeated slide(s) reuse an earlier slide's OCR/figures; skipped {reused} OCR and {reused} figure call(s))..."
             )
             tracker.start(OCR, total=len(segments), unit="slides")
             ocr_future = asyncio.ensure_future(
