@@ -63,13 +63,22 @@ def draw_hud_badge(
     return image
 
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+PACKAGE_ROOT = SCRIPT_DIR.parents[2]
+DEFAULT_OUTPUT_DIR = PACKAGE_ROOT / "output"
+
+
 def imprint_detection_results(
     image_path: str | Path,
-    output_image_path: str | Path = "./chart_processor/output/test_imprinted_result.jpg",
-    output_json_path: str | Path = "./chart_processor/output/search_index_card.json",
+    output_image_path: Optional[str | Path] = None,
+    output_json_path: Optional[str | Path] = None,
 ):
     """Run pipeline and imprint detection box + HUD card directly onto the image."""
     image_path = Path(image_path)
+    if output_image_path is None:
+        output_image_path = DEFAULT_OUTPUT_DIR / f"{image_path.stem}_imprinted.jpg"
+    if output_json_path is None:
+        output_json_path = DEFAULT_OUTPUT_DIR / f"{image_path.stem}_search_card.json"
     bgr = to_bgr_array(str(image_path))
     h, w = bgr.shape[:2]
 
@@ -189,10 +198,10 @@ def imprint_detection_results(
         print(f"Saved negative search card to: {out_json}")
 
 
-def process_all_samples(samples_dir: str | Path = "Test_Sample", output_dir: str | Path = "chart_processor/output"):
+def process_all_samples(samples_dir: str | Path = "Test_Sample", output_dir: Optional[str | Path] = None):
     """Batch process all test samples in directory."""
     s_dir = Path(samples_dir)
-    out_d = Path(output_dir)
+    out_d = Path(output_dir) if output_dir is not None else DEFAULT_OUTPUT_DIR
     out_d.mkdir(parents=True, exist_ok=True)
 
     image_files = sorted(list(s_dir.glob("*.jpg")) + list(s_dir.glob("*.png")))
@@ -216,6 +225,6 @@ if __name__ == "__main__":
     if args.all or (args.image is None and args.out is None):
         process_all_samples()
     else:
-        out_path = args.out or f"chart_processor/output/{Path(args.image).stem}_imprinted.jpg"
-        json_path = f"chart_processor/output/{Path(args.image).stem}_search_card.json"
+        out_path = args.out or (DEFAULT_OUTPUT_DIR / f"{Path(args.image).stem}_imprinted.jpg")
+        json_path = DEFAULT_OUTPUT_DIR / f"{Path(args.image).stem}_search_card.json"
         imprint_detection_results(args.image, out_path, json_path)
