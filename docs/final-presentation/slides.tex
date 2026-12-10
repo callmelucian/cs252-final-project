@@ -172,6 +172,26 @@
   {\scriptsize\color{muted}Example search in our application}
 \end{frame}
 
+\begin{frame}{The problem in plain words}
+  \vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \stepname{You remember\dots}\par\vspace{0.3em}
+      \small ``The lecturer showed a world map with red circles marking rare sounds.''\par\vspace{0.8em}
+      \stepname{You type}\par\vspace{0.3em}
+      \small \emph{world map with red circle showing uncommon sounds}\par\vspace{0.8em}
+      \stepname{The app answers}\par\vspace{0.3em}
+      \small ``\emph{LIN101: Typology 1}, at \textbf{7:26}, 93\% sure.'' One click jumps the video there.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \stepname{You ask about something not in the lecture}\par\vspace{0.3em}
+      \small ``calculus derivatives'' on a linguistics lecture\par\vspace{0.8em}
+      \stepname{The app answers}\par\vspace{0.3em}
+      \small ``No matching moment.'' It does not point you to the closest wrong slide.
+    \end{column}
+  \end{columns}
+\end{frame}
+
 \begin{frame}{Abstraction of Problem Definition into Formal Specification}
   \footnotesize
   \renewcommand{\arraystretch}{1.3}
@@ -181,8 +201,8 @@
     \midrule
     Input  & \texttt{videos} & \texttt{List[Video]} & One lecture video or a folder of them \\
     Input  & \texttt{query} & \texttt{String} & The moment, described in the user's own words \\
-    Input  & \texttt{min\_confidence} & \texttt{Float} & Lowest confidence shown to the user (default \texttt{0.40}) \\
-    Input  & \texttt{max\_results} & \texttt{Int} & At most $k$ answers (default \texttt{5}) \\
+    Input  & \texttt{min\_confidence} & \texttt{Float} & Lowest confidence shown (\texttt{0.40}; fixed in the app, users cannot change it) \\
+    Input  & \texttt{max\_results} & \texttt{Int} & At most $k$ answers (default \texttt{5}, set in Settings) \\
     Output & \texttt{hits} & \texttt{List[SearchHit]} & At most $k$ ranked matches, or \texttt{[]} if not found: video, start and end time, confidence, reason \\
     \bottomrule
   \end{tabularx}
@@ -191,9 +211,8 @@
   \textbf{Formal problem:} given a corpus of lecture videos and a natural-language prompt, return at most $k$
   relevant candidates with confidence $\ge$ \texttt{min\_confidence}, ranked, each a tuple
   (\texttt{video}, \texttt{start}, \texttt{end}, \texttt{confidence}, \texttt{reason}); return \texttt{[]} if none.\vspace{0.3em}}}
-  \par\vspace{0.3em}
-  {\scriptsize\color{muted} \texttt{min\_confidence} filters what the user sees. Separately, the ranker drops any
-  candidate whose raw score is below 0.30 (the ``not found'' rule in section 3).}
+  \par\vspace{0.2em}
+  {\scriptsize\color{muted} Separately, the ranker drops raw scores below 0.30 (the ``not found'' rule, section 3).}
 \end{frame}
 
 \begin{frame}{Scope, non-goals \& success metrics}
@@ -207,7 +226,7 @@
   \par\vspace{0.4em}
   \renewcommand{\arraystretch}{1.4}
   \begin{tabular}{@{}l l@{}}
-    \textbf{Speed}       & under \alert{2\,s} per search \\
+    \textbf{Speed}       & under \alert{2\,s} per search, before the optional AI double-check \\
     \textbf{Accuracy}    & read slide text $\ge$ \alert{80\%} correctly; find slide changes $\ge$ \alert{85\%} correctly \\
     \textbf{Reliability} & \alert{0} wrong answers for questions not covered by the video \\
   \end{tabular}
@@ -218,16 +237,16 @@
   \stepname{Input}
   \par\vspace{0.3em}
   \small\ttfamily
-  \hspace*{1em}\textcolor{good}{videos} = [LIN101\_Typology\_1.mp4]   {\rmfamily\color{muted}(11:37 lecture, 14 slides)}\\
+  \hspace*{1em}\textcolor{good}{videos} = [LIN101\_Typology\_1.mp4]\\
   \hspace*{1em}\textcolor{good}{query} = "world map with red circle showing uncommon sounds"\\
   \hspace*{1em}\textcolor{good}{min\_confidence} = 0.40,  \textcolor{good}{max\_results} = 5\\[1.2em]
   \normalsize\rmfamily\stepname{Output}
   \par\vspace{0.3em}
   \small\ttfamily
-  \hspace*{1em}[SearchHit(\textcolor{good}{video}="LIN101: Typology 1", \textcolor{good}{start}=07:26 {\rmfamily(slide 9)},
+  \hspace*{1em}[SearchHit(\textcolor{good}{video}="LIN101: Typology 1", \textcolor{good}{start}=07:26,
   \textcolor{good}{confidence}=0.93, ...), ...]\\[1.0em]
   \normalsize\rmfamily
-  {\small Rank 1 is the slide a human marked as correct, in about 1.1\,s.}
+  {\small The first result is the moment we had marked by hand as the right answer. The search took about 1.1\,s.}
 \end{frame}
 
 \newcommand{\thumb}[2]{\img{motivation/#1-#2.jpg}{2.1cm}{1.2cm}{}}
@@ -305,7 +324,7 @@
     \bottomrule
   \end{tabularx}
   \par\vspace{0.6em}
-  {\small One setting cannot fit all of them, so each kind becomes \alert{its own sub-problem}.}
+  {\small One setting cannot fit all of them, so \alert{only slide lectures stay in scope}; the others are out of scope.}
 \end{frame}
 
 \begin{frame}{Decomposition: Data-driven (by question type)}
@@ -402,6 +421,9 @@
   \patbody{Ran a slide-change detector on 22 lecture videos, and compared it with slide changes marked by humans.}
            {6--25 changes per 10 minutes. The detector agreed with the humans: $\text{F}_1 = 0.91$ on every frame, 0.89 at the 2\,fps the app uses.}
            {Search \alert{slides}, not frames: about 36--150 slides per hour instead of 3,600 frames.}
+  \vspace{-0.3em}
+  {\scriptsize\color{muted} F$_1$: a 0--1 score of how well the detected slide changes match the human-marked ones; it drops
+  for both missed and extra changes (1 = perfect).}
 \end{frame}
 
 \begin{frame}{Pattern 2}
@@ -410,6 +432,8 @@
   \vspace{-0.3em}
   \footnotesize
   \patrow{How we found it:}{OCR benchmark on 300 slide images (50 lecture slides, several qualities) on CPU.}
+  \patrow{Observation:}{A plain text reader reads \alert{0\%} of formulas (76.7\% of words); reading by layout reads
+    \alert{63.4\%} of formulas and 85.4\% of words, but is 4$\times$ slower.}
   \patrow{Action:}{Detect the layout first, then send each region to the reader for its format:}
   \vspace{-0.6em}
   \centering
@@ -430,44 +454,49 @@
 \begin{frame}{Pattern 3}
   \claim{\small The input sources of a slide (picture, speech, slide text) take \textbf{very different} times to
   extract, and a query can \textbf{often} be matched by just one of them.}
-  \vspace{-0.3em}
+  \vspace{-0.6em}
   \centering
   % Averages over 5 indexing runs (job logs), as % of each run's total indexing time:
   % slides found 26%, picture vectors done 33%, speech done 66%, slide text done 100%.
-  \begin{tikzpicture}[x=0.098cm, y=0.4cm,
-      dep/.style={-{Stealth[length=4pt]},thick,color=ink,preaction={draw=white,line width=2.4pt,-}}]
-    \foreach \lbl/\a/\b/\r/\c in {Find slide changes/0/26/0/black!30,
-                                  Slide pictures/26/33/1/accent!70,
-                                  Speech to text/0/66/2/accent!45,
+  % Speech is drawn on top so no dependency arrow crosses it.
+  \begin{tikzpicture}[x=0.098cm, y=0.36cm,
+      dep/.style={-{Stealth[length=4pt]},thick,color=ink}]
+    \foreach \lbl/\a/\b/\r/\c in {Speech to text/0/66/0/accent!45,
+                                  Find slide changes/0/26/1/black!30,
+                                  Slide pictures/26/33/2/accent!70,
                                   Read slide text/33/100/3/accent!25} {
       \fill[\c] (\a,-\r) rectangle (\b,-\r-0.7);
       \node[anchor=east,font=\scriptsize] at (-1,-\r-0.35) {\lbl};
     }
-    \foreach \x in {33,66,100} \draw[accent,thick,dashed] (\x,0.4) -- (\x,-3.95);
-    % dependencies: the arrow starts where a stage ends, and points at the stage that waits for it
-    \draw[dep] (25,-0.7) -- (25,-1.0);
-    \draw[dep] (32,-1.7) -- (32,-3.0);
-    \draw[dep,dashed] (24,-0.35) -- (60,-0.35) -- (60,-2.0);
+    \foreach \x in {33,66,100} \draw[accent,thick,dashed] (\x,0.4) -- (\x,-4.7);
+    % solid: must finish first (slides -> pictures -> slide text); dashed: words need slides
+    \draw[dep] (25,-1.7) -- (25,-2.0);
+    \draw[dep] (32,-2.7) -- (32,-3.0);
+    \draw[dep,dashed] (20,-1.0) -- (20,-0.85) -- (62,-0.85) -- (62,-0.72);
     \draw[muted] (0,-3.95) -- (100,-3.95);
     \foreach \x in {0,25,50,75,100} \node[font=\tiny,color=muted] at (\x,-4.4) {\x\%};
     \node[font=\tiny,color=muted,anchor=east] at (-1,-4.4) {indexing time (avg.\ of 5 lectures)};
-    \node[font=\scriptsize\bfseries,color=accent,anchor=north east] at (-1,-4.85) {searchable from here:};
-    \foreach \x/\lbl in {33/{by picture}, 66/{+ by speech}, 100/{+ by slide text}}
-      \node[font=\scriptsize\bfseries,color=accent,anchor=north east] at (\x,-4.8) {\lbl};
+    \node[font=\scriptsize\bfseries,color=accent,anchor=north east] at (-1,-4.8) {searchable from here:};
+    \foreach \x/\lbl/\ex in {33/{by picture}/{``Blue callout box summarizing key ideas''},
+                             66/{+ by speech}/{``Explains reason to use hashing''},
+                             100/{+ by slide text}/{``Formula for the Dirac equation''}}
+      \node[font=\scriptsize\bfseries,color=accent,anchor=north east,align=right] at (\x,-4.75)
+        {\lbl\\[-0.2em]{\tiny\mdseries\color{ink}\ex}};
   \end{tikzpicture}
-  \par\vspace{0.2em}
-  % legend
+  \par\vspace{0.1em}
   {\scriptsize
   \tikz[baseline=-0.6ex]\draw[-{Stealth[length=4pt]},thick,color=ink] (0,0) -- (0.5,0); must finish first
   \quad
-  \tikz[baseline=-0.6ex]\draw[-{Stealth[length=4pt]},thick,dashed,color=ink] (0,0) -- (0.5,0); slides needed to give each word to its slide
+  \tikz[baseline=-0.6ex]\draw[-{Stealth[length=4pt]},thick,dashed,color=ink] (0,0) -- (0.5,0); slides needed to give each spoken word to its slide
   \quad
   \tikz[baseline=-0.6ex]\draw[accent,thick,dashed] (0,-0.12) -- (0,0.18); index published
   \par}
-  \vspace{0.4em}
-  \raggedright\footnotesize\setlength{\patlabelw}{2.7cm}
+  \vspace{0.2em}
+  \raggedright\scriptsize\setlength{\patlabelw}{2.5cm}
   \patrow{How we found it:}{Timed each indexing stage of 5 lectures on a laptop CPU (job logs).}
-  \vspace{-0.6em}
+  \vspace{-0.7em}
+  \patrow{Observation:}{Per slide: picture 0.6--1.3\,s, slide text 3--54\,s. Speech: 0.8--3.4$\times$ the video length.}
+  \vspace{-0.7em}
   \patrow{Action:}{Publish the index after each source, \alert{cheapest first}; search whatever is ready.}
 \end{frame}
 
@@ -510,9 +539,9 @@
     A video     & a list of slides, each with a start and end time & every frame in between \\
     A slide     & one picture, its text, its formulas, its figures & fonts, colours, animations \\
     A figure    & its type and position & pixel detail \\
-    The speech  & each word with its time & tone, accent, noise \\
+    The speech  & each word with its timestamp & tone, accent, noise \\
     A question  & topic, quoted text, figure type, position & filler like ``please show me'' \\
-    An answer   & video, time, confidence, reason & the exact frame \\
+    An answer   & video, timestamp, confidence, reason & the exact frame \\
     \bottomrule
   \end{tabularx}
 \end{frame}
@@ -547,7 +576,7 @@
   \vspace{0.3em}
   \algotable{
     1. Start & Begin turning speech into text, with the timestamp of each word, in the background. &
-      \textbf{P3}: speech is the slowest source, so it must not block the others \\
+      \textbf{P3}: speech takes minutes and does not need the slides yet, so it runs in parallel \\
     2. Find slides & Look at 2 frames per second; when the picture changes enough (threshold 8), a new slide starts.
       Keep one picture per slide, taken 1\,s before the slide ends. &
       \textbf{P1}: the picture stays still, then changes all at once \\
@@ -559,8 +588,8 @@
 \begin{frame}{Algorithm design: Indexing, steps 4--6}
   \renewcommand{\algostretch}{1.08}\vspace*{-0.6em}
   \algotable{
-    4. Speech & When speech is done, give each word to the slide that was on screen when it was said.
-      \alert{Publish.} &
+    4. Speech & When speech is done, give each word to the slide on screen when it was said.
+      \alert{Publish: search now also matches speech.} &
       \textbf{P3}: publish as soon as ready; \textbf{P1}: slides give the time ranges \\
     5. Slide text & Read each slide's text, formulas and figures, region by region. A near-identical slide is copied
       (below). \alert{Publish every 10 slides} (or every 60\,s). &
@@ -571,9 +600,10 @@
   }
   \par\vspace{0.4em}
   \colorbox{accentlight}{\parbox{0.97\textwidth}{\vspace{0.2em}\footnotesize
-  \textbf{\color{accent}What step 5 copies:} when two slides in a row are nearly identical (their 64-bit picture
-  fingerprints differ in at most 4 bits), the second one copies the first one's \textbf{text, formulas and figures}
-  instead of being read again (3--54\,s saved). It keeps its own time range and its own speech.\vspace{0.2em}}}
+  \textbf{\color{accent}Step 5 copy:} if two slides in a row are nearly identical (fingerprints differ in $\le$ 4 of 64 bits),
+  the second reuses the first one's text, formulas and figures (3--54\,s saved).\\
+  \textbf{\color{accent}Why 10 slides?} Each publish rebuilds the index. On a CPU (8--20\,s per slide) the 60\,s rule
+  fires first; the 10-slide cap limits rebuilds on a GPU.\vspace{0.2em}}}
 \end{frame}
 
 \begin{frame}{Algorithm design: Answering, steps 1--3}
@@ -581,10 +611,11 @@
   \algotable{
     1. Understand & Rules find a figure type (``chart'', ``formula''), quoted text, and ``first / second half''. &
       \textbf{P4}: questions follow one template \\
-    2. Find & Take the best slides by \alert{keywords} and by \alert{meaning} (vector similarity). &
+    2. Find & Take the best slides by \alert{keywords} (BM25) and by \alert{meaning}: the meaning score is the
+      cosine similarity of the question's vector and the slide's vector (at most 1). &
       \textbf{P3}: one question, several sources (text, speech, picture) \\
-    3. Score & score = keyword score + 2 $\times$ meaning score; $\times$1.2 if the figure type matches;
-      $\times$1.25 if the quoted text is on the slide. &
+    3. Score & score = keyword score + 2 $\times$ meaning score. Then the slide's score is multiplied by
+      1.2 if its figure type matches, and by 1.25 if the quoted text is on it. &
       \textbf{P4}: each part of the question drives one boost \\
   }
 \end{frame}
@@ -592,19 +623,20 @@
 \begin{frame}{Algorithm design: Answering, steps 4--6}
   \renewcommand{\algostretch}{1.08}\vspace*{-0.6em}
   \algotable{
-    4. Filter & Drop slides that share too few words with the question and are not close in meaning.
-      If even the best slide scores too low ($< 0.3$) $\rightarrow$ \alert{``not found''}. &
-      none: rules found in the ``not found'' trials \\
-    5. Double-check & Send the top 10 slides to an AI model in one request; drop the ones it rejects.
-      If it rejects all 10, try the next 10 (at most 2 requests). &
-      none: from the ``not found'' trials \\
-    6. Answer & Return the top 5, each with its timestamp, confidence, and the reason it matched. & -- \\
+    4. Filter & Drop slides with too few shared content words and a meaning score $<$ 0.60.
+      Best slide scores $<$ 0.3 $\rightarrow$ \alert{``not found''}. &
+      failure pattern (``not found'' trials): off-topic questions share 0 content words \\
+    5. Double-check & Send the top 10 to an AI model in one request; drop rejected ones.
+      All 10 rejected $\rightarrow$ next 10 (at most 2 requests). &
+      failure pattern: cheap checks pass look-alikes \\
+    6. Answer & Return the top 5, each with timestamp, confidence and reason. & -- \\
   }
   \par\vspace{0.4em}
   \colorbox{accentlight}{\parbox{0.97\textwidth}{\vspace{0.2em}\footnotesize
-  \textbf{\color{accent}Why 10 per check?} Each slide is sent as a picture plus its text, so more slides cost more tokens
-  and time. Fewer than 5 cannot fill the 5 answers we show; many more make requests slower and use up the free quota.
-  \textbf{10} = the 5 we show + 5 spare for rejected ones (at most 20 slides per search).\vspace{0.2em}}}
+  \textbf{\color{accent}Why 10 per check?} \textbf{10} = the 5 we show + 5 spare for rejected ones; more slides cost more
+  tokens, time and free quota.
+  \textbf{\color{accent}Size:} $\approx$ 1.0--1.5k tokens per slide picture (Gemini: 258 per image tile) + $\approx$ 300 for
+  its text $\Rightarrow$ $\approx$ \textbf{13--19k tokens} per request (estimated, not measured).\vspace{0.2em}}}
 \end{frame}
 
 \begin{frame}{Algorithm design: A real example}
@@ -621,8 +653,8 @@
     \node[fun, minimum width=3.1cm] at (0,-2.16) {\textbf{4} with confidence $\ge$ 0.40};
     \node[rule] at (3.5,0) {all slides of both lectures};
     \node[rule] at (3.5,-0.72) {best by keywords + best by meaning};
-    \node[rule] at (3.5,-1.44) {5 hash-table slides pass (cosine $>$ 0.60)\dots};
-    \node[rule] at (3.5,-2.16) {\dots but their confidence is $\approx$ 0.16: dropped};
+    \node[rule] at (3.5,-1.44) {5 hash-table slides pass (meaning score $>$ 0.60)\dots};
+    \node[rule] at (3.5,-2.16) {\dots but 6 fall below 0.40: those 5 ($\approx$ 0.16) and 1 more};
   \end{tikzpicture}
   \par\vspace{0.6em}
   \raggedright
@@ -687,7 +719,7 @@
       \centering
       \begin{tikzpicture}
         \begin{axis}[width=\linewidth, height=4.0cm, xlabel={\scriptsize threshold $t$},
-            ylabel={\scriptsize F$_1$ vs.\ human labels}, xmin=0, xmax=30, ymin=0, ymax=1.15, xtick={2,8,27},
+            ylabel={\scriptsize F$_1$ score (0--1)}, xmin=0, xmax=30, ymin=0, ymax=1.15, xtick={2,8,27},
             tick label style={font=\scriptsize}, clip=false]
           \addplot[color=accent, mark=*, very thick] coordinates {(2,0.28) (8,0.91) (27,0.43)};
           \node[font=\scriptsize,anchor=north west] at (axis cs:2.4,0.25) {0.28};
@@ -764,9 +796,10 @@
     \end{column}
     \begin{column}{0.64\textwidth}
       \footnotesize
-      \renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{3pt}
+      \renewcommand{\arraystretch}{1.1}\setlength{\tabcolsep}{3pt}
       \begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}X r r r@{}}
         \toprule
+        \multicolumn{5}{@{}l}{\scriptsize\color{muted}averages over all test images (B: 300; A, C: 100)} \\
         \textbf{Trial} & \textbf{What we ran} & \textbf{Formulas} & \textbf{Words} & \textbf{$t$ (s)} \\
         \midrule
         1 & \textbf{A}: PP-OCRv6 text reader only & 0\% & 76.7\% & 2.71 \\
@@ -774,12 +807,12 @@
         3 & \textbf{C}: PP-StructureV3 + formula model \textbf{M} & 68.7\% & 84.8\% & 20.41 \\
         \bottomrule
       \end{tabularx}
-      \par\vspace{0.5em}
-      \renewcommand{\arraystretch}{1.25}
+      \par\vspace{0.3em}
+      \renewcommand{\arraystretch}{1.1}
       \begin{tabularx}{\linewidth}{@{}>{\bfseries\color{accent}}l X@{}}
         Reject A & every formula becomes broken text (0\%), yet formulas are a common format (Pattern 2) \\
         Adopt B  & 63.4\% of formulas, more words (76.7\% $\rightarrow$ 85.4\%); 4$\times$ slower than A, still fine on CPU \\
-        Not C    & only +5.3 percentage points of formulas, no more words, 2$\times$ slower ($\approx$ +16\,min per 100 slides) \\
+        Not C    & only +5.3\% formulas (63.4\% $\rightarrow$ 68.7\%), no more words, 2$\times$ slower ($\approx$ +16\,min per 100 slides) \\
       \end{tabularx}
     \end{column}
   \end{columns}
@@ -809,9 +842,10 @@
 \begin{frame}{2. Reading slide text and formulas: trial 4, results}
   \centering
   \small
-  \renewcommand{\arraystretch}{1.2}
+  \renewcommand{\arraystretch}{1.02}
   \begin{tabular}{@{}l r r r l@{}}
     \toprule
+    \multicolumn{5}{@{}l}{\scriptsize\color{muted}model B, 50 slides per resolution} \\
     \textbf{Input size} & \textbf{$t$ (s)} & \textbf{Words} & \textbf{Formulas} & \\
     \midrule
     Original   & 21.81 & 85.6\% & 65.5\% & slowest \\
@@ -823,7 +857,7 @@
     480p + blur + JPEG & 16.36 & 84.1\% & 60.1\% & like a real video frame \\
     \bottomrule
   \end{tabular}
-  \par\vspace{0.8em}
+  \par\vspace{0.3em}
   \raggedright\small
   \textbf{\color{accent}Why 720p?} Down to 480p the accuracy stays flat, so the time saved is free: 21.81 $\rightarrow$ 8.30\,s
   (2.6$\times$ faster). Below 720p the time hardly drops (8.30 $\rightarrow$ 7.90\,s), but the risk grows: formulas fall to
@@ -1014,7 +1048,9 @@
   \par\vspace{0.8em}
   \raggedright\small
   \stepname{From our logs:} a 503 error moved the request to the next model, and \emph{``ResNet''} on the hash-table
-  lecture had all 11 candidates rejected over 2 requests $\rightarrow$ \alert{``not found''}.
+  lecture had all 11 candidates rejected over 2 requests $\rightarrow$ \alert{``not found''}.\par\vspace{0.3em}
+  {\footnotesize\color{muted} The ladder is for Gemini's free tier, our default. Users can pick Claude instead in Settings
+  (one paid model, same single request), or no AI check at all.}
 \end{frame}
 
 % ---------- 5. Waiting for indexing ----------
@@ -1080,9 +1116,9 @@
     \textbf{Problem} & \textbf{We chose} & \textbf{Cost we accepted} \\
     \midrule
     Slide units      & cut when the picture changes, $t = 8$ & works well only on slide lectures; other video types are cut badly \\
-    Slide reading    & layout first, small formula model & 5.3 percentage points fewer formulas read correctly (68.7\% $\rightarrow$ 63.4\%) \\
+    Slide reading    & layout first, small formula model & 5.3\% fewer formulas read correctly (68.7\% $\rightarrow$ 63.4\%) \\
     Matching         & picture + text vectors, plus keywords & $\sim$700\,MB larger model, 2$\times$ larger vectors \\
-    ``Not found''    & score + word checks + Gemini & 2--13\,s of checking per search \\
+    ``Not found''    & score + word checks + AI check (Gemini or Claude) & 2--13\,s of checking per search \\
     Indexing         & publish in stages, queue jobs & more complex index versions \\
     \bottomrule
   \end{tabularx}
