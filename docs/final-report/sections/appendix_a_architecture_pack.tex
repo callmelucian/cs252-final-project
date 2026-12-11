@@ -166,7 +166,7 @@ Algorithms~\ref{alg:ingestion} and~\ref{alg:retrieval} are the indexing and sear
 \State $S \gets$ \Call{DetectSlideChanges}{$V$, $t = 8$, 2\,fps}; save keyframe $I_i$ and hash $h_i$ for each segment $s_i$
 \For{each segment $s_i$} $\mathbf{v}_{\text{img},i} \gets$ \Call{SigLIP2Image}{$I_i$} \EndFor
 \State \Call{Publish}{} \Comment{v1: searchable by image}
-\State start OCR in the background: for each $s_i$, copy the results of $s_{i-1}$ if $\text{Hamming}(h_i, h_{i-1}) \le 4$, else run PP-StructureV3 on $I_i$
+\State start OCR in the background: for each $s_i$, copy the results of an earlier segment $s_j$ if $\text{Hamming}(h_i, h_j) \le 4$, else shrink $I_i$ to 720p and run PP-StructureV3 on it
 \While{speech or OCR is still running}
   \If{speech finished} give each word to the segment whose span contains its start; \Call{Publish}{} \EndIf
   \If{10 more slides read or 60\,s passed} \Call{Publish}{} \EndIf
@@ -184,7 +184,7 @@ Algorithms~\ref{alg:ingestion} and~\ref{alg:retrieval} are the indexing and sear
 \label{alg:retrieval}
 \footnotesize
 \begin{algorithmic}[1]
-\Require prompt $Q$, chosen videos, $K = 5$, $\tau_{\min} = 0.40$
+\Require prompt $Q$, chosen videos, $K = $ \texttt{max\_results} (default 5), $\tau_{\min} = 0.40$
 \State $(\text{topic}, \text{quote}, \text{figure}, \text{half}) \gets$ \Call{ParseRules}{$Q$}
 \State $C \gets$ top BM25 hits for $Q$ $\cup$ top FAISS hits for \Call{SigLIP2Text}{topic}, in every chosen video that is ready or partly indexed
 \If{half is set} keep only segments whose midpoint lies in that half \EndIf

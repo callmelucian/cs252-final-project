@@ -2,7 +2,7 @@
 \label{sec:architecture}
 
 \subsection{End-to-End System Topology}
-The system has three tiers (Figure~\ref{fig:topology}) and runs with Docker Compose on CPU or with an NVIDIA GPU. It needs no external database or message queue.
+The system has three tiers (Figure~\ref{fig:topology}) and runs with Docker Compose on a laptop (CPU) or with an NVIDIA GPU. It needs no external database or message queue. Only the optional AI double-check (Gemini or Claude) leaves the computer.
 
 \begin{figure}[H]
 \centering
@@ -21,7 +21,7 @@ The system has three tiers (Figure~\ref{fig:topology}) and runs with Docker Comp
 
 % Middle Row: Dual Pipelines
 \node[sub, below=0.85cm of nginx, xshift=0.35cm, text width=4.0cm] (ingest) {\textbf{Offline Progressive Pipeline}\\M1 Segmenter $\parallel$ M2 ASR $\rightarrow$\\M3 OCR + M4 Figures $\rightarrow$ M5 SigLIP~2};
-\node[sub, right=0.65cm of ingest, text width=3.9cm] (search) {\textbf{Online Retrieval Engine}\\M6 Intent $\rightarrow$ M7 BM25 $\parallel$ M8 FAISS $\rightarrow$\\M9 Fusion/Gate $\rightarrow$ M10 Gemini Ladder};
+\node[sub, right=0.65cm of ingest, text width=3.9cm] (search) {\textbf{Online Retrieval Engine}\\M6 Intent $\rightarrow$ M7 BM25 $\parallel$ M8 FAISS $\rightarrow$\\M9 Fusion/Gate $\rightarrow$ M10 Gemini/Claude};
 
 % Bottom Row: Storage
 \node[store, below=0.9cm of ingest, xshift=-1.35cm, text width=2.7cm] (sqlite) {\textbf{SQLite (WAL)}\\Corpora, Videos,\\Segments, Jobs, Stages};
@@ -83,7 +83,7 @@ Figure~\ref{fig:dual_pipeline} shows the data flow through the ten modules: M1--
 \node[ret, right=of q] (m6) {\textbf{M6 Intent Parser}\\QuerySchema\\Topic/Fig/Time};
 \node[ret, right=of m6] (m78) {\textbf{M7 BM25 $\parallel$ M8 FAISS}\\Lexical Tokens +\\768-d Cosine};
 \node[ret, right=of m78] (m9) {\textbf{M9 Rank Fusion}\\Boosts + 4-Way Gate\\+ 0.30 Score Floor};
-\node[ret, right=of m9] (m10) {\textbf{M10 Verifier}\\Gemini Ladder /\\Perceptual Fallback};
+\node[ret, right=of m9] (m10) {\textbf{M10 Verifier}\\Gemini Ladder or Claude\\/ Local Fallback};
 
 \draw[arr] (q) -- (m6);
 \draw[arr] (m6) -- (m78);
@@ -118,19 +118,29 @@ AI is used only to perceive content (speech, slide text, images) and to verify t
 \midrule
 M1 Segmenter & Content-change detector ($t=8$), dHash per keyframe. & None. \\
 M2 ASR & Assign each word to the segment containing its start time. & faster-whisper \texttt{small} (GPU, else CPU \texttt{int8}). \\
-M3/M4 OCR, figures & Reuse results for repeated slides; one model pass shared by M3 and M4; merge overlapping figure boxes. & PP-StructureV3; optional \texttt{chart\_processor} (YOLOv8n + chart reader). \\
+M3/M4 OCR, figures & Shrink each keyframe to 720p; reuse results for repeated slides; one model pass shared by M3 and M4; merge overlapping figure boxes. & PP-StructureV3; optional \texttt{chart\_processor} (YOLOv8n + chart reader). \\
 M5 Embedder & 40-word windows, 0.6/0.4 OCR/ASR weighting, normalisation. & SigLIP~2 (GPU, else CPU). \\
 M6 Prompt parser & Rules for figure type, quoted text, first/second half. & None. \\
 M7--M9 Retrieval & BM25, FAISS, score fusion, relevance gate, score floor. & None. \\
-M10 Verifier & Batching, two rounds, time budget, cooldowns on API errors. & Gemini Flash models in turn (local text-overlap check). \\
+M10 Verifier & Batching, two rounds, time budget, cooldowns on API errors. & Gemini Flash models in turn, or Claude if chosen in Settings (local text-overlap check). \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+\subsection{Safety and Reliability}
+\begin{itemize}
+    \item Only video files are accepted, at most 1\,GB per upload.
+    \item Media paths cannot leave the storage folders.
+    \item A failed stage keeps what is already searchable: once a video is segmented, a failing speech or OCR stage no longer fails the job.
+    \item The AI check has time limits and a local fallback, and API keys never enter the repository (git-ignored \texttt{.env} files).
+    \item Prompt injection: text sent to the AI check can only yield a strict JSON verdict, never a command.
+\end{itemize}
+Appendix~\ref{app:risk_pack} lists the failures we met and the threats we guard against.
+
 \subsection{Frontend}
 The React~19 + TypeScript single-page app sends every request to the backend through one module, \path{src/services/api.ts}. Users can:
 \begin{itemize}
-    \item upload lectures with an effort level, follow per-stage progress live (Server-Sent Events, with polling as fallback), and organise videos into folders (create, rename, merge, move, reprocess);
+    \item upload lectures with an effort level, follow per-stage progress live (Server-Sent Events, with polling as fallback), and organise videos into folders (create, rename, move, merge, re-index);
     \item search one or several videos, including videos still being indexed, and read ranked result cards with confidence, matched sources (slide text, speech, image), snippets, and the keyframe;
     \item click a result to play the video from that moment in a custom player with timeline previews, playback speed control, and a side panel listing the video's slides and matches;
     \item hold and drag sideways on the video to change speed on the fly: the pointer's height sets the speed, from $0.25\times$ near the top to $2\times$ near the bottom, and releasing restores the previous speed.

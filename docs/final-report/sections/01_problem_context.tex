@@ -6,17 +6,18 @@ Students and self-learners increasingly revise from recorded lectures, from univ
 
 Our target users fall into two primary personas:
 \begin{enumerate}
-    \item \textbf{University and High-School Students:} Reviewing course recordings before exams who need to locate a remembered formula, chart, or definition across one or multiple lectures without scrubbing blindly through 30--50 slides per hour.
+    \item \textbf{University Students:} Reviewing course recordings before exams who remember a formula, chart, or phrase but not \emph{when} it appeared, and need to find it across one or multiple lectures without scrubbing blindly through 36--150 slides per hour.
     \item \textbf{Self-Learners and Technical Practitioners:} Curating personal folders of uploaded lecture recordings and tutorials (local \texttt{.mp4}/\texttt{.mkv}/\texttt{.mov}/\texttt{.webm} files) who need private, offline-capable search across their own corpora.
 \end{enumerate}
 
 \subsection{Problem Definition}
 The user uploads one or more lecture videos and types a description of a moment they remember, such as \textit{``the slide with the bar chart comparing VGG to other models''}. The system finds the moments in those videos that match the description and shows them as a ranked list. Each result has a timestamp, a slide thumbnail, a confidence score, and a short reason (the slide text or speech that matched). The user clicks a result and the video player jumps straight to that moment. When nothing in the videos matches, the system says so instead of guessing.
 
+For example, a student remembers that \textit{``the lecturer showed a world map with red circles marking rare sounds''} and types \textit{world map with red circle showing uncommon sounds}. The app answers \textit{``LIN101: Typology 1, at 7:26, 93\% sure''}, and one click jumps the video there. If the student instead asks about \textit{``calculus derivatives''} on this linguistics lecture, the app answers \textit{``No matching moment''} rather than pointing to the closest wrong slide.
+
 \begin{figure}[H]
 \centering
-\fbox{\parbox[c][3.0cm][c]{0.8\textwidth}{\centering\sffamily\small\color{SlateMuted}
-Screenshot placeholder: one search in the final application\\(prompt, ranked results, and the player at the chosen moment).}}
+\includegraphics[width=\textwidth,height=7cm,keepaspectratio]{../final-presentation/image.png}
 \caption{Example search in our application.}
 \label{fig:app_example}
 \end{figure}
@@ -37,53 +38,57 @@ Screenshot placeholder: one search in the final application\\(prompt, ranked res
 \midrule
 Input & \texttt{videos} & \texttt{List[Video]} & Single lecture video or multi-video corpus (\texttt{.mp4}, \texttt{.mkv}, \texttt{.mov}, \texttt{.webm}) \\
 Input & \texttt{query} & \texttt{String} & Natural-language description of the remembered moment \\
-Input & \texttt{min\_confidence} & \texttt{Float} & Minimum match score threshold (default \texttt{0.40}, not required in UI) \\
-Output & \texttt{hits} & \texttt{List[SearchHit]} & Ranked matches (or \texttt{[]} if not found); each item stores \texttt{video\_id: String}, \texttt{start\_time: Float}, \texttt{end\_time: Float}, \texttt{confidence: Float}, \texttt{reason: String} \\
+Input & \texttt{min\_confidence} & \texttt{Float} & Lowest confidence shown (\texttt{0.40}; fixed in the app, users cannot change it) \\
+Input & \texttt{max\_results} & \texttt{Int} & At most $k$ answers (default \texttt{5}, set in Settings) \\
+Output & \texttt{hits} & \texttt{List[SearchHit]} & At most $k$ ranked matches (or \texttt{[]} if not found); each item stores \texttt{video\_id: String}, \texttt{start\_time: Float}, \texttt{end\_time: Float}, \texttt{confidence: Float}, \texttt{reason: String} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{ctbox}[NavyPrimary]{Formal Problem}
 \small
-Each video in \texttt{videos} is split into slide segments $s$. Given \texttt{query}, find the segments whose slide text, speech, or image match it, and return them as \texttt{hits}, ordered by a relevance score and keeping only those with confidence $\ge$ \texttt{min\_confidence}.
+Given a corpus of lecture videos (each split into slide segments $s$) and a natural-language \texttt{query}, return at most $k$ = \texttt{max\_results} relevant candidates with confidence $\ge$ \texttt{min\_confidence}, ranked, each a tuple (\texttt{video}, \texttt{start}, \texttt{end}, \texttt{confidence}, \texttt{reason}); return \texttt{[]} if none.
 \end{ctbox}
+
+Separately, the ranker drops raw scores below 0.30: this is the ``not found'' rule (Section~\ref{sec:iterative_ct}).
 
 \subsubsection{Boundary and Measurable Success Metrics}
 
-\textbf{Scope:} English-language recorded lecture videos and queries only (excludes static PDFs, live streams, and Vietnamese lectures).
+\textbf{Scope:} English recorded slide lectures and queries only (excludes static PDFs, live streams, and Vietnamese lectures); runs on a student laptop (CPU) or one consumer GPU; uploads $\le$ 1\,GB.
 
 \textbf{Goal (Success Metrics):}
 \begin{itemize}[label=$\circ$, leftmargin=3.2em]
-    \item \textbf{Speed:} Under \texttt{2.0s} search latency per query.
-    \item \textbf{Accuracy:} \texttt{$\ge$80\%} slide text and \texttt{$\ge$85\%} slide transition accuracy.
-    \item \textbf{Reliability:} \texttt{0} false positives on off-topic queries.
+    \item \textbf{Speed:} Under \texttt{2.0s} search latency per query, before the optional AI double-check.
+    \item \textbf{Accuracy:} read slide text \texttt{$\ge$80\%} correctly; find slide changes \texttt{$\ge$85\%} correctly.
+    \item \textbf{Reliability:} \texttt{0} wrong answers for queries not covered by the video.
 \end{itemize}
 
-\subsubsection{Concrete Example}
+\subsubsection{Concrete Example (a real run)}
 
 \textbf{Input:}
 \begin{itemize}[label=$\circ$, leftmargin=3.2em]
-    \item \texttt{\textcolor{TypeGreen}{videos} = [Painting\_Basics.mp4]}
-    \item \texttt{\textcolor{TypeGreen}{query} = "colorful circle of warm and cool colors where teacher\\ explains mixing paint"}
-    \item \texttt{\textcolor{TypeGreen}{min\_confidence} = 0.40 (System default)}
+    \item \texttt{\textcolor{TypeGreen}{videos} = [LIN101\_Typology\_1.mp4]}
+    \item \texttt{\textcolor{TypeGreen}{query} = "world map with red circle showing uncommon sounds"}
+    \item \texttt{\textcolor{TypeGreen}{min\_confidence} = 0.40, \textcolor{TypeGreen}{max\_results} = 5}
 \end{itemize}
 
 \textbf{Output:}
 \begin{itemize}[label=$\circ$, leftmargin=3.2em]
-    \item \texttt{[SearchHit(\textcolor{TypeGreen}{video\_id}="Painting\_Basics",\\
-    \textcolor{TypeGreen}{start\_time}=680.0, \textcolor{TypeGreen}{end\_time}=785.0,\\
-    \textcolor{TypeGreen}{confidence}=0.94,\\
-    \textcolor{TypeGreen}{reason}="Color wheel diagram + paint mixing speech"), ...]}
+    \item \texttt{[SearchHit(\textcolor{TypeGreen}{video}="LIN101: Typology 1", \textcolor{TypeGreen}{start}=07:26,\\
+    \textcolor{TypeGreen}{confidence}=0.93, ...), ...]}
 \end{itemize}
+
+The first result is the moment we had marked by hand as the right answer. The search took about 1.1\,s (query~1 of Table~\ref{tab:qa_matrix}).
 
 \subsection{Non-Goals and Constraints}
 \begin{itemize}
     \item No Vietnamese or multilingual support in this version.
-    \item No live (real-time) lectures; recorded videos only.
+    \item No live streams; recorded videos only. No static PDFs.
     \item No multi-user accounts; the login page is a local demo.
     \item No tutoring chat and no solving of the maths shown on the slides.
     \item No training or fine-tuning of our own models.
     \item Must run on a student laptop (CPU only) or one consumer GPU; uploads are capped at 1\,GB.
+    \item Only slide lectures are in scope: animations, screencasts with a webcam, and code-editor screencasts are out of scope (Table~\ref{tab:video_types}).
 \end{itemize}
 
 \subsection{Competitive Context}
@@ -109,7 +114,7 @@ Each video in \texttt{videos} is split into slide segments $s$. Given \texttt{qu
 \label{fig:thumbnails}
 \end{figure}
 
-\textbf{Existing tools.} We tested three existing tools on real lectures (Stanford CS231n, MIT 6.S191, 3Blue1Brown). Table~\ref{tab:competitors} summarises the results; Figure~\ref{fig:baseline_failures} shows two of the failures.
+\textbf{Existing tools.} We tested three existing tools on real lectures (Stanford CS231n, MIT 6.S191, 3Blue1Brown). YouTube \textit{Ask Gemini} is a chat panel next to some YouTube videos: it samples about 1 frame per second plus the audio and \emph{writes} an answer with a timestamp. \textit{Twelve Labs Search} lets users upload videos, type a query, and get ranked clips, ranked by how similar their embedding (visual, audio, transcript) is to the query. Table~\ref{tab:competitors} summarises the results; Figure~\ref{fig:baseline_failures} shows two of the failures, both on Stanford CS231n Lecture~9 (\textit{CNN Architectures}) with the prompt \textit{``At which moment did the lecturer show a bar graph describing the VGG model with 19 layers, compared with 6 other models?''}.
 
 \begin{table}[H]
 \centering
@@ -121,8 +126,8 @@ Each video in \texttt{videos} is split into slide segments $s$. Given \texttt{qu
 \toprule
 \textbf{Tool} & \textbf{What went wrong} & \textbf{Gap for our users} \\
 \midrule
-YouTube \textit{Ask Gemini} & Missed large on-screen text; returned the wrong bar graph (1:03:07 instead of 12:54); confused two similar shapes. & Only on some YouTube videos; cannot search your own uploads. \\
-Twelve Labs Search & Ranked a look-alike slide above the requested bar graph (correct slide only at ranks 2--25); 0/10 correct on a conceptual prompt. & General-purpose video search; does not read slide text or charts. \\
+YouTube \textit{Ask Gemini} & Missed large on-screen text; returned a different bar graph with 17 models (1:03:07) instead of the right one (12:54, 15:30, and 47:24); confused two similar shapes. & Only on some YouTube videos; cannot search your own uploads. \\
+Twelve Labs Search & Ranked the \textit{``Case Study: VGGNet''} slide, which has no bar graph, first; the right slide came only at ranks 2, 5, 9, and 25; 0/10 correct on a conceptual prompt. & General-purpose video search; does not read slide text or charts. \\
 LECTURE4ALL (ACL 2025) & Publishes no prompt-navigation benchmark or accuracy study. & Lecture-specific, but a research prototype on one university portal, not an upload app. \\
 \bottomrule
 \end{tabularx}

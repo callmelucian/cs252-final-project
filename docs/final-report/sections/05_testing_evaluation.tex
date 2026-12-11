@@ -97,7 +97,7 @@ We ran 5 queries against a real 11:37 linguistics lecture (\texttt{LIN101: Typol
 
 \textbf{Error analysis.}
 \begin{itemize}
-    \item \textit{Off-topic queries got high confidence (fixed).} \textit{``calculus derivatives''} on this lecture returned hits at 90--96\% confidence; it now returns nothing (Section~\ref{sec:iterative_ct}).
+    \item \textit{Off-topic queries got high confidence (fixed).} \textit{``calculus derivatives''} on this lecture returned hits at 90--96\% confidence; it now returns nothing, as does \textit{``ResNet''} on the hash-table lecture (Section~\ref{sec:iterative_ct}).
     \item \textit{Speech outweighs a sparse diagram (open).} Query~2's target slide shows the vowel chart but has only 2 words of slide text; the next slide repeats ``vowel'', ``front'', ``back'' and ``triangle'' in 140 spoken words. Its BM25 score (14.8) dwarfs the target's whole score (2.96), because BM25 is unbounded while cosine similarity is at most 1. Normalising both scores before adding them is the planned fix.
     \item \textit{Frontend data defects (fixed).} Wrong video durations, a hard-coded 100\% confidence in the preview, missing time ranges, and deletion without confirmation.
 \end{itemize}

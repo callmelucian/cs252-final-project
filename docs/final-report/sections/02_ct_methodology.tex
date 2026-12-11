@@ -26,7 +26,7 @@ Figure~\ref{fig:decomposition} splits the system into tiers, the backend into tw
 \node[pipe] (off) at (-2.8,-3.9) {\textbf{Offline: indexing} (once per video)\\[2pt]
 M1 Slide segmenter\\M2 Speech recognition (ASR)\\M3 Slide text and formulas (OCR)\\M4 Figure detector\\M5 Image + text embedder};
 \node[pipe] (on) at (2.8,-3.9) {\textbf{Online: search} (once per query)\\[2pt]
-M6 Prompt parser\\M7 Keyword search (BM25)\\M8 Vector search (FAISS)\\M9 Score fusion and ranking\\M10 Verifier};
+M6 Prompt parser\\M7 Keyword search (BM25)\\M8 Vector search (FAISS)\\M9 Score fusion and ranking\\M10 Verifier (Gemini or Claude)};
 \draw[edge] (sys.south) -- ++(0,-0.35) -| (fe.north);
 \draw[edge] (sys.south) -- (be.north);
 \draw[edge] (sys.south) -- ++(0,-0.35) -| (st.north);
@@ -55,7 +55,7 @@ M5 Embedder & embed image $\rightarrow$ embed text in 40-word windows $\rightarr
 M6 Parser & find figure type $\rightarrow$ find quoted text $\rightarrow$ find ``first/second half'' & \texttt{test\_intent\_parser} \\
 M7/M8 Search & tokenize or embed query $\rightarrow$ look up index $\rightarrow$ top candidates & \texttt{test\_relevance\_gate}, \texttt{test\_search\_index\_cache} \\
 M9 Ranker & add scores $\rightarrow$ apply boosts $\rightarrow$ relevance gate $\rightarrow$ confidence & \texttt{test\_ranker\_figure\_boost}, \texttt{test\_relevance\_gate} \\
-M10 Verifier & batch top 10 $\rightarrow$ ask Gemini $\rightarrow$ fall back to a local check & \texttt{test\_verifier\_engine}, \texttt{test\_verify\_rounds} \\
+M10 Verifier & batch top 10 $\rightarrow$ ask Gemini or Claude $\rightarrow$ fall back to a local check & \texttt{test\_verifier\_engine}, \texttt{test\_verify\_rounds} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -96,43 +96,43 @@ Each pipeline is a fixed sequence of operations (Figure~\ref{fig:functional}). S
 \subsubsection{Data-driven decomposition (by kind of input)}
 Our inputs are not uniform, so we split each one by type and treat each type as its own sub-problem.
 
-\textbf{By video type.} One cut detector on 22 lecture videos from our corpus produced counts that differ by two orders of magnitude (Table~\ref{tab:video_types}). No single setting serves every type, so slide lectures are our main problem and the other types are separate sub-problems.
+\textbf{By video type.} We ran the same slide-change detector on 22 lecture videos from our corpus and counted how often it decided that the picture changed. The counts differ by two orders of magnitude (Table~\ref{tab:video_types}). One setting cannot fit all of them, so only slide lectures stay in scope; the other types are out of scope.
 
 \begin{table}[H]
 \centering
-\caption{Slide changes detected per 10 minutes by one cut detector on 22 lecture videos.}
+\caption{Slide changes detected per 10 minutes by one slide-change detector on 22 lecture videos.}
 \label{tab:video_types}
 \small
 \renewcommand{\arraystretch}{1.12}
-\begin{tabular}{@{}l r l@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} Y r l@{}}
 \toprule
-\textbf{Video type} & \textbf{Cuts / 10 min} & \textbf{Treatment} \\
+\textbf{Video type} & \textbf{Properties} & \textbf{Changes / 10 min} & \textbf{Handling} \\
 \midrule
-Slide lectures (biology, CS) & 6--25 & Main target of this project \\
-Animation (e.g.\ 3Blue1Brown) & 53--200 & Separate sub-problem (future work) \\
-Screencast + camera & 112--592 & Separate sub-problem (future work) \\
-Screencast, code editor only & 1--3 & Separate sub-problem (future work) \\
+Slide lectures (biology, CS) & Clear layout containing known data types (text, formulas, figures, tables) & 6--25 & Our main target \\
+Animation (e.g.\ 3Blue1Brown) & The picture moves almost all the time & 53--200 & Out of scope \\
+Screen recording + webcam & Cursor, scrolling, and the webcam change the picture constantly & 112--592 & Out of scope \\
+Screen recording, code editor only & One screen with small text edits & 1--3 & Out of scope \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
-\textbf{By prompt type.} We collected prompts into six types; each is handled by a different part of the search (Table~\ref{tab:prompt_types}).
+\textbf{By question type.} Users ask in different ways. We collected questions into six types; each is handled by a different part of the search (Table~\ref{tab:prompt_types}).
 
 \begin{table}[H]
 \centering
-\caption{Prompt types and the part of the system that handles each.}
+\caption{Question types and the part of the system that handles each.}
 \label{tab:prompt_types}
 \small
 \renewcommand{\arraystretch}{1.12}
 \begin{tabularx}{\textwidth}{@{}l Y Y@{}}
 \toprule
-\textbf{Prompt type} & \textbf{Example} & \textbf{Handled by} \\
+\textbf{Question type} & \textbf{Example} & \textbf{Handled by} \\
 \midrule
-Speech & \textit{``where the lecturer explains tone sandhi''} & Speech text in keyword search and text vectors \\
-Visual & \textit{``the blue triangle with deep learning tasks''} & SigLIP~2 image vectors \\
-Quoted on-screen text & \textit{when ``I do not want to pet it'' appears} & Slide text, plus a $\times 1.25$ boost for the exact phrase \\
-Figure + topic & \textit{``bar graph of VGG-19 compared with 6 models''} & Topic words, plus a $\times 1.20$ boost for the figure type \\
-Position in lecture & \textit{``gradient descent in the second half''} & Filter by the segment's position in the video \\
+Audio-guided & \textit{``where the lecturer explains tone sandhi''} & Speech text in keyword search and text vectors \\
+Visual-guided & \textit{``the blue triangle with deep learning tasks''} & SigLIP~2 image vectors \\
+On-screen text & \textit{when ``I do not want to pet it'' appears} & Slide text, plus a $\times 1.25$ boost for the exact phrase \\
+Figure-guided & \textit{``bar graph of VGG-19 compared with 6 models''} & Topic words, plus a $\times 1.20$ boost for the figure type \\
+Temporal & \textit{``gradient descent in the second half''} & Filter by the segment's position in the video \\
 Not in the video & \textit{``calculus derivatives''} on a linguistics lecture & Relevance gate and score floor return ``not found'' \\
 \bottomrule
 \end{tabularx}
@@ -174,7 +174,7 @@ The data splits into five entities, each with its own fields and behaviour (Figu
 
 % ----------------------------------------------------------------------------
 \subsubsection{Temporal decomposition (over time)}
-\textbf{Indexing} is split into stages that finish one after another, and the video becomes searchable after each one (Figure~\ref{fig:offline_timeline} in Section~\ref{sec:algorithm}). \textbf{The project} was split into phases: planning and proposal (Weeks 1--3), data collection and research on separate branches (Week~4), pipeline integration and tuning (Week~5), MVP demo and quality audit (Week~6), the SigLIP~2 upgrade and fixes (Week~7), and progressive indexing, effort levels, chart reading, and the final report (Weeks 8--10).
+\textbf{Indexing} is split into stages: speech recognition runs from the start, in parallel with finding slides, slide pictures, and slide text, and the video becomes searchable after each stage (Pattern~3; Figure~\ref{fig:offline_timeline} in Section~\ref{sec:algorithm}). \textbf{The project} was split into phases: planning and proposal (Weeks 1--3), data collection and research on separate branches (Week~4), pipeline integration and tuning (Week~5), MVP demo and quality audit (Week~6), the SigLIP~2 upgrade and fixes (Week~7), and progressive indexing, effort levels, chart reading, and the final report (Weeks 8--10).
 
 % ============================================================================
 \subsection{Pattern Recognition}
@@ -182,22 +182,22 @@ We found patterns by \textbf{inductive reasoning}: we observed specific videos, 
 
 \begin{patterncard}{1}{Slide lectures are piecewise constant}
 \begin{patternrows}
-\prow{Pattern}{In slide lectures, the picture \textbf{usually} stays the same for 24--100\,s, then changes all at once when the slide changes.}
-\prow{Found by}{Running one cut detector (PySceneDetect) on 22 lecture videos from our corpus, and comparing its cuts with human-labelled slide changes from the LPM dataset.}
-\prow{Evidence}{6--25 cuts per 10 minutes on slide lectures, i.e.\ one change every 24--100\,s (Table~\ref{tab:video_types}). The detected cuts matched the human labels with $\text{F}_1 = 0.91$ (5 lectures, 3.6\,h).}
+\prow{Pattern}{In a slide lecture, the picture \textbf{usually} stays the same for 24--100\,s, then changes all at once.}
+\prow{Found by}{Running a slide-change detector (PySceneDetect) on 22 lecture videos from our corpus, and comparing its cuts with slide changes marked by humans (LPM dataset).}
+\prow{Evidence}{6--25 changes per 10 minutes on slide lectures, i.e.\ one change every 24--100\,s (Table~\ref{tab:video_types}). The detector agreed with the humans: $\text{F}_1 = 0.91$ on every frame, 0.89 at the 2\,fps the app uses (5 lectures, 3.6\,h).}
 \prow{Technique}{Trend and sequence analysis (how much each frame differs from the previous one, over time).}
-\prow{Decision}{Index slide segments, not frames: about 36--150 per lecture hour instead of 3,600 frames at 1\,fps (M1).}
-\prow{Limits}{Animation and screencast videos break this pattern, which is why they are separate sub-problems.}
+\prow{Decision}{Search slides, not frames: about 36--150 slides per lecture hour instead of 3,600 frames at 1\,fps (M1).}
+\prow{Limits}{Animation and screencast videos break this pattern, which is why they are out of scope.}
 \end{patternrows}
 \end{patterncard}
 
-\begin{patterncard}{2}{Formulas need their own reader}
+\begin{patterncard}{2}{Slide text comes in known formats}
 \begin{patternrows}
-\prow{Pattern}{Lecture slides \textbf{often} contain formulas, and a plain text reader \textbf{always} fails on them.}
-\prow{Found by}{An OCR benchmark on 50 lecture slide pages from OmniDocBench (35 with formulas), each also at lower resolutions and as a degraded video frame: 300 images in total (Section~\ref{sec:evaluation}).}
-\prow{Evidence}{The plain text reader (PP-OCRv6) scored 0\% formula similarity, against 63.4\% for the layout-aware pipeline (PP-StructureV3), which also raised word F1 from 76.7\% to 85.4\%.}
+\prow{Pattern}{Slide text \textbf{often} comes in known formats: plain text, formulas, tables. Different models in the OCR family give \textbf{different accuracies and computational costs} depending on the format.}
+\prow{Found by}{An OCR benchmark on CPU over 50 lecture slide pages from OmniDocBench (35 with formulas), each also at lower resolutions and as a degraded video frame: 300 images in total (Section~\ref{sec:evaluation}).}
+\prow{Evidence}{A plain text reader (PP-OCRv6) read \textbf{0\%} of formulas (formula similarity) and 76.7\% of words (word F1). Reading by layout (PP-StructureV3) read \textbf{63.4\%} of formulas and 85.4\% of words, but was 4$\times$ slower.}
 \prow{Technique}{Grouping and classification (each slide region is classified as text, formula, table, or figure).}
-\prow{Decision}{Detect the slide's layout first, then send each region to a specialist reader (M3, Figure~\ref{fig:ocr_routing}).}
+\prow{Decision}{Detect the layout first, then send each region to the reader for its format (M3, Figure~\ref{fig:ocr_routing}).}
 \end{patternrows}
 \end{patterncard}
 
@@ -227,44 +227,62 @@ We found patterns by \textbf{inductive reasoning}: we observed specific videos, 
 \label{fig:ocr_routing}
 \end{figure}
 
-\begin{patterncard}{3}{Users remember exact words, not only meaning}
+\begin{patterncard}{3}{Sources take very different times to extract}
 \begin{patternrows}
-\prow{Pattern}{Users \textbf{often} remember exact words that were on screen, and search that matches only by meaning \textbf{often} misses those words and ranks look-alike slides first.}
-\prow{Found by}{Testing YouTube \textit{Ask Gemini} and Twelve Labs Search on Stanford CS231n and 3Blue1Brown lectures (Section~\ref{sec:problem_context}).}
-\prow{Evidence}{Ask Gemini said a large on-screen phrase \textit{``does not appear anywhere in this video''}. Twelve Labs ranked a look-alike slide first and the requested VGG bar graph only at ranks 2, 5, 9, and 25.}
-\prow{Technique}{Template matching (exact words) alongside machine learning (meaning).}
-\prow{Decision}{Combine keyword search (BM25) with SigLIP~2 vector search, boost slides that contain a quoted phrase ($\times 1.25$), and let Gemini re-check the top 10 (M7--M10).}
+\prow{Pattern}{The input sources of a slide (picture, speech, slide text) take \textbf{very different} times to extract, and a query can \textbf{often} be matched by just one of them.}
+\prow{Found by}{Timing each indexing stage of 5 lectures on a laptop CPU (job logs), and reviewing our question types (Table~\ref{tab:prompt_types}).}
+\prow{Evidence}{Per slide: picture vector 0.6--1.3\,s, slide text 3--54\,s. Speech: 0.8--3.4$\times$ the video length. On average over the 5 runs, slides were found at 26\% of the total indexing time, picture vectors were done at 33\%, speech at 66\%, and slide text at 100\% (Figure~\ref{fig:p3_timeline}).}
+\prow{Technique}{Feature extraction (the cost and availability of each source).}
+\prow{Decision}{Publish the index after each source, \textbf{cheapest first} (pictures, then speech, then slide text), and let users search whatever is already indexed; such results are marked as partial.}
+\prow{Limits}{The timings come from 5 short lectures on one laptop CPU.}
 \end{patternrows}
 \end{patterncard}
 
-\begin{patterncard}{4}{Cheap sources answer first}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.1cm, y=0.5cm,
+    dep/.style={-{Stealth[length=4pt]},thick,color=NavyPrimary}]
+\foreach \lbl/\a/\b/\r/\c in {Speech to text/0/66/0/PurpleCT!55,
+                              Find slide changes/0/26/1/SlateMuted!45,
+                              Slide pictures/26/33/2/BlueAccent!80,
+                              Read slide text/33/100/3/TealAccent!55} {
+  \fill[\c] (\a,-\r) rectangle (\b,-\r-0.7);
+  \node[anchor=east,font=\sffamily\scriptsize] at (-1,-\r-0.35) {\lbl};
+}
+\foreach \x in {33,66,100} \draw[TealAccent!70!black,thick,dashed] (\x,0.4) -- (\x,-4.7);
+\draw[dep] (25,-1.7) -- (25,-2.0);
+\draw[dep] (32,-2.7) -- (32,-3.0);
+\draw[dep,dashed] (20,-1.0) -- (20,-0.85) -- (62,-0.85) -- (62,-0.72);
+\draw[SlateMuted] (0,-3.95) -- (100,-3.95);
+\foreach \x in {0,25,50,75,100} \node[font=\sffamily\tiny,color=SlateMuted] at (\x,-4.4) {\x\%};
+\node[font=\sffamily\tiny,color=SlateMuted,anchor=east] at (-1,-4.4) {indexing time (avg.\ of 5 lectures)};
+\node[font=\sffamily\scriptsize\bfseries,color=TealAccent!70!black,anchor=north east] at (-1,-4.8) {searchable from here:};
+\foreach \x/\lbl/\ex in {33/{by picture}/{``Blue callout box summarizing key ideas''},
+                         66/{+ by speech}/{``Explains reason to use hashing''},
+                         100/{+ by slide text}/{``Formula for the Dirac equation''}}
+  \node[font=\sffamily\scriptsize\bfseries,color=TealAccent!70!black,anchor=north east,align=right] at (\x,-4.75)
+    {\lbl\\[-0.2em]{\tiny\mdseries\color{black}\ex}};
+\end{tikzpicture}
+\caption{Pattern~3: when each source becomes available, as a share of the total indexing time (average of 5 lectures on a laptop CPU), with an example query that each source can answer. Solid arrows: must finish first (slides $\rightarrow$ pictures $\rightarrow$ slide text). Dashed arrow: the slides are needed to give each spoken word to its slide. Dashed lines: index published.}
+\label{fig:p3_timeline}
+\end{figure}
+
+\begin{patterncard}{4}{Questions follow one template}
 \begin{patternrows}
-\prow{Pattern}{A lecture moment can \textbf{usually} be found from more than one source: the slide image, the speech, or the slide text. These sources take \textbf{very different} times to extract, and most prompts in our scope are simple lookups of a topic, phrase, or figure.}
-\prow{Found by}{Timing each indexing stage in the backend log while two lectures were indexed, and reviewing our prompt types (Table~\ref{tab:prompt_types}).}
-\prow{Evidence}{Image vectors took about 1.3\,s per slide, speech finished after 6--7 minutes, and OCR took 33--54\,s per slide on CPU. Both videos were searchable by image after about a quarter of their total indexing time (128 of 508\,s and 147 of 546\,s).}
-\prow{Technique}{Feature extraction (the cost and availability of each source).}
-\prow{Decision}{Index one source at a time, cheapest first (images, then speech, then slide text), publish the index after each, and let users search whatever is already indexed; such results are marked as partial.}
-\prow{Limits}{That most prompts are lookups is an assumption about our scope (reasoning questions are a non-goal). The timings come from one run of two short lectures on CPU.}
+\prow{Pattern}{Questions \textbf{usually} follow one template: a \textbf{topic}, plus optional \textbf{quoted text}, \textbf{figure type}, or \textbf{position} in the lecture. For example, \textit{``the \underline{bar chart} comparing \underline{`VGG-19'} with other models \underline{in the second half}''} has a figure type, quoted text, a topic, and a position.}
+\prow{Found by}{Reading and analysing all the test questions we and AI wrote (Table~\ref{tab:prompt_types}). Our competitor tests also showed that users remember exact on-screen words: Ask Gemini said a large on-screen phrase \textit{``does not appear anywhere in this video''}, and Twelve Labs ranked a look-alike slide first (Section~\ref{sec:problem_context}).}
+\prow{Technique}{Template matching (rules for each part of the question).}
+\prow{Decision}{Split each question into these parts by rules (M6); each part drives one step: topic $\rightarrow$ keyword (BM25) + meaning (SigLIP~2) search; quoted text $\rightarrow$ score $\times 1.25$; figure type $\rightarrow$ $\times 1.20$; position $\rightarrow$ keep only that half of the lecture.}
 \end{patternrows}
 \end{patterncard}
 
 \begin{patterncard}{5}{Speech outnumbers slide text}
 \begin{patternrows}
-\prow{Pattern}{A slide segment \textbf{usually} has several times more spoken words than written words.}
-\prow{Found by}{Counting words per segment in our index, and in an end-to-end run on a biology lecture.}
-\prow{Evidence}{5--6$\times$ more spoken than written words in two demo lectures (449 vs.\ 74 and 429 vs.\ 80 words); 1,648 spoken words against 75 lines of slide text across the biology lecture's 12 slides.}
+\prow{Pattern}{When the lecturer talks over still slides, they \textbf{usually} say several times more words (speech) than are written on the slide (on-screen text).}
+\prow{Found by}{Counting the written and spoken words of every slide in our 5 indexed lectures (231 slides).}
+\prow{Evidence}{3 of the 5 lectures have 3--6$\times$ more speech than slide text. The other 2 change slide every 3--6\,s on average, so little is said per slide.}
 \prow{Technique}{Feature extraction (word counts per source).}
-\prow{Decision}{Weight slide text above speech (0.6 vs.\ 0.4) when building a segment's text vector (M5). Keyword search has no such weighting yet, which causes the visual dilution failure (Section~\ref{sec:evaluation}).}
-\end{patternrows}
-\end{patterncard}
-
-\begin{patterncard}{6}{Diagram slides carry little text}
-\begin{patternrows}
-\prow{Pattern}{Diagram and figure slides \textbf{often} have little or no text.}
-\prow{Found by}{Inspecting the slides that text-only search failed on after integration (Section~\ref{sec:iterative_ct}, Iteration~3a), and counting OCR words per segment.}
-\prow{Evidence}{6 of the 13 segments of one demo lecture had no OCR text at all. The first, text-only embedder (MiniLM) gave such slides near-empty vectors, so visual prompts could not find them.}
-\prow{Technique}{Machine learning (a shared image--text embedding).}
-\prow{Decision}{Also embed the keyframe image, with SigLIP~2, in the same vector space as the prompt text (M5).}
+\prow{Decision}{Give slide text \textbf{more weight} (0.6) than speech (0.4) when building a slide's text vector (M5), so speech does not drown it out. The 0.6/0.4 split was set by hand and is not yet tuned on labelled questions. Keyword search has no such weighting yet, which causes the visual dilution failure (Section~\ref{sec:evaluation}).}
 \end{patternrows}
 \end{patterncard}
 
@@ -273,7 +291,7 @@ We found patterns by \textbf{inductive reasoning}: we observed specific videos, 
 \begin{itemize}[leftmargin=1.2em,itemsep=1pt]
     \item \textbf{Shot-boundary detection} from video editing $\rightarrow$ slide-change detection (M1).
     \item \textbf{Hybrid keyword + vector search} from web search $\rightarrow$ BM25 + FAISS (M7--M9).
-    \item \textbf{Retrieve, then re-rank} from search engines $\rightarrow$ cheap search over every segment, expensive Gemini check on only the top 10 (M10).
+    \item \textbf{Retrieve, then re-rank} from search engines $\rightarrow$ cheap search over every segment, expensive AI check (Gemini or Claude) on only the top 10 (M10).
     \item \textbf{Perceptual hashing} from duplicate-photo detection $\rightarrow$ reuse OCR results for a repeated slide (M3).
 \end{itemize}
 \end{ctbox}
@@ -327,7 +345,7 @@ M5 Embedder & image and/or text $\rightarrow$ 768-d unit vector & SigLIP~2 & see
 M6 Parser & prompt $\rightarrow$ \texttt{QuerySchema} & rules & --- \\
 M7/M8 Search & query $\rightarrow$ scored segment ids & BM25Plus / FAISS & --- \\
 M9 Ranker & scores + query $\rightarrow$ \texttt{CandidateRecord[]} & fusion rules & --- \\
-M10 Verifier & keyframe + text + prompt $\rightarrow$ verdict & Gemini (local fallback) & word-overlap check \\
+M10 Verifier & keyframe + text + prompt $\rightarrow$ verdict & Gemini or Claude (local fallback) & word-overlap check \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -360,12 +378,12 @@ Each layer uses only the layer below it and hides how that layer works (Figure~\
 \end{figure}
 
 \subsubsection{Generalization: settings instead of fixed numbers}
-Values that depend on the video, the hardware, or our tuning are parameters with tested defaults, not numbers written into the code: the cut threshold (\texttt{SEGMENTER\_THRESHOLD}, 8), the hash distance for reusing OCR (\texttt{OCR\_REUSE\_MAX\_HAMMING}, 4 bits), the formula model size (\texttt{OCR\_FORMULA\_MODEL}, S), the cosine threshold (\texttt{RANKER\_DENSE\_MIN\_COSINE}, 0.60), the verification batch and rounds (10 and 2), the Gemini model list, and the CPU effort level (\texttt{HARDWARE\_EFFORT}, balanced).
+Values that depend on the video, the hardware, or our tuning are parameters with tested defaults, not numbers written into the code: the cut threshold (\texttt{SEGMENTER\_THRESHOLD}, 8), the hash distance for reusing OCR (\texttt{OCR\_REUSE\_MAX\_HAMMING}, 4 bits), the formula model size (\texttt{OCR\_FORMULA\_MODEL}, S), the OCR input size (\texttt{OCR\_MAX\_SIDE}, 1280, i.e.\ 720p), the cosine threshold (\texttt{RANKER\_DENSE\_MIN\_COSINE}, 0.60), the verification batch and rounds (10 and 2), the Gemini model list and the Claude model, and the CPU effort level (\texttt{HARDWARE\_EFFORT}, balanced).
 
 % ============================================================================
 \subsection{Algorithm Design}
 \label{sec:algorithm}
-We show each algorithm as a picture of what happens, then trace one real search through every step. Pseudocode for both algorithms is in Appendix~\ref{app:arch_pack}.
+We give each algorithm as a list of steps, each with the pattern it relies on, show what happens in a real run, and then trace one real search through every step. Pseudocode for both algorithms is in Appendix~\ref{app:arch_pack}.
 
 \subsubsection{Offline: index one source at a time}
 Figure~\ref{fig:offline_timeline} shows a real indexing run, drawn to scale. Speech recognition starts at once, because it only needs the audio. Image vectors come right after segmenting and make the video searchable. OCR runs last, because it is the slowest, and its results are published every 10 slides or 60\,s.
@@ -406,16 +424,59 @@ Figure~\ref{fig:offline_timeline} shows a real indexing run, drawn to scale. Spe
 \label{fig:offline_timeline}
 \end{figure}
 
-Four rules decide the details:
+Table~\ref{tab:index_steps} gives the steps and the pattern behind each.
+
+\begin{table}[H]
+\centering
+\caption{Indexing steps and the pattern each one relies on.}
+\label{tab:index_steps}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l Y >{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+\textbf{Step} & \textbf{What it does} & \textbf{Pattern used} \\
+\midrule
+1. Start & Begin turning speech into text, with the timestamp of each word, in the background. & P3: speech takes minutes and does not need the slides yet, so it runs in parallel. \\
+2. Find slides & Look at 2 frames per second; when the picture changes enough (threshold $t = 8$), a new slide starts. Keep one keyframe per slide, taken 1\,s before the slide ends, when its animations have finished. & P1: the picture stays still, then changes all at once. \\
+3. Pictures & Turn each keyframe into a SigLIP~2 vector. \textbf{Publish: the video is now searchable by picture.} & P3: the cheapest source goes first. \\
+4. Speech & When speech is done, give each word to the slide whose time span contains the word's start. \textbf{Publish: search now also matches speech.} & P3: publish as soon as ready; P1: slides give the time ranges. \\
+5. Slide text & Read each slide's text, formulas, and figures, region by region (the keyframe is first shrunk to 720p). A near-identical slide is copied instead of read again (below). \textbf{Publish every 10 slides} (or every 60\,s). & P2: text comes in known formats; P3: the slowest step per slide. \\
+6. Finish & Combine picture and text into one vector per slide (text: 60\% slide text, 40\% speech). Save the final index. & P5: speech has more words, so it gets less weight. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three details complete the steps:
 \begin{itemize}
-    \item \textbf{Cut} where a frame (sampled at 2\,fps) differs from the previous one by more than threshold $t = 8$, and take each slide's keyframe 1\,s before the slide ends, when its animations have finished.
-    \item \textbf{Reuse}: a keyframe whose hash is within 4 bits of the previous one is the same slide again, so it copies that slide's OCR results instead of running OCR.
-    \item \textbf{Assign} each spoken word to the slide whose time span contains the word's start time.
-    \item \textbf{Fuse} each slide's vectors as $\mathbf{e} = \text{norm}(\mathbf{v}_{\text{img}} + \mathbf{v}_{\text{txt}})$, where $\mathbf{v}_{\text{txt}} = \text{norm}(0.6\,\mathbf{v}_{\text{ocr}} + 0.4\,\mathbf{v}_{\text{asr}})$ and long text is embedded in 40-word windows that overlap by 10 words.
+    \item \textbf{Copy (step 5):} a keyframe whose 64-bit fingerprint (hash) differs in at most 4 bits from that of a slide already read is the same slide again, so it reuses that slide's text, formulas, and figures instead of running OCR (saving 3--54\,s per slide).
+    \item \textbf{Why publish every 10 slides?} Each publish rebuilds the index. On a CPU (8--20\,s per slide) the 60\,s rule fires first; the 10-slide cap limits the number of rebuilds on a GPU, where slides are read much faster.
+    \item \textbf{Fuse (step 6):} $\mathbf{e} = \text{norm}(\mathbf{v}_{\text{img}} + \mathbf{v}_{\text{txt}})$, where $\mathbf{v}_{\text{txt}} = \text{norm}(0.6\,\mathbf{v}_{\text{ocr}} + 0.4\,\mathbf{v}_{\text{asr}})$ and long text is embedded in 40-word windows that overlap by 10 words.
 \end{itemize}
 
 \subsubsection{Online: narrow down, then check}
-Search works like a funnel (Figure~\ref{fig:funnel}): cheap steps look at every slide, and the expensive verifier looks at only a few.
+Table~\ref{tab:answer_steps} gives the steps. Search works like a funnel (Figure~\ref{fig:funnel}): cheap steps look at every slide, and the expensive verifier looks at only a few.
+
+\begin{table}[H]
+\centering
+\caption{Answering steps and the pattern each one relies on.}
+\label{tab:answer_steps}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l Y >{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+\textbf{Step} & \textbf{What it does} & \textbf{Pattern used} \\
+\midrule
+1. Understand & Rules find a figure type (\textit{``chart''}, \textit{``formula''}), quoted text, and \textit{``first / second half''}. & P4: questions follow one template. \\
+2. Find & Take the best slides by \textbf{keywords} (BM25) and by \textbf{meaning}: the meaning score is the cosine similarity of the question's vector and the slide's vector (at most 1). & P3: one question, several sources (slide text, speech, picture). \\
+3. Score & $S$ = keyword score + 2 $\times$ meaning score. Then $S$ is multiplied by 1.2 if the slide's figure type matches, and by 1.25 if the quoted text is on it. & P4: each part of the question drives one boost. \\
+4. Filter & Drop slides with too few shared content words and a meaning score $< 0.60$. If the best slide scores $< 0.30$, answer \textbf{``not found''}. & Failure pattern (``not found'' trials): off-topic questions share no content words. \\
+5. Double-check & Send the top 10 to an AI model (Gemini or Claude) in one request; drop the rejected ones. If all 10 are rejected, send the next 10 (at most 2 requests). & Failure pattern: cheap checks pass look-alikes. \\
+6. Answer & Return the top 5, each with timestamp, confidence, and reason. & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Why 10 per check?} 10 is the 5 results we show plus 5 spare for rejected ones; more slides per request cost more tokens, time, and free quota. One slide picture costs about 1.0--1.5k tokens (Gemini counts 258 tokens per image tile) plus about 300 for its text, so one request is about 13--19k tokens (estimated, not measured).
 
 \begin{figure}[H]
 \centering
@@ -427,7 +488,7 @@ Search works like a funnel (Figure~\ref{fig:funnel}): cheap steps look at every 
 \node[fun, minimum width=7.0cm] (f2) at (0,-0.82) {\textbf{11} candidates};
 \node[fun, minimum width=5.6cm] (f3) at (0,-1.64) {\textbf{10} pass the relevance gate};
 \node[fun, minimum width=4.2cm] (f4) at (0,-2.46) {\textbf{4} reach confidence $\ge 0.40$};
-\node[fun, minimum width=2.8cm] (f5) at (0,-3.28) {checked by Gemini};
+\node[fun, minimum width=2.8cm] (f5) at (0,-3.28) {checked by the AI model};
 \node[rule] at (4.5,0) {all indexed slides of the chosen videos};
 \node[rule] at (4.5,-0.82) {top results of BM25 and of FAISS, per video};
 \node[rule] at (4.5,-1.64) {enough prompt words, or cosine $\ge 0.60$, or figure/quote match};
@@ -455,7 +516,7 @@ Table~\ref{tab:worked_example} traces one real search on our two demo lectures (
 2. Retrieve & BM25 found five \textit{Heaps} slides; the best were \#4 (0:50, score 6.69) and \#5 (1:41, 6.60). Vector search gave cosines of only 0.61--0.69 for slides of \textit{both} lectures. \\
 3. Score & $S(\#4) = 6.69 + 2 \times 0.665 = 8.02$ and $S(\#5) = 6.60 + 2 \times 0.685 = 7.97$. No equation boost was applied: the heap formulas were read as plain text, so no slide had an \textit{equation} figure. \\
 4. Filter & 10 of 11 candidates passed the gate, including five \textit{Hash tables} slides that passed only because their cosine was above 0.60. Their scores (about 1.25) gave a confidence of about 0.16, so the 0.40 floor removed them. \\
-5. Answer & \#4 (0:50, the max-heap rule) and \#5 (1:41, $\text{parent}(i) = \lfloor i/2 \rfloor$, $\text{left}(i) = 2i$) both at 0.99, then \#3 and \#1 at 0.55. In the app, Gemini would check these four in one request. \\
+5. Answer & \#4 (0:50, the max-heap rule) and \#5 (1:41, $\text{parent}(i) = \lfloor i/2 \rfloor$, $\text{left}(i) = 2i$) both at 0.99, then \#3 and \#1 at 0.55. In the app, the AI model (Gemini or Claude) would check these four in one request. \\
 \bottomrule
 \end{tabularx}
 \end{table}
