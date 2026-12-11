@@ -93,7 +93,7 @@ We adopt the following concrete models, algorithms, and configuration hyperparam
 * `text_detection_model_name = "PP-OCRv6_small_det"` / `text_recognition_model_name = "PP-OCRv6_small_rec"`: small PP-OCRv6 detector and recognizer.
 * `formula_recognition_model_name = "PP-FormulaNet_plus-{S|L}"` (`OCR_FORMULA_MODEL`, default `S`): LaTeX formula recognition.
 * Layout: PP-StructureV3's default layout model; boxes labelled chart/table/image/figure/diagram/flowchart become `FigureRecord`s. Orientation, unwarping, seal and chart recognition are disabled.
-* **One inference per keyframe**: the OCR and figure stages share a process-wide engine and a small LRU of parsed results; the orchestrator runs them back to back for each slide, so the figure stage always reuses the OCR stage's inference. Repeated slides (dHash within `OCR_REUSE_MAX_HAMMING` = 4 bits of the previous slide) copy the previous slide's results without inference.
+* **One inference per keyframe**: the OCR and figure stages share a process-wide engine and a small LRU of parsed results; the orchestrator runs them back to back for each slide, so the figure stage always reuses the OCR stage's inference. Repeated slides (dHash within `OCR_REUSE_MAX_HAMMING` = 4 bits of an earlier OCR'd slide, the closest one winning) copy that slide's results without inference, so a slide shown again later (A → B → A) is not OCR'd twice.
 
 #### Module 5: SigLIP2DenseEmbedder (see the Module 5 ADR)
 * `model_name = "google/siglip2-base-patch16-224"` (`EMBEDDER_MODEL`), `dimension = 768` (`EMBEDDING_DIM`).
