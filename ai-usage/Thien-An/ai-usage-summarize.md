@@ -1,0 +1,27 @@
+# Section 0 — Summary
+
+**Member:** Bùi Đỗ Thiên Ân (`25125050`) — Frontend & Video UX Lead
+
+## 1. Overview Summary
+
+| Rubric Dimension | Verified Summary (from `ai-usage/Thien-An/`) |
+|---|---|
+| **AI Tools & Models Used** | **Antigravity IDE** (`Antigravity`, Google) across **95 logged sessions** (05 Nov – 09 Dec 2026):<br>• **Gemini 3.8 Flash** (Google): **67 sessions** (Weeks 4–6 and 21 Nov in Week 7; 05–21 Nov 2026)<br>• **Gemini 4** (Google): **28 sessions** (Weeks 7 & 10; 26 Nov – 09 Dec 2026)<br>• Also utilized **Figma MCP** tools (`use_figma`, `get_screenshot`, `get_metadata`) inside Antigravity for UI inspection and frame updates (Weeks 4 & 7). |
+| **Purpose & Target Features / Tasks** | 1. **Figma-to-Code UI & React Migration (Week 4):** Inspected Figma screens, implemented Desktop Input Layout and Video Preview, migrated frontend from vanilla TypeScript to **React + Vite** (`App.tsx`, `VideoPreview.tsx`, `ChatStream.tsx`, `VideoList.tsx`, `style.css`), and cleaned boilerplate sample data.<br>2. **Frontend–Backend Integration & Docs (Weeks 4–6):** Formalized `docs/frontend-backend-integration-spec.md` and `docs/backend-keyframe-service-spec.md`; built Axios API client (`frontend/src/services/api.ts`), Vite proxy (`vite.config.ts`), HTTP 206 byte-range video streaming, automated segment ingestion, and `frontend/nginx.conf` (`client_max_body_size 1G`, 300 s timeouts).<br>3. **Search Layout Redesign & QA Remediation (Week 6):** Transitioned from chatbot UI to `VideoSearchLayout.tsx` (collapsible panel, auto-expanding serif search bar, confidence score sync, failed-indexing warning badge, 404 keyframe recovery, video-scoped `ChatStream`/preview filtering).<br>4. **YouTube-Style Video Player & UX Polish (Weeks 7 & 10):** Added timeline hover frame previews, click-and-drag scrubbing, fullscreen/panel auto-toggle, horizontal drag-to-speed gesture (`0.25x`–`2.00x` with 150 px comfort margins) and speed slider, volume/mute controls, `IBM Plex Mono` typography (`input-ui.css`, `index.html`), offline `Preview only` local blob fallback (`types.ts`), and 2 s auto-hide controls + idle cursor hiding.<br>5. **Environment & Container Troubleshooting (Week 6):** Resolved WSL2/Docker Desktop shutdown deadlock (`wslservice.exe`) and missing `pytest` inside the Docker backend container. |
+| **Reasons for Using AI** | • **Accelerating UI/Boilerplate Implementation:** Translating Figma node hierarchies, SVG assets, and CSS design tokens into React/TypeScript components and responsive layouts.<br>• **Rapid Debugging & Root-Cause Analysis:** Diagnosing React `StrictMode` blob URL revocation, video seeking/EOF mismatches (`12.33 s` clip vs. mock timeline), UUID-to-index keyframe 404s, Nginx `1 MB` upload rejections, and WSL2 service deadlocks.<br>• **Specification & Architectural Alignment:** Drafting frontend-backend handover specs (`docs/frontend-backend-integration-spec.md`, `docs/backend-keyframe-service-spec.md`) and reviewing `adr/` pipeline contracts without modifying backend code directly. |
+| **Human Oversight & Verification** | • **Design & Product Ownership:** Student authored and iterated Figma designs directly, rejected AI regressions (e.g., reverted distorted Data Input Layout in Week 6), and specified UX rules (single play/pause toggle, video-scoped matched moments, `0.25x`–`2.00x` horizontal speed drag with manual `±150 px` margin tuning).<br>• **Build & Functional Verification:** Reviewed implementation plans prior to coding; verified clean TypeScript/Vite production builds (`0` errors) across sessions; manually tested interactive UI states, playback seeking, volume/speed controls, Docker rebuilds (`docker compose up -d --build frontend`), and visual parity against Figma. |
+
+---
+
+## 2. Log Inventory (Chronological Order for Section 1 → N Export)
+
+*(No entries attributed to `Thien-An` / `Bùi Đỗ Thiên Ân` / `@Gasmask-Chan` were found in the shared group files `ai-usage/week-02.md`, `week-04-ocr-branch.md`, `week-05-ocr-branch.md`, `week-07.md`, or `week-09.md`.)*
+
+| # | File Path | Dates Covered | Sessions | Models | Formatting / Missing-Field Flags to Clean Before Export |
+|---|---|---|---|---|---|
+| 1 | `ai-usage/Thien-An/week-04.md` | 05–07 Nov 2026 | **19** | Gemini 3.8 Flash (19) | • Missing top-level `# AI Usage Log: Week 04` heading.<br>• Entry #2 has an unclosed quote and placeholder (`prompt: “@[plugin:figma] can you see this project (\`figma project url\`)`). |
+| 2 | `ai-usage/Thien-An/week-05.md` | 11 Nov 2026 | **2** | Gemini 3.8 Flash (2) | • Missing top-level `# AI Usage Log: Week 05` heading. |
+| 3 | `ai-usage/Thien-An/week-06.md` | 15, 17–19 Nov 2026 | **45** | Gemini 3.8 Flash (45) | • Missing top-level `# AI Usage Log: Week 06` heading.<br>• Extra blank lines between entries and trailing blank lines at EOF. |
+| 4 | `ai-usage/Thien-An/week-07.md` | 21, 26–27 Nov 2026 | **27** | Gemini 3.8 Flash (1)<br>Gemini 4 (26) | • Missing top-level `# AI Usage Log: Week 07` heading.<br>• Trailing blank lines at EOF. |
+| 5 | `ai-usage/Thien-An/week-10.md` | 09 Dec 2026 | **2** | Gemini 4 (2) | • Both entries end at `...verified the TypeScript/Vite build.` without an explicit `, student reviewed/tested...` clause per `AGENT.md` schema. |
+| **Total** | **5 files** | **05 Nov – 09 Dec 2026** | **95** | **Gemini 3.8 Flash (67), Gemini 4 (28)** | Ready to append once headings, Week 4 entry #2 placeholder, and Week 10 student-verification clauses are tidied. |
