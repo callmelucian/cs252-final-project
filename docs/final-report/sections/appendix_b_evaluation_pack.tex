@@ -28,6 +28,10 @@ Table~\ref{tab:full_ocr_bench} reproduces the full measured benchmark output fro
 \texttt{ppstructurev3} & res240 & 50 & 0.22 & 85.4 & 59.4 & 7.90 & 12.98 & 2811 \\
 \texttt{ppstructurev3} & video480 & 50 & 0.23 & 84.1 & 60.1 & 16.36 & 30.16 & 2811 \\
 \midrule
+\texttt{ppstructurev3\_fast\_cpu} & all & 100 & 0.24 & 85.3 & 61.9 & 6.68 & 15.21 & 2064 \\
+\texttt{ppstructurev3\_fast\_cpu} & clean & 50 & 0.24 & 85.6 & 65.0 & 7.16 & 19.42 & 2064 \\
+\texttt{ppstructurev3\_fast\_cpu} & video480 & 50 & 0.23 & 85.0 & 58.8 & 6.30 & 14.70 & 2064 \\
+\midrule
 \texttt{ppstructurev3\_m} & all & 100 & 0.23 & 84.8 & 68.7 & 20.41 & 72.98 & 2990 \\
 \texttt{ppstructurev3\_m} & clean & 50 & 0.24 & 85.6 & 69.6 & 24.76 & 142.68 & 2990 \\
 \texttt{ppstructurev3\_m} & video480 & 50 & 0.23 & 84.1 & 67.8 & 17.15 & 51.72 & 2990 \\
@@ -37,14 +41,14 @@ Table~\ref{tab:full_ocr_bench} reproduces the full measured benchmark output fro
 \end{table}
 
 \subsection{Automated Test Suite}
-Run on the current code before submission, with mock models (\texttt{USE\_REAL\_*=0}):
+Run with mock models (\texttt{USE\_REAL\_*=0}):
 \begin{itemize}
-    \item \textbf{Backend (\texttt{python -m pytest -q}):} \textbf{286 passed} in 43\,s across 51 test files.
+    \item \textbf{Backend (\texttt{python -m pytest -q}):} Verified on 1~December 2026 with \textbf{286 passed} in 43\,s across 51 test files. Following Week~9--10 merges, \texttt{backend/tests/} now totals \textbf{60 test files} (323 test functions):
     \begin{itemize}
-        \item \textit{Unit (27 files):} each module (segmenter, ASR, OCR and slide reuse, figures and \texttt{chart\_processor}, embedder, intent parser, ranker boosts, relevance gate, out-of-domain rejection, verifier rounds), progressive indexing, effort levels, CORS, storage paths, and startup.
-        \item \textit{Integration (23 files):} every API router (videos, corpora, jobs and SSE, media range requests, metadata, search), ingestion queueing, failure and cancellation, reindexing, and concurrent ingestion.
-        \item \textit{End-to-end (1 file):} upload $\rightarrow$ ingestion $\rightarrow$ search $\rightarrow$ playback.
+        \item \textit{Unit (32 files, 203 functions):} each module (segmenter, ASR, OCR and slide reuse, figures and \texttt{chart\_processor}, embedder, intent parser, ranker boosts, relevance gate, out-of-domain rejection, verifier rounds and local HF reranker), progressive indexing, effort levels, CORS, storage paths, auth, notebooks, and startup.
+        \item \textit{Integration (27 files, 118 functions):} every API router (videos, corpora, jobs and SSE, media range requests, metadata, search, auth, users, notebooks), ingestion queueing, failure and cancellation, reindexing, and concurrent ingestion.
+        \item \textit{End-to-end (1 file, 2 functions):} upload $\rightarrow$ ingestion $\rightarrow$ search $\rightarrow$ playback.
     \end{itemize}
-    \item \textbf{Chart processor:} 11 test files under \texttt{chart\_processor/tests/} (layout detection, frame curation, extraction, schemas, full pipeline).
-    \item \textbf{Frontend (\texttt{npx tsc --noEmit}):} strict TypeScript check passes with no errors.
+    \item \textbf{Chart processor:} 13 test files (45 test functions) under \texttt{chart\_processor/tests/} (layout detection, frame curation, extraction, schemas, full pipeline).
+    \item \textbf{Frontend (\texttt{npx tsc {-}{-}noEmit}):} strict TypeScript check passes with zero errors (verified 11~December 2026).
 \end{itemize}

@@ -11,12 +11,12 @@ Figure~\ref{fig:seq_ingest} illustrates the non-blocking upload, progressive ind
     actor/.style={rectangle, draw=NavyPrimary, fill=TintBg, rounded corners=2pt, minimum width=1.9cm, minimum height=0.65cm, align=center, font=\sffamily\scriptsize\bfseries},
     msg/.style={->, >=Stealth, thick, draw=BlueAccent},
     ret/.style={->, >=Stealth, dashed, thick, draw=TealAccent},
-    lbl/.style={font=\sffamily\tiny, fill=white, inner sep=1.5pt}
+    lbl/.style={font=\sffamily\tiny, fill=white, inner sep=1pt, above=2pt}
 ]
 \node[actor] (fe) {React SPA};
-\node[actor, right=1.3cm of fe] (api) {FastAPI Router};
-\node[actor, right=1.3cm of api] (orch) {Orchestrator};
-\node[actor, right=1.3cm of orch] (store) {SQLite / FAISS};
+\node[actor, right=1.75cm of fe] (api) {FastAPI Router};
+\node[actor, right=1.75cm of api] (orch) {Orchestrator};
+\node[actor, right=1.75cm of orch] (store) {SQLite / FAISS};
 
 \def\L{8.8}
 \draw[SlateMuted, dashed] (fe.south) -- ++(0,-\L);
@@ -24,28 +24,28 @@ Figure~\ref{fig:seq_ingest} illustrates the non-blocking upload, progressive ind
 \draw[SlateMuted, dashed] (orch.south) -- ++(0,-\L);
 \draw[SlateMuted, dashed] (store.south) -- ++(0,-\L);
 
-\draw[msg] ($(fe.south)+(0,-0.5)$) -- node[lbl,above] {\texttt{POST /videos/upload}} ($(api.south)+(0,-0.5)$);
-\draw[msg] ($(api.south)+(0,-1.0)$) -- node[lbl,above] {Enqueue + \texttt{effort}} ($(orch.south)+(0,-1.0)$);
-\draw[ret] ($(api.south)+(0,-1.4)$) -- node[lbl,above] {\texttt{202 Accepted (job\_id)}} ($(fe.south)+(0,-1.4)$);
+\draw[msg] ($(fe.south)+(0,-0.5)$) -- node[lbl] {\texttt{POST /videos/upload}} ($(api.south)+(0,-0.5)$);
+\draw[msg] ($(api.south)+(0,-1.0)$) -- node[lbl] {Enqueue + \texttt{effort}} ($(orch.south)+(0,-1.0)$);
+\draw[ret] ($(api.south)+(0,-1.4)$) -- node[lbl] {\texttt{202 Accepted (job\_id)}} ($(fe.south)+(0,-1.4)$);
 
-\draw[msg] ($(fe.south)+(0,-2.1)$) -- node[lbl,above] {\texttt{GET /jobs/\{id\}/events} (SSE)} ($(api.south)+(0,-2.1)$);
-\draw[msg] ($(orch.south)+(0,-2.7)$) -- node[lbl,above] {M1 Segmenter $\parallel$ M2 ASR} ($(store.south)+(0,-2.7)$);
-\draw[msg] ($(orch.south)+(0,-3.5)$) -- node[lbl,above] {M5 Visual Publish (\texttt{v=1})} ($(store.south)+(0,-3.5)$);
-\draw[ret] ($(api.south)+(0,-4.0)$) -- node[lbl,above] {SSE: \texttt{visual\_indexing done}} ($(fe.south)+(0,-4.0)$);
+\draw[msg] ($(fe.south)+(0,-2.1)$) -- node[lbl] {\texttt{GET /jobs/\{id\}/events} (SSE)} ($(api.south)+(0,-2.1)$);
+\draw[msg] ($(orch.south)+(0,-2.7)$) -- node[lbl] {M1 Segmenter $\parallel$ M2 ASR} ($(store.south)+(0,-2.7)$);
+\draw[msg] ($(orch.south)+(0,-3.5)$) -- node[lbl] {M5 Visual Publish (\texttt{v=1})} ($(store.south)+(0,-3.5)$);
+\draw[ret] ($(api.south)+(0,-4.0)$) -- node[lbl] {SSE: \texttt{visual\_indexing done}} ($(fe.south)+(0,-4.0)$);
 
-\draw[msg] ($(fe.south)+(0,-4.8)$) -- node[lbl,above] {\texttt{POST /search} (partial OK)} ($(api.south)+(0,-4.8)$);
-\draw[ret] ($(api.south)+(0,-5.3)$) -- node[lbl,above] {\texttt{200 OK} (\texttt{partial\_index=true})} ($(fe.south)+(0,-5.3)$);
+\draw[msg] ($(fe.south)+(0,-4.8)$) -- node[lbl] {\texttt{POST /search} (partial OK)} ($(api.south)+(0,-4.8)$);
+\draw[ret] ($(api.south)+(0,-5.3)$) -- node[lbl] {\texttt{200 OK} (\texttt{partial\_index=true})} ($(fe.south)+(0,-5.3)$);
 
-\draw[msg] ($(orch.south)+(0,-6.2)$) -- node[lbl,above] {M3+M4 OCR/Fig + ASR Align} ($(store.south)+(0,-6.2)$);
-\draw[msg] ($(orch.south)+(0,-7.1)$) -- node[lbl,above] {Final Atomic Swap (\texttt{ready})} ($(store.south)+(0,-7.1)$);
-\draw[ret] ($(api.south)+(0,-7.8)$) -- node[lbl,above] {SSE: \texttt{completed (100\%)}} ($(fe.south)+(0,-7.8)$);
+\draw[msg] ($(orch.south)+(0,-6.2)$) -- node[lbl] {M3+M4 OCR/Fig + ASR Align} ($(store.south)+(0,-6.2)$);
+\draw[msg] ($(orch.south)+(0,-7.1)$) -- node[lbl] {Final Atomic Swap (\texttt{ready})} ($(store.south)+(0,-7.1)$);
+\draw[ret] ($(api.south)+(0,-7.8)$) -- node[lbl] {SSE: \texttt{completed (100\%)}} ($(fe.south)+(0,-7.8)$);
 \end{tikzpicture}
 \caption{Sequence diagram of asynchronous progressive video ingestion, SSE progress streaming, and partial-index search.}
 \label{fig:seq_ingest}
 \end{figure}
 
 \subsection{Relational Entity-Relationship Schema (SQLite WAL)}
-Figure~\ref{fig:er_schema} shows the five relational tables defined in \texttt{backend/app/models/db\_models.py}.
+Figure~\ref{fig:er_schema} shows the five core ingestion and search tables defined in \texttt{backend/app/models/db\_models.py} (which also defines \texttt{users}, \texttt{sessions}, \texttt{notebooks}, and \texttt{notebook\_items}, plus \texttt{lecture\_outlines} in \texttt{backend/app/lecture\_outline/models.py} for local authentication, study notebooks, and lecture outlines).
 
 \begin{figure}[H]
 \centering
@@ -122,18 +122,20 @@ Figure~\ref{fig:er_schema} shows the five relational tables defined in \texttt{b
 \texttt{POST} & \texttt{/videos/upload} & Multipart upload + optional \texttt{corpus\_id}, \texttt{effort}; returns \texttt{video\_id, job\_id}. & \texttt{202} \\
 \texttt{GET} & \texttt{/videos} & Paginated lecture list with \texttt{latest\_job} and \texttt{index\_state}. & \texttt{200} \\
 \texttt{GET/PATCH/DEL} & \texttt{/videos/\{id\}} & Fetch segments, rename/move video, or delete + cancel active ingestion. & \texttt{200/204} \\
-\texttt{POST} & \texttt{/videos/\{id\}/reprocess|reindex} & Full pipeline re-run (with effort) or vector/BM25 index rebuild. & \texttt{202} \\
-\texttt{GET/POST/PATCH/DEL} & \texttt{/corpora[...]} & Folder CRUD plus \texttt{POST /corpora/\{id\}/merge}. & \texttt{200/201} \\
+\texttt{POST} & \texttt{/videos/\{id\}/reprocess|reindex} & Full pipeline re-run (with effort) or vector/BM25 index rebuild. & \texttt{202/200} \\
+\texttt{GET/POST/PATCH/DEL} & \texttt{/corpora[...]} & Folder CRUD plus \texttt{POST /corpora/\{id\}/merge}. & \texttt{200/201/204} \\
 \texttt{GET} & \texttt{/jobs/\{id\}} & Job status, overall percentage, and per-stage \texttt{JobStage[]} progress. & \texttt{200} \\
 \texttt{GET} & \texttt{/jobs/\{id\}/events} & Server-Sent Events (SSE) stream emitting live stage progress updates. & \texttt{200} \\
 \texttt{POST} & \texttt{/search} & Multimodal search across \texttt{video}, \texttt{videos}, or \texttt{corpus} targets. & \texttt{200} \\
 \texttt{GET} & \texttt{/media/videos/\{id\}} & Byte-range streaming (\texttt{Accept-Ranges: bytes}, \texttt{206} / \texttt{416}). & \texttt{206} \\
 \texttt{GET} & \texttt{/media/keyframes/\{vid\}/\{seg\}.jpg} & Serve extracted JPEG keyframe with 1-day cache headers. & \texttt{200} \\
 \texttt{GET} & \texttt{/system/info|hardware} & Active engines (real vs.\ mock), storage stats, CPU thread budgets. & \texttt{200} \\
-\texttt{GET/POST} & \texttt{/videos/\{id\}/metadata/export|import} & Export or import canonical \texttt{metadata.json} (import needs \texttt{ENABLE\_ADMIN\_ENDPOINTS=1}). & \texttt{200} \\
+\texttt{GET/POST} & \texttt{/videos/\{id\}/metadata/export|import} & Export or import canonical \texttt{metadata.json} (import needs \texttt{ENABLE\_ADMIN\_ENDPOINTS=1} and admin role). & \texttt{200} \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\noindent{\small\textit{Note:} Weeks~9--10 also added \texttt{/auth}, \texttt{/users}, \texttt{/notebooks}, and \texttt{/videos/\{id\}/outline} (\texttt{GET/POST/PATCH}, \texttt{200/202}) routers for local authentication, study notebooks, and lecture outlines.}
 
 \subsection{Key Pydantic Interface Contracts}
 \begin{lstlisting}[language=Python]
@@ -146,10 +148,10 @@ class SegmentRecord(BaseModel):
 
 class QuerySchema(BaseModel):
     raw_prompt: str
-    topic: str                            # prompt minus parsed constraints
+    topic: Optional[str] = None           # prompt minus parsed constraints
     on_screen_text: Optional[str] = None  # quoted exact phrase
     figure_type: Optional[FigureType] = None
-    temporal: Optional[str] = None        # "first half" | "second half"
+    temporal: Optional[Literal["first half", "second half"]] = None
 \end{lstlisting}
 
 \subsection{Pseudocode}
@@ -163,7 +165,7 @@ Algorithms~\ref{alg:ingestion} and~\ref{alg:retrieval} are the indexing and sear
 \Require video $V$, effort level $E$
 \State $B \gets$ CPU thread budget for $E$
 \State start \Call{Transcribe}{$V$} in the background \Comment{needs only the audio}
-\State $S \gets$ \Call{DetectSlideChanges}{$V$, $t = 8$, 2\,fps}; save keyframe $I_i$ and hash $h_i$ for each segment $s_i$
+\State $S \gets$ \Call{DetectSlideChanges}{$V$, $t = 8$, 2\,fps, \texttt{min\_duration}=5\,s} \Comment{\texttt{FastVisualSegmenter} default or \texttt{PySceneDetect}; save keyframe $I_i$, hash $h_i$}
 \For{each segment $s_i$} $\mathbf{v}_{\text{img},i} \gets$ \Call{SigLIP2Image}{$I_i$} \EndFor
 \State \Call{Publish}{} \Comment{v1: searchable by image}
 \State start OCR in the background: for each $s_i$, copy the results of an earlier segment $s_j$ if $\text{Hamming}(h_i, h_j) \le 4$, else shrink $I_i$ to 720p and run PP-StructureV3 on it

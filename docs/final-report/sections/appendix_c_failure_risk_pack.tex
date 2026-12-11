@@ -16,10 +16,10 @@ Table~\ref{tab:failure_catalogue} catalogues ten concrete runtime, algorithmic, 
 \midrule
 F-01 & Out-of-domain queries returned 90--96\% confidence. & Relative normalization ($\text{score}/\max$) + permissive mock verifier. & Added \texttt{text\_tokenizer}, 4-way relevance gate, \texttt{0.30} floor, zero-overlap rejection. \\
 F-02 & SigLIP~2 crashed on long slides (178--453 tokens). & Exceeded SigLIP~2's 64-token \texttt{max\_position\_embeddings}. & 40-word sliding-window chunking (10-word overlap) + 60/40 OCR/ASR pooling. \\
-F-03 & API froze during background video ingestion. & Synchronous CPU ML code blocked FastAPI's async event loop. & Offloaded all heavy stages to worker threads via \texttt{asyncio.to\_thread}. \\
+F-03 & API froze during background video ingestion. & Synchronous CPU ML code blocked FastAPI's async event loop. & Offloaded ingestion to a dedicated queued worker thread pool (\texttt{\_ingestion\_executor}, 1 job at a time by default) and search to \texttt{asyncio.to\_thread}. \\
 F-04 & \texttt{faster-whisper} failed with PyAV \texttt{metadata\_errors}. & PyAV v18+ removed deprecated parameter used by \texttt{faster\_whisper}. & Pinned \texttt{av>=11.0.0,<18.0.0} with \texttt{python\_version <= "3.12"} marker. \\
 F-05 & Docker CUDA ASR failed: \texttt{libcublas.so.12} missing. & PyTorch bundled CUDA~13 while CTranslate2 required CUDA~12. & Added Linux-conditioned \texttt{nvidia-cublas/cudnn-cu12} wheels + \texttt{LD\_LIBRARY\_PATH}. \\
-F-06 & Query~\#2 (\texttt{LIN101}) ranked speech slide above diagram. & Unbounded BM25 ($14.8$) swamped bounded cosine ($0.88\times 2$). & Root cause documented; Min-Max normalization + $3\times$ OCR boost queued for v1.1. \\
+F-06 & Query~\#2 (\texttt{LIN101}) ranked speech slide above diagram. & Unbounded BM25 ($14.8$) swamped bounded cosine similarity (target total $2.96$). & Root cause documented in Section~\ref{sec:evaluation}; score normalisation before fusion is planned. \\
 F-07 & Gemini API 429/503/404 errors stalled search. & Free-tier rate limits and retired model IDs. & 4-rung Gemini model ladder + per-code cooldowns + 45\,s cap + perceptual fallback. \\
 F-08 & Missing \texttt{chart\_processor} weights risked fake index text. & Extractor returns canned demo output when weights are absent. & Adapter verifies weights loaded (\texttt{local\_files\_only}); otherwise indexes no chart text. \\
 F-09 & Deleting a corpus folder deleted all contained videos. & SQLAlchemy ORM cascade deleted child \texttt{VideoModel} rows. & Changed relationship to \texttt{save-update, merge} matching \texttt{ondelete="SET NULL"}. \\
@@ -39,11 +39,11 @@ F-10 & Media thumbnails returned 404 after pipeline refactor. & Disk filenames c
 \toprule
 \textbf{Risk / Threat} & \textbf{Severity} & \textbf{Exposure Vector} & \textbf{Active Control \& Residual Risk} \\
 \midrule
-Prompt Injection (Slide/Query) & Medium & Adversarial text on slides or prompts sent to the AI verifier (Gemini or Claude). & Both verifiers parse a strict JSON Pydantic schema (\texttt{\_GeminiBatchVerdict}), so text can only yield a verdict, never a command; prompts never reach SQL/shell. \\
+Prompt Injection (Slide/Query) & Medium & Adversarial text on slides or prompts sent to the AI verifier (Gemini, Claude, or local HF reranker). & Cloud verifiers parse a strict JSON Pydantic schema (\texttt{\_GeminiBatchVerdict}) and the local HF reranker outputs only numeric relevance scores, so text can only yield a verdict, never a command; prompts never reach SQL/shell. \\
 Oversized Upload / Disk DoS & Medium & Malicious 10\,GB+ upload exhausting container disk. & Extension whitelist + Nginx \texttt{1G} cap + FastAPI size enforcement; no multi-user quota yet. \\
 Path Traversal in Media API & High & Crafted video/segment IDs escaping storage dirs. & \texttt{app/core/paths.py} confines resolved paths inside \texttt{UPLOADS\_DIR}/\texttt{KEYFRAMES\_DIR}. \\
 API Key / Secret Leakage & High & Committing \texttt{GEMINI\_API\_KEY} to shared repository. & \texttt{.env} gitignored; only empty placeholders in \texttt{.env.example}; ADR policy enforced. \\
-Local Data Privacy & Low & Sending lecture screenshots to a cloud AI model. & Core ingestion/search runs 100\% locally; only the AI double-check leaves the computer, and it can be turned off (\texttt{enable\_vlm\_verification}). \\
+Local Data Privacy & Low & Sending lecture screenshots to a cloud AI model. & Core ingestion/search runs 100\% locally; only the optional cloud AI double-check (Gemini or Claude) leaves the computer, while the local Hugging Face reranker runs on-device, and verification can be turned off (\texttt{enable\_vlm\_verification}). \\
 \bottomrule
 \end{tabularx}
 \end{table}

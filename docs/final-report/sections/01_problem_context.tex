@@ -74,17 +74,17 @@ Separately, the ranker drops raw scores below 0.30: this is the ``not found'' ru
 
 \textbf{Output:}
 \begin{itemize}[label=$\circ$, leftmargin=3.2em]
-    \item \texttt{[SearchHit(\textcolor{TypeGreen}{video}="LIN101: Typology 1", \textcolor{TypeGreen}{start}=07:26,\\
-    \textcolor{TypeGreen}{confidence}=0.93, ...), ...]}
+    \item \texttt{[SearchHit(\textcolor{TypeGreen}{video\_id}="LIN101: Typology 1", \textcolor{TypeGreen}{start\_time}=07:26, ...,\\
+    \textcolor{TypeGreen}{confidence}=0.93, \textcolor{TypeGreen}{reason}="Matched via ASR, VISUAL search."), ...]}
 \end{itemize}
 
-The first result is the moment we had marked by hand as the right answer. The search took about 1.1\,s (query~1 of Table~\ref{tab:qa_matrix}).
+The first result is the moment we had marked by hand as the right answer. Each returned \texttt{SearchHit} also includes the segment's \texttt{end\_time}. The search took about 1.1\,s (query~1 of Table~\ref{tab:qa_matrix}).
 
 \subsection{Non-Goals and Constraints}
 \begin{itemize}
     \item No Vietnamese or multilingual support in this version.
     \item No live streams; recorded videos only. No static PDFs.
-    \item No multi-user accounts; the login page is a local demo.
+    \item Local single-machine authentication/RBAC only (no cloud multi-tenant accounts or external identity providers; expanded in Weeks~9--10 from the initial MVP local demo login).
     \item No tutoring chat and no solving of the maths shown on the slides.
     \item No training or fine-tuning of our own models.
     \item Must run on a student laptop (CPU only) or one consumer GPU; uploads are capped at 1\,GB.

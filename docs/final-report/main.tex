@@ -135,8 +135,8 @@
 \centering
 \vspace*{0.4cm}
 {\sffamily\bfseries\large\color{SlateMuted}
-VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY\\
-UNIVERSITY OF SCIENCE --- FACULTY OF INFORMATION TECHNOLOGY\\
+VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY \\
+UNIVERSITY OF SCIENCE --- FACULTY OF INFORMATION TECHNOLOGY \\
 ADVANCED PROGRAM IN COMPUTER SCIENCE (APCS)
 \par}
 \vspace{0.8cm}
@@ -144,7 +144,8 @@ ADVANCED PROGRAM IN COMPUTER SCIENCE (APCS)
 \vspace{0.5cm}
 {\sffamily\bfseries\color{NavyPrimary}\large CS252 --- COMPUTATIONAL THINKING\par}
 \vspace{0.25cm}
-{\sffamily\bfseries\Huge\color{NavyPrimary} Prompt-Guided Navigation in\\Lecture Videos\par}
+{\sffamily\bfseries\Huge\color{NavyPrimary} Prompt-Guided Navigation in \\
+Lecture Videos\par}
 \vspace{0.3cm}
 {\sffamily\large\color{SlateMuted} Final Engineering Report, Design Pack, Evaluation \& Team Logbook\par}
 \vspace{0.5cm}
@@ -157,7 +158,7 @@ ADVANCED PROGRAM IN COMPUTER SCIENCE (APCS)
 \textbf{Group:} & Group 05 (7 Members) \\
 \textbf{Repository:} & \url{https://github.com/callmelucian/cs252-final-project} \\
 \textbf{Technology Stack:} & Python 3.12 / FastAPI, SQLite (WAL), FAISS, BM25Plus, React 19 / TypeScript, Docker Compose \\
-\textbf{ML \& AI Components:} & PySceneDetect, faster-whisper, PaddleOCR PP-StructureV3, Google SigLIP~2, YOLOv8n (\texttt{chart\_processor}), Gemini Flash ladder or Claude (verification) \\
+\textbf{ML \& AI Components:} & FastVisualSegmenter / PySceneDetect, faster-whisper, PaddleOCR PP-StructureV3, Google SigLIP~2, YOLOv8n (\texttt{chart\_processor}), Gemini Flash ladder, Claude, or local HF reranker (verification) \\
 \textbf{Submission Date:} & December 2026 \\
 \end{tabularx}
 \end{ctbox}
@@ -168,15 +169,15 @@ ADVANCED PROGRAM IN COMPUTER SCIENCE (APCS)
 \renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}l l l l@{}}
 \toprule
-\textbf{Student ID} & \textbf{Full Name} & \textbf{GitHub Handle} & \textbf{Contract Role} \\
+\textbf{Student ID} & \textbf{Full Name} & \textbf{GitHub Handle} & \textbf{Role} \\
 \midrule
-25125027 & Nguyễn Tấn Minh & \texttt{@callmelucian} & Team Leader \\
-25125084 & Trần Gia Huy & \texttt{@FubuGold} & Main System Design \\
-25125050 & Bùi Đỗ Thiên Ân & \texttt{@Gasmask-Chan} & Algorithm \& Logic Developer \\
-25125014 & Nguyễn Đức Huy & \texttt{@SpheraXX} & Front-end Developer \\
-25125048 & Lý Trần Thái & \texttt{@LyTranThai} & Developer \\
-25125056 & Trần Đăng Khoa & \texttt{@trankhoa8581} & Backend Developer \\
-23125054 & Ngô Tấn Đạt & \texttt{@diamondzone1} & Security \& Data \\
+25125027 & Nguyễn Tấn Minh & \texttt{@callmelucian} & Team Leader \& OCR / Integration Lead \\
+25125084 & Trần Gia Huy & \texttt{@FubuGold} & System Architect \& Backend Lead \\
+25125050 & Bùi Đỗ Thiên Ân & \texttt{@Gasmask-Chan} & Frontend \& Video UX Lead \\
+25125014 & Nguyễn Đức Huy & \texttt{@SpheraXX} & Segmentation, Profiling \& Reranker Developer \\
+25125048 & Lý Trần Thái & \texttt{@LyTranThai} & ASR \& Chart Pipeline Developer \\
+25125056 & Trần Đăng Khoa & \texttt{@trankhoa8581} & Pipeline Segmentation \& CPU OCR Developer \\
+23125054 & Ngô Tấn Đạt & \texttt{@diamondzone1} & Lecture Outline \& Feature Developer \\
 \bottomrule
 \end{tabular}
 
@@ -199,7 +200,7 @@ Recorded lectures---spanning university courses, Massive Open Online Courses (MO
 
 This report presents the design, computational thinking (CT) methodology, iterative engineering trade-offs, implementation, and empirical evaluation of our \textbf{Prompt-Guided Lecture Video Navigation System}. Rather than treating a large multimodal LLM as the entire architecture, we apply the core CS252 engineering principle---\textit{``AI is one computational component, not the architecture''}---to exploit a structural property of lecture recordings: \textbf{piecewise-constant visual states}. By decomposing videos into discrete slide segments ($\sim$36--150 per hour instead of 3,600 raw 1\,fps frames), our system extracts and aligns speech transcripts (\texttt{faster-whisper}), layout-routed slide text and LaTeX formulas (\texttt{PP-StructureV3}), visual figure detections (enhanced with an opt-in \texttt{chart\_processor} module), and 768-dimensional multimodal embeddings (Google \textbf{SigLIP 2}) into a persistent dual index (\textbf{FAISS} \texttt{IndexFlatIP} + \textbf{BM25Plus} over \textbf{SQLite WAL}).
 
-At query time, a deterministic rule-based intent parser decomposes natural-language prompts into topic terms, quoted on-screen text, figure cues, and temporal constraints; hybrid retrieval fuses lexical and dense similarity scores behind a content-word relevance gate before sending the top 10 candidates, in one request, to an AI double-check: a ladder of Gemini Flash models by default, or Claude if the user picks it in Settings (with a deterministic local fallback). Subsequent engineering iterations introduced \textbf{progressive stage-by-stage atomic indexing} with Server-Sent Events (SSE) so users can search lectures while transcription and OCR are still running, alongside per-job \textbf{CPU hardware effort budgeting}. Empirical validation across a 300-image OmniDocBench OCR/formula benchmark (85.4\% BoW F1, 63.4\% formula similarity, and 2.6$\times$ speedup at 720p), a 3.6-hour human-labeled segmenter sweep ($\text{F}_1 = 0.91$ at $t=8$; 0.89 at the 2\,fps sampling the app uses), staged indexing that makes a lecture searchable after about a third of its indexing time (average of 5 lectures), a live \texttt{LIN101} end-to-end QA audit (4/5 queries passing at $\sim$1.1\,s latency, and exposing an open score-scaling problem we call visual dilution), and an automated regression suite (\textbf{286 passed} backend tests and strict TypeScript verification) show a working and reproducible system. A full retrieval-accuracy benchmark is still missing.
+At query time, a deterministic rule-based intent parser decomposes natural-language prompts into topic terms, quoted on-screen text, figure cues, and temporal constraints; hybrid retrieval fuses lexical and dense similarity scores behind a content-word relevance gate before sending the top 10 candidates, in one request, to an AI double-check: a ladder of Gemini Flash models by default, or Claude or a local Hugging Face cross-encoder reranker if chosen in Settings (with a deterministic local fallback). Subsequent engineering iterations introduced \textbf{progressive stage-by-stage atomic indexing} with Server-Sent Events (SSE) so users can search lectures while transcription and OCR are still running, alongside per-job \textbf{CPU hardware effort budgeting}. Empirical validation across a 300-image OmniDocBench OCR/formula benchmark (85.4\% BoW F1, 63.4\% formula similarity, and 2.6$\times$ speedup at 720p), a 3.6-hour human-labeled segmenter sweep ($\text{F}_1 = 0.91$ at $t=8$; 0.89 at the 2\,fps sampling the app uses), staged indexing that makes a lecture searchable after about a third of its indexing time (average of 5 lectures), a live \texttt{LIN101} end-to-end QA audit (4/5 queries passing at $\sim$1.1\,s latency, and exposing an open score-scaling problem we call visual dilution), and an automated regression suite (verified on 1~December 2026 with \textbf{286 passed} backend tests across 51 files; post-merge inventory totals 60 backend test files / 323 test functions plus 13 \texttt{chart\_processor} test files / 45 functions, and strict TypeScript verification passes on 11~December 2026) show a working and reproducible system. Expanding evaluation to a labelled multi-lecture retrieval benchmark and adding pre-fusion score normalisation are planned as next steps for v1.1 (Section~\ref{sec:evaluation}).
 
 \vspace{0.4cm}
 \tableofcontents

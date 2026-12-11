@@ -112,6 +112,7 @@ Original   & 21.81 & 85.6\% & 65.5\% & slowest \\
 
 \begin{figure}[H]
 \centering
+\captionsetup[subfigure]{justification=centering}
 \begin{subfigure}[t]{0.31\textwidth}
     \centering
     \includegraphics[width=\linewidth]{../week05-presentation/figures/res_Original.png}
@@ -133,7 +134,7 @@ Original   & 21.81 & 85.6\% & 65.5\% & slowest \\
 
 \textbf{Trial 5: one pass per slide.} \textit{Observed:} every keyframe went through the model twice (once for text, once for figures), and a slide shown again was read again. \textit{Changed:} one shared model pass now serves both text and figures, and a near-identical slide copies the earlier result (indexing step 5, Section~\ref{sec:algorithm}). \textit{Result:} 13 slides needed 12 passes in one demo lecture. \textit{Decision:} keep the shared pass and the copy rule: less work, same output.
 
-\textbf{The same method for speech.} We chose the speech recogniser with an explicit weighted score ($0.45 \cdot \text{accuracy} + 0.40 \cdot \text{speed} + 0.15 \cdot \text{memory}$) over OpenAI Whisper, PhoWhisper, and paid cloud APIs. The winner, faster-whisper \texttt{small}, runs on CPU (\texttt{int8}) or GPU (\texttt{float16}).
+\textbf{The same method for speech.} We chose the speech recogniser with an explicit weighted score ($0.45 \cdot \text{accuracy} + 0.40 \cdot \text{speed} + 0.15 \cdot \text{memory}$) over OpenAI Whisper, PhoWhisper, and paid cloud APIs. The winner, faster-whisper (\texttt{distil-small.en} default for English lectures, \texttt{small} for multilingual), runs on CPU (\texttt{int8}) or GPU (\texttt{float16}).
 
 % ============================================================================
 \subsection{Matching questions to slides}
@@ -208,7 +209,7 @@ Original   & 21.81 & 85.6\% & 65.5\% & slowest \\
 \end{tabularx}
 \end{table}
 
-The ladder is for Gemini's free tier, our default. Users can pick Claude instead in Settings (one paid model, the same single request), or turn the AI check off.
+The ladder is for Gemini's free tier, our default. Users can pick Claude (one paid model, the same single request) or a local Hugging Face cross-encoder reranker in Settings, or turn the AI check off.
 
 \textbf{Still open.} We have not measured a ``not found'' rate over a larger set of off-topic questions, and the cosine threshold needs tuning (see the previous problem).
 
@@ -301,7 +302,7 @@ Nov 30 & Every search reloaded the whole index. & Load each index once and reuse
 Slide units & 1\,fps sampling; cutting on speech pauses & Cut when the picture changes, $t = 8$ & Works well only on slide lectures; other video types are cut badly \\
 Slide reading & PP-OCRv6 alone; medium formula model; Chandra OCR 2 & Layout first, small formula model, 720p input & 5.3\% fewer formulas read correctly (68.7\% $\rightarrow$ 63.4\%) \\
 Matching & Keywords only; text-only MiniLM; whole video to a big AI model & Picture + text vectors (SigLIP~2), plus keywords & $\sim$700\,MB larger model, 2$\times$ larger vectors \\
-``Not found'' & Relative confidence & Score + word checks + AI check (Gemini or Claude) & 2--13\,s of checking per search \\
+``Not found'' & Relative confidence & Score + word checks + AI check (Gemini, Claude, or local HF) & 2--13\,s of checking per search \\
 Indexing & One index at the end; several videos at once & Publish in stages, queue jobs & More complex index versions \\
 \bottomrule
 \end{tabularx}

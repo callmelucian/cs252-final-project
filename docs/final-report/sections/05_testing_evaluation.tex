@@ -12,7 +12,7 @@ We compared three OCR set-ups on CPU using 50 slide pages from OmniDocBench (35 
 \centering
 \begin{tikzpicture}
 \begin{axis}[
-    ybar,
+    ybar=2pt,
     width=\linewidth, height=5.2cm,
     bar width=9pt,
     ymin=0, ymax=105,
@@ -22,8 +22,8 @@ We compared three OCR set-ups on CPU using 50 slide pages from OmniDocBench (35 
     xticklabels={\scriptsize PP-OCRv6, \scriptsize PPStruct-S, \scriptsize PPStruct-M},
     legend style={at={(0.5,1.03)},anchor=south,legend columns=2,font=\scriptsize,draw=none},
     nodes near coords,
-    every node near coord/.append style={font=\tiny,rotate=0},
-    enlarge x limits=0.25,
+    every node near coord/.append style={font=\tiny,rotate=0,yshift=1pt},
+    enlarge x limits=0.30,
     grid=major, grid style={dashed,BorderLight}
 ]
 \addplot[fill=BlueAccent!80,draw=NavyPrimary] coordinates {(ppocrv6,76.7) (ppstruct-S,85.4) (ppstruct-M,84.8)};
@@ -43,7 +43,6 @@ We compared three OCR set-ups on CPU using 50 slide pages from OmniDocBench (35 
     symbolic x coords={Clean, 1080p, 720p, 480p, 240p},
     xtick=data,
     xticklabel style={font=\scriptsize},
-    legend style={at={(0.5,1.03)},anchor=south,font=\scriptsize,draw=none},
     grid=major, grid style={dashed,BorderLight},
     axis y line*=left
 ]
@@ -58,11 +57,13 @@ We compared three OCR set-ups on CPU using 50 slide pages from OmniDocBench (35 
     xtick=\empty,
     axis y line*=right,
     axis x line=none,
-    legend style={at={(0.5,1.03)},anchor=south,legend columns=2,font=\scriptsize,draw=none}
+    legend style={at={(0.5,1.03)},anchor=south,legend columns=3,font=\tiny,draw=none}
 ]
+\addlegendimage{/pgfplots/refstyle=plot:lat}\addlegendentry{p50 Lat.}
 \addplot[color=TealAccent,mark=square*,thick,dashed] coordinates {(Clean,85.6) (1080p,85.7) (720p,85.7) (480p,86.0) (240p,85.4)};
+\addlegendentry{BoW F1}
 \addplot[color=PurpleCT,mark=triangle*,thick,dotted] coordinates {(Clean,65.5) (1080p,63.2) (720p,65.2) (480p,66.8) (240p,59.4)};
-\legend{BoW F1, Form. Sim}
+\addlegendentry{Form.\ Sim}
 \end{axis}
 \end{tikzpicture}
 \end{minipage}
@@ -100,7 +101,8 @@ We ran 5 queries against a real 11:37 linguistics lecture (\texttt{LIN101: Typol
     \item \textit{Off-topic queries got high confidence (fixed).} \textit{``calculus derivatives''} on this lecture returned hits at 90--96\% confidence; it now returns nothing, as does \textit{``ResNet''} on the hash-table lecture (Section~\ref{sec:iterative_ct}).
     \item \textit{Speech outweighs a sparse diagram (open).} Query~2's target slide shows the vowel chart but has only 2 words of slide text; the next slide repeats ``vowel'', ``front'', ``back'' and ``triangle'' in 140 spoken words. Its BM25 score (14.8) dwarfs the target's whole score (2.96), because BM25 is unbounded while cosine similarity is at most 1. Normalising both scores before adding them is the planned fix.
     \item \textit{Frontend data defects (fixed).} Wrong video durations, a hard-coded 100\% confidence in the preview, missing time ranges, and deletion without confirmation.
+    \item \textit{Retrieval-accuracy benchmark (planned for v1.1).} While module benchmarks, the 5-query live QA audit, and automated regression tests are verified, a full multi-lecture labelled retrieval-accuracy benchmark has not yet been built and is planned as next work.
 \end{itemize}
 
 \subsection{Automated Tests}
-The backend suite (\texttt{backend/tests/}: 27 unit, 23 integration and 1 end-to-end test files) runs on mock models, so it needs no GPU or model download. On the current code it reports \textbf{286 passed} in 43\,s (the suite grew from 13 test functions at the end of Week~4 to 40, 140, and 230 at the ends of Weeks~5, 6, and~7). The frontend type check (\texttt{npx tsc --noEmit}, strict mode) passes with no errors.
+The backend suite runs on mock models, so it needs no GPU or model download. Verified on 1~December 2026 with \textbf{286 passed} in 43\,s across 51 test files (growing from 13, 40, 140, and 230 test functions at the ends of Weeks~4--7), the post-merge suite inventory under \texttt{backend/tests/} now comprises \textbf{60 test files} (32 unit, 27 integration, and 1 end-to-end; 323 test functions), alongside 13 test files (45 test functions) under \texttt{chart\_processor/tests/}. The frontend type check (\texttt{npx tsc {-}{-}noEmit}, strict mode) passes with zero errors (verified 11~December 2026).
