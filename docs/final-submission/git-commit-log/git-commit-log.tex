@@ -1,0 +1,513 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Segoe UI}
+\setmonofont{Consolas}[Scale=0.88]
+\usepackage[margin=2.1cm,headheight=15pt]{geometry}
+\usepackage{booktabs,longtable,tabularx,array,xcolor,colortbl,enumitem,float,caption,fancyhdr,titlesec,tcolorbox,multicol,xurl,hyperref}
+\definecolor{NavyPrimary}{HTML}{1E3A5F}
+\definecolor{BlueAccent}{HTML}{2563EB}
+\definecolor{SlateMuted}{HTML}{475569}
+\definecolor{TintBg}{HTML}{F1F5F9}
+\definecolor{WarnAmber}{HTML}{B45309}
+\hypersetup{colorlinks=true,linkcolor=NavyPrimary,urlcolor=BlueAccent,
+  pdftitle={CS252 Group 05 - Git Commit Log},pdfauthor={Group 05 - VNUHCM University of Science (APCS)}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{2em}
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=0pt,topsep=2pt}
+\captionsetup{font=small,labelfont={bf,color=NavyPrimary}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\titleformat{\section}{\Large\sffamily\bfseries\color{NavyPrimary}}{\thesection}{0.8em}{}[\vspace{2pt}{\color{BlueAccent}\titlerule[0.8pt]}]
+\titleformat{\subsection}{\large\sffamily\bfseries\color{NavyPrimary}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{SlateMuted}CS252 $\cdot$ Prompt-Guided Navigation in Lecture Videos}
+\fancyhead[R]{\small\sffamily\color{SlateMuted}Group 05 $\cdot$ Git Commit Log}
+\fancyfoot[C]{\small\sffamily\color{SlateMuted}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\newtcolorbox{ctbox}[2][NavyPrimary]{colback=TintBg,colframe=#1,boxrule=0.8pt,arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,fonttitle=\sffamily\bfseries\small,title=#2}
+\newcommand{\todo}[1]{\textcolor{WarnAmber}{\textbf{[#1]}}}
+
+\begin{document}
+{\centering
+{\sffamily\bfseries\color{NavyPrimary}\large CS252 --- COMPUTATIONAL THINKING\par}
+\vspace{0.15cm}
+{\sffamily\bfseries\LARGE\color{NavyPrimary} Git Commit Log\par}
+\vspace{0.1cm}
+{\sffamily\large\color{SlateMuted} Prompt-Guided Navigation in Lecture Videos $\cdot$ Group 05\par}
+\vspace{0.2cm}
+{\color{BlueAccent}\rule{\textwidth}{1.5pt}}\par}
+\vspace{0.3cm}
+\begin{ctbox}[NavyPrimary]{Source \& Counting Rules}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\textbf{Repository:} & \url{https://github.com/callmelucian/cs252-final-project} \\
+\textbf{Snapshot:} & 11 December 2026, 22:56; \texttt{main} at \texttt{83187c3}; 319 commits on 13 branches \\
+\end{tabularx}
+\vspace{3pt}\textbf{Counting rules}
+\begin{itemize}
+\item Each commit is counted \textbf{once}, even if it is on several branches.
+\item \textbf{Commits} = non-merge commits. Merge commits are counted in a separate column.
+\item \textbf{Lines} = lines added / deleted in non-merge commits. Binary and generated files are excluded: PDF, Office files, images, video, JSON, CSV, notebooks, model weights.
+\item \textbf{Branch} = \texttt{main} if the commit is on \texttt{main}; otherwise one feature branch that contains it.
+\item \textbf{Dates} are commit dates in 2026, local time (GMT+7), shown as day/month.
+\end{itemize}
+\vspace{3pt}\textbf{Branches scanned (13)}
+\begin{multicols}{2}\begin{enumerate}
+\item \texttt{Chart/Graph-Processor}
+\item \texttt{ccr-1c8f6fe9-ekg89h}
+\item \texttt{claude/merge-chart-graph-processor}
+\item \texttt{claude/merge-hf-local-reranker}
+\item \texttt{claude/merge-lecture-outline}
+\item \texttt{claude/port-global-ocr-reuse}
+\item \texttt{extra-features-lecture-online}
+\item \texttt{feat/cpu-segmenter-ocr-speedup}
+\item \texttt{feat/hf-local-reranker}
+\item \texttt{feature/study-notebooks}
+\item \texttt{main}
+\item \texttt{ndhuy}
+\item \texttt{ocr-segmenter-profiling}
+\end{enumerate}\end{multicols}
+\end{ctbox}
+\clearpage
+\section*{Section 0 --- Summary}\addcontentsline{toc}{section}{Section 0 --- Summary}
+\subsection*{0.1 \quad Contribution Overview}
+\begin{table}[H]\centering\footnotesize
+\caption{Commits per member on all GitHub branches. Contribution \% is agreed by the team (total 100\,\%); the share of commits is shown only as a reference.}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l L{2.75cm} Y R{1.05cm} R{1.0cm} R{2.6cm} R{1.3cm} L{1.7cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Full name} & \textbf{Git username(s)} & \textbf{Commits} & \textbf{Merges} & \textbf{Lines +/--} & \textbf{Share of commits} & \textbf{Contrib. \%} \\
+\midrule
+25125027 & Nguyễn Tấn Minh & \texttt{callmelucian} & 56 & 26 & +24,548 / --7,407 & 30.9\,\% & \todo{TBD} \\
+25125084 & Trần Gia Huy & \texttt{FubuGold} & 59 & 7 & +22,753 / --4,065 & 32.6\,\% & \todo{TBD} \\
+25125050 & Bùi Đỗ Thiên Ân & \texttt{GasmaskChan}, \texttt{Gasmask-Chan}, \texttt{An Thien Bui-Do} & 25 & 4 & +7,960 / --3,003 & 13.8\,\% & \todo{TBD} \\
+25125014 & Nguyễn Đức Huy & \texttt{SpheraXX} & 18 & 1 & +4,409 / --177 & 9.9\,\% & \todo{TBD} \\
+25125048 & Lý Trần Thái & \texttt{LyTranThai}, \texttt{Lý Trần Thái} & 8 & 0 & +15,435 / --539 & 4.4\,\% & \todo{TBD} \\
+25125056 & Trần Đăng Khoa & \texttt{trankhoa8581} & 13 & 0 & +3,495 / --412 & 7.2\,\% & \todo{TBD} \\
+23125054 & Ngô Tấn Đạt & \texttt{TanDat}, \texttt{diamondzone1} & 2 & 1 & +1,316 / --24 & 1.1\,\% & \todo{TBD} \\
+\midrule
+--- & \textit{AI agent (Claude Code)} & \texttt{Claude} & 94 & 5 & +12,532 / --2,702 & --- & \todo{assign} \\
+\bottomrule\end{tabularx}\end{table}
+\subsection*{0.2 \quad Reasoning}
+\begin{itemize}
+\item \textbf{AI-agent commits:} 94 commits are authored by \texttt{Claude} (Claude Code sessions). Git does not record which member ran each session, so they are counted apart. \todo{Team: assign them to the member who ran each session.}
+\item \textbf{Nguyễn Tấn Minh:} 3 of 56 commits repeat an earlier commit message (the same change re-applied on another branch, e.g.\ after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
+\item \textbf{Trần Gia Huy:} 1 of 59 commits repeat an earlier commit message (the same change re-applied on another branch, e.g.\ after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
+\item \textbf{Trần Đăng Khoa:} 5 of 13 commits repeat an earlier commit message (the same change re-applied on another branch, e.g.\ after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
+\item \textbf{Lý Trần Thái:} few commits (8) but large ones (+15,435 lines, about 1,929 per commit): work was committed in large batches.
+\item \textbf{Non-code work} (surveys, failure-case collection, slide annotation, slide design, QA testing) does not appear in commit counts. \todo{Team: add per member.}
+\item \textbf{Deleted branches:} commits on branches deleted from GitHub and never merged are not counted. \todo{Team: list them if any.}
+\end{itemize}
+\subsection*{0.3 \quad Roles, Main Tasks \& Demo Videos}
+\begin{table}[H]\centering\small
+\caption{Main tasks of each member and the link to their feature demo video.}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}L{2.8cm} Y L{3.2cm}@{}}
+\toprule \textbf{Member \& role} & \textbf{Main tasks} & \textbf{Video demo} \\ \midrule
+\textbf{Nguyễn Tấn Minh}\newline{\footnotesize\color{SlateMuted}Team Leader \& OCR / Integration Lead} & Team leader; Week 3–6 proposals and slides; OmniDocBench OCR benchmark and Kaggle GPU notebook; \texttt{src/ocr/}; image-embedding plan; integration PRs and final report. & \todo{link} \\
+\textbf{Trần Gia Huy}\newline{\footnotesize\color{SlateMuted}System Architect \& Backend Lead} & Main system design: FastAPI backend, SQLite/FAISS/BM25, 10-stage orchestrator, SigLIP 2, Docker CUDA, ADRs, pytest suite. & \todo{link} \\
+\textbf{Bùi Đỗ Thiên Ân}\newline{\footnotesize\color{SlateMuted}Frontend \& Video UX Lead} & Frontend: Figma UI, frontend–backend wiring, YouTube-style video preview, speed-drag UX, offline preview fallback. & \url{https://youtu.be/isJYgm5Ij1k} \\
+\textbf{Nguyễn Đức Huy}\newline{\footnotesize\color{SlateMuted}Segmentation, Profiling \& Reranker Developer} & H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier. & \todo{link} \\
+\textbf{Lý Trần Thái}\newline{\footnotesize\color{SlateMuted}ASR \& Chart Pipeline Developer} & ASR benchmarking (faster-whisper vs PhoWhisper); chart de-rendering research; \texttt{lecture\_stt} CLI; chart processor and ASR reports. & \todo{link} \\
+\textbf{Trần Đăng Khoa}\newline{\footnotesize\color{SlateMuted}Pipeline Segmentation \& CPU OCR Developer} & Dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up. & \todo{link} \\
+\textbf{Ngô Tấn Đạt}\newline{\footnotesize\color{SlateMuted}Lecture Outline \& Feature Developer} & Team contract setup; data and testing support; Lecture outline (automatic chapters) feature. & \todo{link} \\
+\bottomrule\end{tabularx}\end{table}
+\clearpage
+\section*{Section 1 --- Nguyễn Tấn Minh}\addcontentsline{toc}{section}{Section 1}
+Student ID 25125027. 56 commits, 26 merge commits, +24,548 / --7,407 lines.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+10/10 14:08 & \texttt{a4db5b8} & \nolinkurl{main} & Initial commit & +2 / --0 \\
+10/10 14:48 & \texttt{73c425f} & \nolinkurl{main} & docs: Create AGENT.md & +143 / --0 \\
+10/10 14:50 & \texttt{751f645} & \nolinkurl{main} & docs: Edit AGENT.md & +1 / --1 \\
+10/10 14:52 & \texttt{fcb71e3} & \nolinkurl{main} & docs: Edit AGENT.md & +2 / --2 \\
+11/10 22:18 & \texttt{937d0eb} & \nolinkurl{main} & docs: Create team contract (Week 01 report) & +33 / --0 \\
+16/10 16:29 & \texttt{7ecfb9e} & \nolinkurl{main} & docs: Update team contract & +44 / --33 \\
+16/10 21:46 & \texttt{e74eac2} & \nolinkurl{main} & docs(team-contract): Add front-end developer role for Đức Huy & +1 / --0 \\
+16/10 21:52 & \texttt{43b359a} & \nolinkurl{main} & docs(team-contract): Fill in team information & +15 / --0 \\
+16/10 22:03 & \texttt{79f1d8c} & \nolinkurl{main} & docs: Minor changes & +3 / --1 \\
+16/10 22:04 & \texttt{1a1abae} & \nolinkurl{main} & docs: Minor changes & +1 / --1 \\
+19/10 23:13 & \texttt{51eb5af} & \nolinkurl{main} & Merge branch 'main' of https://github.com/callmelucian/cs252-final-project \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+19/10 23:13 & \texttt{896edca} & \nolinkurl{main} & docs: Topic selection report & +1004 / --0 \\
+19/10 23:20 & \texttt{82df5da} & \nolinkurl{main} & docs: Finalize week 02 submission & +404 / --3699 \\
+19/10 23:29 & \texttt{35eb3a1} & \nolinkurl{main} & docs: Minor changes & +1 / --1 \\
+21/10 13:16 & \texttt{4f4603c} & \nolinkurl{main} & docs: Finalize slides & +2006 / --91 \\
+21/10 14:13 & \texttt{8d81889} & \nolinkurl{main} & Finalize slide & +348 / --162 \\
+21/10 15:07 & \texttt{56f84a5} & \nolinkurl{main} & Finalize slide (2) & +19 / --18 \\
+21/10 15:24 & \texttt{4a415ad} & \nolinkurl{main} & Finalize slides (3) & +52 / --53 \\
+21/10 15:41 & \texttt{467268d} & \nolinkurl{main} & Finalize slide (4) & +10 / --11 \\
+03/11 16:06 & \texttt{b81be66} & \nolinkurl{main} & docs: Initial planning for OCR modules & +188 / --0 \\
+04/11 09:59 & \texttt{aacd755} & \nolinkurl{main} & docs: Rename AI usage file to avoid conflicts & +0 / --0 \\
+04/11 09:59 & \texttt{850ddd4} & \nolinkurl{main} & feat: Implement OCR runner and benchmarks & +741 / --91 \\
+04/11 10:11 & \texttt{7ab3f0b} & \nolinkurl{main} & fix: Clone private repo in Kaggle notebook via GITHUB\_TOKEN secret & +1 / --1 \\
+04/11 17:19 & \texttt{7d00dd4} & \nolinkurl{main} & fix: Restore torch's NCCL after installing paddlepaddle-gpu on Kaggle & +1 / --1 \\
+04/11 17:23 & \texttt{da81c21} & \nolinkurl{main} & fix: Harden Kaggle GPU setup against torch/NCCL clash & +0 / --0 \\
+04/11 23:32 & \texttt{624928f} & \nolinkurl{main} & fix: Run Paddle in an isolated venv on Kaggle & +2 / --0 \\
+06/11 21:15 & \texttt{712e474} & \nolinkurl{main} & feat: Paddle-free Kaggle bake-off for PaddleOCR-VL-1.6 and SenOCR-Vi & +729 / --11 \\
+06/11 22:00 & \texttt{cff2afd} & \nolinkurl{main} & feat: Add online-track OCR demo script for images, folders and videos & +131 / --0 \\
+10/11 20:19 & \texttt{9672fdc} & \nolinkurl{main} & feat(benchmark): Run parameter fine-tune experiment for in-class report & +203 / --9 \\
+11/11 13:40 & \texttt{ee7b87c} & \nolinkurl{main} & docs: Add new presentation slides & +1056 / --1515 \\
+17/11 21:22 & \texttt{07c6ef8} & \nolinkurl{main} & Update W05 presentation resources & +14 / --9 \\
+19/11 00:00 & \texttt{bdcdac6} & \nolinkurl{main} & docs: Pre-presentation submission & +1684 / --0 \\
+20/11 15:40 & \texttt{d201662} & \nolinkurl{main} & Merge pull request \#2 from callmelucian/initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+20/11 22:55 & \texttt{2620dd0} & \nolinkurl{main} & chore(config): store PaddleOCR model cache in gitignored backend/cache & +7 / --0 \\
+21/11 00:12 & \texttt{9ebc8e8} & \nolinkurl{main} & feat(frontend): show a waiting state while a search runs & +102 / --6 \\
+21/11 00:12 & \texttt{7930d32} & \nolinkurl{main} & fix(verifier): real Gemini verification with batching and model ladder & +701 / --71 \\
+21/11 10:41 & \texttt{91f9006} & \nolinkurl{main} & Merge branch 'fix/gemini-verifier' \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+21/11 10:49 & \texttt{dee9af9} & \nolinkurl{main} & Merge branch 'feature/w07-integration' \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+21/11 10:49 & \texttt{e2878b0} & \nolinkurl{main} & Merge branch 'main' into feature/w07-integration \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+21/11 12:57 & \texttt{bc4da40} & \nolinkurl{main} & feat(search): retry verification on the next ranked candidates & +246 / --16 \\
+21/11 12:58 & \texttt{a009710} & \nolinkurl{main} & Merge branch 'feature/verifier-retry-rounds' \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+21/11 12:58 & \texttt{93c1e55} & \nolinkurl{main} & Merge branch 'claude/gallant-newton-begprn' \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+21/11 13:34 & \texttt{28bf6b7} & \nolinkurl{main} & docs(w06): align MVP slides with the current pipeline & +33 / --40 \\
+21/11 13:34 & \texttt{b7c3a7d} & \nolinkurl{main} & feat(search): make OCR-extracted LaTeX formulas searchable & +117 / --7 \\
+21/11 13:43 & \texttt{6e38c09} & \nolinkurl{main} & docs(w06): rewrite slide 7 as a plain problem description & +6 / --8 \\
+21/11 19:29 & \texttt{b477303} & \nolinkurl{main} & feat(chart\_processor): merge Chart/Graph-Processor into main \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+25/11 23:03 & \texttt{83ddbff} & \nolinkurl{main} & Merge pull request \#5 from callmelucian/feature/chart-processor \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+30/11 15:00 & \texttt{938630d} & \nolinkurl{main} & Merge pull request \#7 from callmelucian/ccr-f17d76f2-8s4miw \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+30/11 15:01 & \texttt{e57670c} & \nolinkurl{main} & Merge pull request \#8 from callmelucian/ccr-7080bd4f-uh61hg \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+30/11 15:02 & \texttt{ded8215} & \nolinkurl{main} & Merge pull request \#9 from callmelucian/ccr-6438daac-22cev8 \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+30/11 15:12 & \texttt{e5426a2} & \nolinkurl{main} & Merge pull request \#10 from callmelucian/ccr-7080bd4f-uh61hg \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+01/12 20:24 & \texttt{91b0e14} & \nolinkurl{main} & Merge branch 'ccr-f17d76f2-8s4miw' into main \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+01/12 20:24 & \texttt{9636004} & \nolinkurl{main} & Merge branch 'final-report' into main \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+01/12 20:24 & \texttt{7dfbdee} & \nolinkurl{main} & Merge branch 'ccr-38510c97-nr4pgu' into main \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+01/12 22:49 & \texttt{36fd404} & \nolinkurl{main} & chore(config): drop INGESTION\_MAX\_CONCURRENT, main already has a job queue & +0 / --6 \\
+01/12 22:49 & \texttt{4375edf} & \nolinkurl{main} & feat(segmenter): select FastVisualSegmenter with SEGMENTER\_BACKEND & +13 / --3 \\
+01/12 22:51 & \texttt{165c791} & \nolinkurl{main} & fix(ocr): read keyframes from non-ASCII paths and fit 4:3 slides to 720p & +44 / --9 \\
+01/12 22:51 & \texttt{95ae3aa} & \nolinkurl{main} & fix(ocr): re-OCR the whole slide when an in-place text edit is detected & +92 / --1 \\
+01/12 22:52 & \texttt{5879ac2} & \nolinkurl{main} & test(segmenter): no segment may be shorter than min\_duration & +38 / --0 \\
+01/12 22:53 & \texttt{d40e4a0} & \nolinkurl{main} & feat(asr): default to distil-small.en for English lectures & +48 / --12 \\
+01/12 22:55 & \texttt{1d7464c} & \nolinkurl{main} & feat(startup): load the OCR and ASR models in the background at start & +107 / --3 \\
+01/12 23:00 & \texttt{dbb707a} & \nolinkurl{main} & test(search): compare resolved keyframe paths in the verifier test & +4 / --1 \\
+01/12 23:08 & \texttt{41dadd2} & \nolinkurl{main} & fix(asr): decode distil-* models without the previous-text prompt & +38 / --0 \\
+01/12 23:32 & \texttt{a1c2ef9} & \nolinkurl{main} & docs: Final report \& slides reworking & +1914 / --300 \\
+02/12 09:08 & \texttt{24a0be5} & \nolinkurl{main} & docs: Finalize final report & +1174 / --0 \\
+02/12 09:19 & \texttt{bef07f0} & \nolinkurl{main} & Merge pull request \#12 from callmelucian/feat/cpu-ocr-speedup-integration \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+02/12 09:55 & \texttt{87ec0ac} & \nolinkurl{main} & Merge branch 'main' of https://github.com/callmelucian/cs252-final-project \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+02/12 09:55 & \texttt{9c674b0} & \nolinkurl{main} & ui: Refining front-end interface & +276 / --56 \\
+02/12 10:49 & \texttt{b744c27} & \nolinkurl{main} & docs: Updated slide & +3454 / --244 \\
+02/12 11:34 & \texttt{81031a4} & \nolinkurl{main} & docs + feat: Updates & +446 / --161 \\
+02/12 11:35 & \texttt{ae79129} & \nolinkurl{main} & Merge pull request \#13 from callmelucian/feature/study-notebooks \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+02/12 14:01 & \texttt{da1080f} & \nolinkurl{main} & docs: New presentation slides & +629 / --80 \\
+02/12 17:27 & \texttt{3dbc5f7} & \nolinkurl{main} & docs: Finalize presentation slides & +191 / --103 \\
+03/12 09:22 & \texttt{7d4745b} & \nolinkurl{main} & Merge pull request \#14 from callmelucian/feature/study-notebooks \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+09/12 22:53 & \texttt{aecf572} & \nolinkurl{main} & Slides' & +5930 / --507 \\
+10/12 22:52 & \texttt{514d1c0} & \nolinkurl{main} & Finalize slides & +99 / --63 \\
+11/12 16:52 & \texttt{3278adb} & \nolinkurl{main} & Merge pull request \#17 from callmelucian/claude/merge-lecture-outline \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+11/12 16:52 & \texttt{916d5a0} & \nolinkurl{main} & Merge pull request \#16 from callmelucian/claude/merge-hf-local-reranker \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+11/12 16:52 & \texttt{23456b4} & \nolinkurl{main} & Merge pull request \#18 from callmelucian/claude/port-global-ocr-reuse \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+11/12 16:53 & \texttt{9fc1cff} & \nolinkurl{main} & Merge pull request \#15 from callmelucian/claude/merge-chart-graph-processor \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+11/12 16:53 & \texttt{b4b6e15} & \nolinkurl{main} & Merge pull request \#19 from callmelucian/feature/study-notebooks \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+11/12 18:03 & \texttt{07f4155} & \nolinkurl{main} & Merge pull request \#20 from callmelucian/ccr-1c8f6fe9-ekg89h \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+\end{longtable}}
+\clearpage
+\section*{Section 2 --- Trần Gia Huy}\addcontentsline{toc}{section}{Section 2}
+Student ID 25125084. 59 commits, 7 merge commits, +22,753 / --4,065 lines.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+21/10 22:21 & \texttt{a2817c3} & \nolinkurl{main} & chore: add gitignore for latex temp file & +41 / --1980 \\
+27/10 20:34 & \texttt{adb4da1} & \nolinkurl{main} & chore: add adr template & +29 / --0 \\
+27/10 21:59 & \texttt{e5e06d6} & \nolinkurl{main} & chore: update template to include 4 pillars of computational thinking & +7 / --0 \\
+27/10 23:16 & \texttt{593a5f2} & \nolinkurl{main} & docs: choose tech stack; chore: add personal AI usage & +83 / --0 \\
+27/10 23:16 & \texttt{8e35b11} & \nolinkurl{main} & docs: choose tech stack; chore: add personal AI usage & +83 / --0 \\
+31/10 13:28 & \texttt{2e740da} & \nolinkurl{main} & chore: add the current proposal & +268 / --0 \\
+31/10 18:50 & \texttt{6e99230} & \nolinkurl{main} & chore: extract features from the purposal & +101 / --0 \\
+01/11 22:32 & \texttt{827a104} & \nolinkurl{main} & docs: add api documentation & +812 / --0 \\
+01/11 22:33 & \texttt{c09e1e9} & \nolinkurl{main} & Merge branch 'initial-system' of https://github.com/callmelucian/cs252-final-project into initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+04/11 10:05 & \texttt{0b33b81} & \nolinkurl{main} & init: init the backend and frontend & +463 / --0 \\
+04/11 15:04 & \texttt{fefa57f} & \nolinkurl{main} & docs(adr): add accepted backend architecture decision record & +214 / --0 \\
+05/11 15:08 & \texttt{794aa9a} & \nolinkurl{main} & feat(backend): scaffold api routers, pydantic schemas, and mock services & +616 / --1 \\
+05/11 15:08 & \texttt{802a37c} & \nolinkurl{main} & chore: update gitignore for backend and frontend stacks and update ai usage log & +67 / --0 \\
+05/11 15:09 & \texttt{d6ec3ed} & \nolinkurl{main} & ci(docker): add dockerfiles, reverse proxy, compose orchestration, and guide & +281 / --0 \\
+05/11 15:09 & \texttt{8670fb9} & \nolinkurl{main} & test(backend): add pytest test suite covering all api endpoints & +137 / --0 \\
+05/11 21:43 & \texttt{abd4e59} & \nolinkurl{main} & docs(architecture): add database adr and high-level system architecture documentation & +538 / --0 \\
+05/11 21:43 & \texttt{023d97b} & \nolinkurl{main} & feat(database): implement sqlite sqlalchemy models, local storage, and faiss bm25 search indexing & +268 / --1 \\
+05/11 21:44 & \texttt{4f82364} & \nolinkurl{main} & docs(ai-usage): update week 04 log with database and architecture citations & +16 / --0 \\
+07/11 14:14 & \texttt{2ff35c4} & \nolinkurl{main} & chore: update gitignore & +2 / --0 \\
+08/11 22:49 & \texttt{cb4bd25} & \nolinkurl{main} & feat(backend): implement real corpus CRUD with SQLite persistence & +38 / --20 \\
+08/11 22:53 & \texttt{a2abcca} & \nolinkurl{main} & feat(backend): implement real video upload with file storage & +210 / --94 \\
+08/11 22:53 & \texttt{9884946} & \nolinkurl{main} & feat(backend): add mock AI pipeline background task & +152 / --0 \\
+08/11 22:55 & \texttt{003897b} & \nolinkurl{main} & feat(backend): implement real search with FAISS and BM25 indices & +142 / --59 \\
+08/11 22:55 & \texttt{3565ecb} & \nolinkurl{main} & feat(backend): implement keyframe serving and byte-range video streaming & +147 / --19 \\
+08/11 22:55 & \texttt{e38d81c} & \nolinkurl{main} & feat(backend): implement real job state tracking & +69 / --24 \\
+08/11 22:56 & \texttt{2a067fd} & \nolinkurl{main} & docs(ai-usage): update week 04 log for non-AI services implementation & +2 / --0 \\
+09/11 16:44 & \texttt{6af448b} & \nolinkurl{main} & docs(ai-usage): log week 05 AI usage for metadata services implementation & +3 / --0 \\
+09/11 16:44 & \texttt{f278dd6} & \nolinkurl{main} & test(backend): add comprehensive tests for metadata extraction, import, and export & +139 / --0 \\
+09/11 16:44 & \texttt{49b149c} & \nolinkurl{main} & feat(backend): implement video stream metadata extraction and database persistence & +717 / --13 \\
+11/11 08:06 & \texttt{1b1c4a8} & \nolinkurl{main} & Merge branch 'ocr-dev' into initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+11/11 16:20 & \texttt{340b1d3} & \nolinkurl{main} & Merge branch 'initial-system' of https://github.com/callmelucian/cs252-final-project into initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+12/11 23:17 & \texttt{9f6418b} & \nolinkurl{main} & docs(adr): document modular input and output contracts for pipeline stages & +370 / --0 \\
+12/11 23:20 & \texttt{dc47e93} & \nolinkurl{main} & feat(pipeline): implement modular pipeline orchestrator with pluggable ingestion and retrieval stages & +2006 / --343 \\
+12/11 23:21 & \texttt{7c8d17b} & \nolinkurl{main} & docs(ai-usage): log week 05 citation for pipeline orchestrator and modular reorganization & +7 / --0 \\
+14/11 14:29 & \texttt{7efc0db} & \nolinkurl{main} & feat(ocr): integrate PP-StructureV3 OCR and layout detector with shared model singleton & +561 / --12 \\
+14/11 14:30 & \texttt{1b985e4} & \nolinkurl{main} & docs(ai-usage): log week 05 citation for PP-StructureV3 OCR pipeline integration & +2 / --0 \\
+15/11 20:08 & \texttt{fce0207} & \nolinkurl{main} & feat(asr): integrate faster-whisper ASR engine with PyAV audio decoding and device fallback & +228 / --5 \\
+15/11 20:09 & \texttt{9e728fd} & \nolinkurl{main} & feat(pipeline): wire ASR and PySceneDetect segmenter real stages via env flags with guide docs & +38 / --4 \\
+15/11 20:09 & \texttt{f1b1944} & \nolinkurl{main} & feat(segmenter): integrate ndhuy PySceneDetect slide segmenter with dHash64 keyframe fingerprints & +528 / --6 \\
+15/11 20:10 & \texttt{4f02923} & \nolinkurl{main} & docs(ai-usage): log week 05 citation for ASR and PySceneDetect pipeline integration & +2 / --0 \\
+17/11 20:02 & \texttt{a51ca50} & \nolinkurl{main} & test(pipeline): divide test suite into unit, integration, and e2e tiers with logging tests & +527 / --0 \\
+17/11 20:02 & \texttt{59c3266} & \nolinkurl{main} & feat(monitoring): add centralized logging, HTTP request monitoring middleware, and pipeline observability & +115 / --2 \\
+17/11 20:02 & \texttt{46861ca} & \nolinkurl{main} & feat(pipeline): implement v1 embedder, verifier, ranker figure boost, and query embedding alignment & +341 / --15 \\
+17/11 20:02 & \texttt{838d609} & \nolinkurl{main} & docs(pipeline): add v1 pipeline ADR, hyperparameter guide, and testing strategy & +435 / --1 \\
+17/11 20:03 & \texttt{7a049fe} & \nolinkurl{main} & docs(ai-usage): log week 05 citation for v1 pipeline, test tiering, and monitoring & +3 / --0 \\
+17/11 20:06 & \texttt{381f5cd} & \nolinkurl{main} & Merge branch 'initial-system' of https://github.com/callmelucian/cs252-final-project into initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+17/11 22:14 & \texttt{51a5280} & \nolinkurl{main} & feat(config): publish safe env templates, auto-load dotenv, and add config ADR & +323 / --0 \\
+19/11 18:51 & \texttt{da174ff} & \nolinkurl{main} & feat(pipeline): accelerate ASR with CUDA/VAD, offload worker threads, and fix volume locks (pre-testing) & +185 / --60 \\
+19/11 18:51 & \texttt{fbc9976} & \nolinkurl{main} & build(docker,deps): migrate to uv package manager with split requirements and cuda support (pre-testing) & +76 / --53 \\
+19/11 18:52 & \texttt{64c30f9} & \nolinkurl{main} & test(pipeline): sandbox test storage and auto-clean test artifacts on session teardown (pre-testing) & +108 / --0 \\
+19/11 18:52 & \texttt{cd6f0a3} & \nolinkurl{main} & docs(pipeline): update ADR and hyperparameter specs for ASR and GPU passthrough (pre-testing) & +25 / --15 \\
+19/11 21:46 & \texttt{4bc7a04} & \nolinkurl{main} & fix(retrieval): reject out-of-domain queries and prevent confidence hallucination (pre-testing) & +168 / --5 \\
+19/11 21:46 & \texttt{543d656} & \nolinkurl{main} & fix(backend): resolve circular import and support dynamic media streaming types (pre-testing) & +7 / --3 \\
+19/11 21:56 & \texttt{e759658} & \nolinkurl{main} & Merge branch 'initial-system' of https://github.com/callmelucian/cs252-final-project into initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+19/11 21:58 & \texttt{252de58} & \nolinkurl{main} & docs(ai-usage): log week 05 backend retrieval and QA fixes & +1 / --0 \\
+19/11 22:20 & \texttt{2d0ad7a} & \nolinkurl{main} & merge: merge main into initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+20/11 14:18 & \texttt{a7756d1} & \nolinkurl{main} & feat(embedder): upgrade module 5 to siglip2 multimodal 768d embeddings (pre-testing) & +490 / --82 \\
+20/11 14:54 & \texttt{065d9f9} & \nolinkurl{main} & fix(embedder): unpack BaseModelOutputWithPooling tensor in siglip2 embedder (pre-testing) & +65 / --4 \\
+20/11 15:11 & \texttt{5675b88} & \nolinkurl{main} & fix(embedder): enforce truncation on siglip2 text input (pre-testing) & +49 / --1 \\
+20/11 15:39 & \texttt{b455ee3} & \nolinkurl{main} & feat(embedder): implement OCR-weighted chunked mean pooling for siglip2 (pre-testing) & +194 / --45 \\
+27/11 14:41 & \texttt{25962a3} & \nolinkurl{main} & Merge branch 'claude/audit-fixes' into initial-system \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+27/11 17:55 & \texttt{e83ec61} & \nolinkurl{main} & Implement Figma upload/prompting UI, corpus drawer, polling fix, and processing timer & +3833 / --721 \\
+27/11 20:08 & \texttt{f0b57cf} & \nolinkurl{main} & Add /login page, guest preview gate, and Settings \& Preferences modal & +1470 / --7 \\
+01/12 12:02 & \texttt{5a71f84} & \nolinkurl{main} & docs(report): add CS252 final engineering report (LaTeX, PDF, and v2 Word) & +1157 / --0 \\
+08/12 14:31 & \texttt{53d9e91} & \nolinkurl{main} & feat(auth): add user authentication, role-based access control, and user management & +3549 / --464 \\
+10/12 22:53 & \texttt{14dc201} & \nolinkurl{main} & feat(auth): add self-service account removal and clear upload queue across sessions & +245 / --6 \\
+\end{longtable}}
+\clearpage
+\section*{Section 3 --- Bùi Đỗ Thiên Ân}\addcontentsline{toc}{section}{Section 3}
+Student ID 25125050. 25 commits, 4 merge commits, +7,960 / --3,003 lines. The author name is shown after the message because several usernames are used.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+16/10 20:17 & \texttt{d360da3} & \nolinkurl{main} & Update team contract with new member roles \textcolor{SlateMuted}{(An Thien Bui-Do)} & +3 / --2 \\
+21/10 21:34 & \texttt{a224d7b} & \nolinkurl{main} & docs: update new content \textcolor{SlateMuted}{(GasmaskChan)} & +177 / --251 \\
+06/11 00:08 & \texttt{535b444} & \nolinkurl{main} & feat(frontend): implement desktop input layout and chat stream \textcolor{SlateMuted}{(GasmaskChan)} & +1069 / --329 \\
+06/11 00:57 & \texttt{9f03c33} & \nolinkurl{main} & feat(frontend): implement desktop video preview layout \textcolor{SlateMuted}{(GasmaskChan)} & +1189 / --211 \\
+06/11 00:59 & \texttt{d3e99af} & \nolinkurl{main} & feat(ai-usage): add AI usage \textcolor{SlateMuted}{(GasmaskChan)} & +17 / --0 \\
+06/11 01:23 & \texttt{f930538} & \nolinkurl{main} & refactor(frontend): migrate architecture to React with TypeScript and Vite \textcolor{SlateMuted}{(GasmaskChan)} & +961 / --1046 \\
+06/11 17:42 & \texttt{4ae813a} & \nolinkurl{main} & feat(frontend): make the website responsive \textcolor{SlateMuted}{(Gasmask-Chan)} & +55 / --0 \\
+07/11 15:25 & \texttt{e71c524} & \nolinkurl{main} & Merge branch 'initial-system' of https://github.com/callmelucian/cs252-final-project into initial-system \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(Gasmask-Chan)} & +0 / --0 \\
+07/11 15:25 & \texttt{db586ad} & \nolinkurl{main} & feat: Enhance ChatStream with multimodal search hit rendering and evidence display \textcolor{SlateMuted}{(Gasmask-Chan)} & +1240 / --129 \\
+08/11 18:57 & \texttt{94c3666} & \nolinkurl{main} & refactor(docs): delete unnecessary information \textcolor{SlateMuted}{(GasmaskChan)} & +0 / --1 \\
+11/11 09:05 & \texttt{c2f9cd2} & \nolinkurl{main} & feat(frontend): connect byte-range video streaming and automated segment ingestion \textcolor{SlateMuted}{(Gasmask-Chan)} & +68 / --7 \\
+15/11 21:06 & \texttt{cba3e3e} & \nolinkurl{main} & Merge branch 'initial-system' of https://github.com/callmelucian/cs252-final-project into initial-system \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(GasmaskChan)} & +0 / --0 \\
+15/11 21:06 & \texttt{3e381d9} & \nolinkurl{main} & (frontend) feat: add collapsible video input layout \textcolor{SlateMuted}{(GasmaskChan)} & +1065 / --383 \\
+17/11 09:10 & \texttt{7d180c5} & \nolinkurl{main} & fix(frontend) \textcolor{SlateMuted}{(Gasmask-Chan)} & +199 / --66 \\
+17/11 21:09 & \texttt{01e71ac} & \nolinkurl{main} & fix(frontend): increase API size for post video \textcolor{SlateMuted}{(GasmaskChan)} & +37 / --1 \\
+18/11 08:52 & \texttt{a6a1455} & \nolinkurl{main} & feat(frontend): add warning icon \textcolor{SlateMuted}{(Gasmask-Chan)} & +96 / --8 \\
+19/11 21:40 & \texttt{7b67e87} & \nolinkurl{main} & fix(frontend): scope preview sidebar to video-specific search hits and polish QA UX \textcolor{SlateMuted}{(GasmaskChan)} & +209 / --90 \\
+21/11 11:15 & \texttt{a660fe4} & \nolinkurl{main} & docs(ai-usage): add week-07 AI consultation log for frontend UI enhancements \textcolor{SlateMuted}{(Gasmask-Chan)} & +1 / --0 \\
+21/11 11:15 & \texttt{9cff20a} & \nolinkurl{main} & feat(frontend): update indexing indicators, typography, and responsive layout \textcolor{SlateMuted}{(Gasmask-Chan)} & +247 / --171 \\
+27/11 00:09 & \texttt{9be3bff} & \nolinkurl{main} & feat(frontend): redesign video preview with YouTube-style overlay controls, scrubbing, and collapsible panel \textcolor{SlateMuted}{(GasmaskChan)} & +626 / --55 \\
+27/11 20:21 & \texttt{35aa055} & \nolinkurl{main} & feat(frontend): add video preview gestures, speed slider, offline fallback, and IBM Plex Mono typography \textcolor{SlateMuted}{(GasmaskChan)} & +426 / --98 \\
+27/11 20:22 & \texttt{f9d3e41} & \nolinkurl{main} & Merge remote-tracking branch 'origin/initial-system' into initial-system \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(GasmaskChan)} & +0 / --0 \\
+04/12 14:54 & \texttt{4d356d7} & \nolinkurl{main} & feat(frontend,backend): add left-edge hover sidebar expand and 5 GiB app storage quota \textcolor{SlateMuted}{(Gasmask-Chan)} & +99 / --27 \\
+09/12 18:18 & \texttt{ebebcdd} & \nolinkurl{main} & fix(frontend): hide idle cursor, remove hover tooltip, and shorten control hide delay \textcolor{SlateMuted}{(GasmaskChan)} & +12 / --3 \\
+11/12 20:41 & \texttt{31ad1a7} & \nolinkurl{main} & fix slides \textcolor{SlateMuted}{(GasmaskChan)} & +12 / --12 \\
+11/12 20:47 & \texttt{ad0f9e5} & \nolinkurl{main} & add pptx \textcolor{SlateMuted}{(GasmaskChan)} & +0 / --0 \\
+11/12 21:58 & \texttt{7032c83} & \nolinkurl{main} & fix report \textcolor{SlateMuted}{(GasmaskChan)} & +124 / --113 \\
+11/12 22:35 & \texttt{83187c3} & \nolinkurl{main} & Merge branch 'main' of https://github.com/callmelucian/cs252-final-project \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(GasmaskChan)} & +0 / --0 \\
+11/12 22:35 & \texttt{4830195} & \nolinkurl{main} & add ai-usage summarization and video-demo link \textcolor{SlateMuted}{(GasmaskChan)} & +28 / --0 \\
+\end{longtable}}
+\clearpage
+\section*{Section 4 --- Nguyễn Đức Huy}\addcontentsline{toc}{section}{Section 4}
+Student ID 25125014. 18 commits, 1 merge commits, +4,409 / --177 lines.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+06/11 22:44 & \texttt{4cfe870} & \nolinkurl{ndhuy} & docs(format): add data format spec v0.1, example and H04 plan & +302 / --0 \\
+06/11 22:44 & \texttt{218c3d4} & \nolinkurl{ndhuy} & docs(dataset): add dataset candidates for benchmark corpus & +46 / --0 \\
+06/11 22:44 & \texttt{0e28efb} & \nolinkurl{ndhuy} & feat(lpm-trial): add LPM preprocessing trial scripts and results & +576 / --0 \\
+06/11 22:45 & \texttt{2de54c8} & \nolinkurl{ndhuy} & docs(h04): record git commit log & +437 / --0 \\
+06/11 22:45 & \texttt{72ea0fc} & \nolinkurl{ndhuy} & docs(h04): add development report, screenshots and AI usage & +112 / --0 \\
+06/11 22:45 & \texttt{6b91778} & \nolinkurl{ndhuy} & feat(preprocessing): add slide video pipeline CLI and validator & +296 / --0 \\
+06/11 22:59 & \texttt{f822269} & \nolinkurl{ndhuy} & fixing typo & +6 / --6 \\
+12/11 20:18 & \texttt{a40f7ba} & \nolinkurl{ndhuy} & Merge remote-tracking branch 'origin/main' into ndhuy \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+12/11 20:19 & \texttt{6c02a5a} & \nolinkurl{ndhuy} & docs(w05): revise presentation slides after instructor feedback & +975 / --0 \\
+12/11 20:22 & \texttt{0968099} & \nolinkurl{ndhuy} & docs(w05): add PowerPoint export of the revised slides & +4 / --0 \\
+12/11 21:55 & \texttt{49a1c70} & \nolinkurl{ndhuy} & docs(w05): move parameter 2 to appendix, widen problem input & +103 / --143 \\
+12/11 21:59 & \texttt{a4ed43b} & \nolinkurl{ndhuy} & docs(w05): clarify cost definition and pattern on slide 14 & +8 / --7 \\
+27/11 23:52 & \texttt{b2f074d} & \nolinkurl{ocr-segmenter-profiling} & feat(profiling): add segmenter and OCR profiling script & +1022 / --0 \\
+27/11 23:52 & \texttt{4547253} & \nolinkurl{ocr-segmenter-profiling} & feat(profiling): add LPM manual slide boundaries for segmenter scoring & +0 / --0 \\
+04/12 23:32 & \texttt{501f09e} & \nolinkurl{main} & feat(frontend): add the Local (Hugging Face) choice to Settings & +11 / --6 \\
+04/12 23:32 & \texttt{5c604a2} & \nolinkurl{main} & feat(search): offer Local (Hugging Face) as an AI model choice & +48 / --11 \\
+04/12 23:32 & \texttt{f9ac08f} & \nolinkurl{main} & feat(verifier): add a local Hugging Face cross-encoder verifier & +311 / --0 \\
+04/12 23:33 & \texttt{5e5be04} & \nolinkurl{main} & feat(eval): compare verifiers with --ai-provider and add labelled queries & +12 / --4 \\
+11/12 22:06 & \texttt{ae7db85} & \nolinkurl{main} & docs(ai-usage): add Duc Huy's AI usage folder (summary, weekly logs, demo video slot) & +140 / --0 \\
+\end{longtable}}
+\clearpage
+\section*{Section 5 --- Lý Trần Thái}\addcontentsline{toc}{section}{Section 5}
+Student ID 25125048. 8 commits, 0 merge commits, +15,435 / --539 lines. The author name is shown after the message because several usernames are used.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+16/10 21:37 & \texttt{b54af0d} & \nolinkurl{main} & Update team contract with member roles and guidelines \textcolor{SlateMuted}{(Lý Trần Thái)} & +2 / --2 \\
+19/10 20:09 & \texttt{b6cd6b6} & \nolinkurl{main} & Testing \textcolor{SlateMuted}{(LyTranThai)} & +3699 / --0 \\
+21/11 13:38 & \texttt{7b96722} & \nolinkurl{main} & Single image processing \textcolor{SlateMuted}{(LyTranThai)} & +2590 / --0 \\
+21/11 13:41 & \texttt{39aa167} & \nolinkurl{main} & a \textcolor{SlateMuted}{(LyTranThai)} & +793 / --3 \\
+21/11 13:59 & \texttt{823f87f} & \nolinkurl{main} & Done \textcolor{SlateMuted}{(LyTranThai)} & +384 / --8 \\
+01/12 10:30 & \texttt{8b3d481} & \nolinkurl{main} & new model \textcolor{SlateMuted}{(LyTranThai)} & +788 / --18 \\
+02/12 13:49 & \texttt{1447bcc} & \nolinkurl{main} & Final \textcolor{SlateMuted}{(LyTranThai)} & +7081 / --430 \\
+04/12 06:15 & \texttt{eb0b25f} & \nolinkurl{main} & docs(asr,chart): finalize handover reports and main convergence notes \textcolor{SlateMuted}{(LyTranThai)} & +98 / --78 \\
+\end{longtable}}
+\clearpage
+\section*{Section 6 --- Trần Đăng Khoa}\addcontentsline{toc}{section}{Section 6}
+Student ID 25125056. 13 commits, 0 merge commits, +3,495 / --412 lines.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+16/10 20:58 & \texttt{1c3d18e} & \nolinkurl{main} & docs: Update team contract with new member roles & +1 / --0 \\
+21/10 19:54 & \texttt{8852a70} & \nolinkurl{main} & docs: add task\_distribution.md & +74 / --0 \\
+01/12 20:12 & \texttt{3da7d46} & \nolinkurl{main} & docs(pipeline): add CPU ingestion profiler and document segmenter/OCR tuning vars & +251 / --16 \\
+01/12 20:12 & \texttt{31f0955} & \nolinkurl{main} & perf(ocr): use DocLayout-S and tiny tier on CPU, 720p resize, V3 JSON parser, and incremental diff OCR & +748 / --118 \\
+01/12 20:12 & \texttt{5a7d670} & \nolinkurl{main} & perf(segmenter): add 1-pass low-res FastVisualSegmenter with grid diff and batch keyframes & +449 / --11 \\
+01/12 20:12 & \texttt{dd54d40} & \nolinkurl{feat/cpu-segmenter-ocr-speedup} & docs(pipeline): add CPU ingestion profiler and document segmenter/OCR tuning vars & +251 / --16 \\
+01/12 20:12 & \texttt{2fc4168} & \nolinkurl{feat/cpu-segmenter-ocr-speedup} & perf(pipeline): enable global OCR reuse and limit concurrent CPU ingestions & +84 / --18 \\
+01/12 20:12 & \texttt{cc4d36d} & \nolinkurl{feat/cpu-segmenter-ocr-speedup} & perf(ocr): use DocLayout-S and tiny tier on CPU, 720p resize, V3 JSON parser, and incremental diff OCR & +748 / --118 \\
+01/12 20:12 & \texttt{bbcb2fd} & \nolinkurl{feat/cpu-segmenter-ocr-speedup} & perf(segmenter): add 1-pass low-res FastVisualSegmenter with grid diff and batch keyframes & +449 / --11 \\
+01/12 22:00 & \texttt{1633783} & \nolinkurl{main} & chore(ocr): update ppstructurev3\_fast\_cpu benchmark results & +3 / --0 \\
+01/12 22:00 & \texttt{0086195} & \nolinkurl{main} & fix(ocr): keep layout accuracy while harvesting table text and inline formulas & +217 / --52 \\
+01/12 22:00 & \texttt{5cc0658} & \nolinkurl{feat/cpu-segmenter-ocr-speedup} & chore(ocr): update ppstructurev3\_fast\_cpu benchmark results & +3 / --0 \\
+01/12 22:00 & \texttt{200d424} & \nolinkurl{feat/cpu-segmenter-ocr-speedup} & fix(ocr): keep layout accuracy while harvesting table text and inline formulas & +217 / --52 \\
+\end{longtable}}
+\clearpage
+\section*{Section 7 --- Ngô Tấn Đạt}\addcontentsline{toc}{section}{Section 7}
+Student ID 23125054. 2 commits, 1 merge commits, +1,316 / --24 lines. The author name is shown after the message because several usernames are used.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+16/10 20:52 & \texttt{bbc7205} & \nolinkurl{main} & Merge pull request \#1 from callmelucian/tandat \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(diamondzone1)} & +0 / --0 \\
+16/10 20:52 & \texttt{4cbb1bb} & \nolinkurl{main} & add role in team\_contract \textcolor{SlateMuted}{(TanDat)} & +1 / --0 \\
+07/12 13:47 & \texttt{8c9c132} & \nolinkurl{main} & feat(lecture-outline): add CPU chapter generation and notebook integration \textcolor{SlateMuted}{(TanDat)} & +1315 / --24 \\
+\end{longtable}}
+\clearpage
+\section*{Section 8 --- AI agent (Claude Code) --- to be assigned}\addcontentsline{toc}{section}{Section 8}
+94 commits, 5 merge commits, +12,532 / --2,702 lines.
+{\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
+\toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endhead
+\bottomrule\endlastfoot
+20/11 10:33 & \texttt{c65e865} & \nolinkurl{main} & test(embedder): skip torch-dependent SigLIP2 tests when torch is absent & +4 / --1 \\
+20/11 10:35 & \texttt{5bbace5} & \nolinkurl{main} & fix(retrieval): gate out-of-domain queries on content-word matches & +386 / --34 \\
+20/11 10:37 & \texttt{ea45bc3} & \nolinkurl{main} & fix(verifier): reject out-of-domain hits in mock and Gemini verifiers & +241 / --88 \\
+20/11 10:38 & \texttt{9dc05a4} & \nolinkurl{main} & fix(indexing): detect stale 384-d indices and add re-embedding path & +335 / --13 \\
+20/11 10:39 & \texttt{e49bf8e} & \nolinkurl{main} & fix(frontend): only remove a deleted video after the backend confirms & +5 / --2 \\
+20/11 10:39 & \texttt{e4a0ec9} & \nolinkurl{main} & fix(frontend): show real search errors instead of mock results & +60 / --21 \\
+20/11 10:40 & \texttt{3718469} & \nolinkurl{main} & docs(ai-usage): add week 07 AI usage entry & +3 / --0 \\
+20/11 10:40 & \texttt{ca6d99b} & \nolinkurl{main} & feat(retrieval): boost segments whose OCR contains quoted on-screen text & +75 / --3 \\
+21/11 04:20 & \texttt{36422b1} & \nolinkurl{main} & Preload the SigLIP2 embedder when the server starts & +96 / --0 \\
+21/11 04:20 & \texttt{3bcc4a3} & \nolinkurl{main} & Fix concurrent ingestion: serialize the shared PP-StructureV3 model & +176 / --0 \\
+21/11 04:22 & \texttt{9f763f4} & \nolinkurl{main} & Pause a busy Gemini model for BUSY\_COOLDOWN\_S after 503/504 & +51 / --3 \\
+21/11 04:22 & \texttt{c13af50} & \nolinkurl{main} & Stop ingestion cleanly when its video is deleted mid-run & +196 / --1 \\
+21/11 04:23 & \texttt{54351fb} & \nolinkurl{main} & Reuse OCR/figure results for repeated slides & +159 / --4 \\
+21/11 04:25 & \texttt{b61db9b} & \nolinkurl{main} & Add search evaluation script and a draft query set & +351 / --0 \\
+25/11 16:43 & \texttt{22147f2} & \nolinkurl{main} & fix(search): search all checked videos via target.type "videos" (H1) & +102 / --27 \\
+25/11 16:44 & \texttt{ac79a3e} & \nolinkurl{main} & perf(ingestion): one PP-StructureV3 inference per keyframe (H2) & +52 / --54 \\
+25/11 16:45 & \texttt{d6e2045} & \nolinkurl{main} & fix(ingestion): silent slides keep an empty ASR transcript (H3) & +53 / --2 \\
+25/11 16:46 & \texttt{4483377} & \nolinkurl{main} & fix(ui): truthful upload/indexing state, tracked job pollers, progress (H5) & +304 / --121 \\
+25/11 16:47 & \texttt{bb8e374} & \nolinkurl{main} & fix(ui): preview lists all slide segments; search opens on Matched Moments (H6) & +129 / --118 \\
+25/11 16:48 & \texttt{ba173d9} & \nolinkurl{main} & refactor(api): remove /reprocess and basic/deep PreprocessingMode (H4) & +24 / --110 \\
+25/11 16:50 & \texttt{43b508e} & \nolinkurl{main} & fix(search): real OCR/ASR attribution; enforce temporal, drop visual\_attrs (H7) & +277 / --42 \\
+25/11 16:52 & \texttt{e1a9a4e} & \nolinkurl{main} & fix(storage): store media paths relative to their storage dirs (M1) & +209 / --19 \\
+25/11 16:53 & \texttt{7edae7a} & \nolinkurl{main} & fix(media): 416 for unsatisfiable ranges, suffix ranges, keyframe confinement (M3) & +85 / --11 \\
+25/11 16:53 & \texttt{272a286} & \nolinkurl{main} & fix(upload): validate format and size, stream to disk off the event loop (M2) & +90 / --7 \\
+25/11 16:54 & \texttt{c2c7b33} & \nolinkurl{main} & refactor(search): async route awaits the orchestrator directly (M6) & +27 / --33 \\
+25/11 16:56 & \texttt{8d00c52} & \nolinkurl{main} & fix(db): deleting a corpus no longer deletes its videos (M5) & +26 / --1 \\
+25/11 16:56 & \texttt{7e29eab} & \nolinkurl{main} & fix(ui): load every page of the video list (M4) & +14 / --3 \\
+25/11 16:56 & \texttt{299455a} & \nolinkurl{main} & fix(config): env-configurable CORS, gated metadata import, aligned defaults (M7) & +140 / --17 \\
+25/11 16:57 & \texttt{4b3b3a5} & \nolinkurl{main} & fix(ui): stop silently rescaling playback to mismatched timelines (L4) & +19 / --5 \\
+25/11 16:57 & \texttt{ea8d244} & \nolinkurl{main} & chore(ui): enable strict TypeScript (L3) & +0 / --0 \\
+25/11 16:57 & \texttt{5dddd8d} & \nolinkurl{main} & chore(deps): drop unused openai-whisper and easyocr (L2) & +1 / --3 \\
+25/11 16:57 & \texttt{3dab9e2} & \nolinkurl{main} & chore(ui): remove unused ChatStream, chat types/data and video.js (L1) & +2 / --282 \\
+25/11 16:58 & \texttt{e47877a} & \nolinkurl{main} & docs: rewrite AGENT.md for the Python/React stack; README setup (L4) & +124 / --94 \\
+25/11 17:00 & \texttt{f2d2f10} & \nolinkurl{main} & docs: align frontend, keyframe and architecture docs with the code & +171 / --237 \\
+25/11 17:01 & \texttt{b1e510c} & \nolinkurl{main} & docs(api): document reindex, metadata endpoints, multi-video target, limits & +177 / --107 \\
+25/11 17:02 & \texttt{b64962a} & \nolinkurl{main} & docs(docker): data/cache volumes, GPU reservation and env overrides & +43 / --7 \\
+25/11 17:05 & \texttt{2bbab3b} & \nolinkurl{main} & docs(config): list every env var the code reads; relative links & +40 / --18 \\
+25/11 17:05 & \texttt{ef8469f} & \nolinkurl{main} & docs(pipeline): fix model drift and document the real retrieval behaviour & +154 / --123 \\
+27/11 11:51 & \texttt{925eb2b} & \nolinkurl{main} & docs(plans): user management and preprocessing efficiency plan & +387 / --0 \\
+27/11 11:56 & \texttt{d77d149} & \nolinkurl{main} & fix(videos): run the pipeline for reprocess requests & +23 / --2 \\
+27/11 11:56 & \texttt{29052cd} & \nolinkurl{main} & fix(media): serve keyframes from the segment's stored keyframe path & +70 / --4 \\
+27/11 11:58 & \texttt{e323ed7} & \nolinkurl{main} & docs(plans): add progressive stage-by-stage indexing design & +124 / --1 \\
+27/11 12:55 & \texttt{430f7d8} & \nolinkurl{main} & feat(index): publish search indices as atomic versions & +162 / --20 \\
+27/11 12:55 & \texttt{d33989b} & \nolinkurl{main} & refactor(embedder): add fuse\_components to combine separately encoded vectors & +50 / --4 \\
+27/11 13:00 & \texttt{a04dc0a} & \nolinkurl{main} & feat(pipeline): index videos stage by stage, searchable after each stage & +561 / --210 \\
+27/11 13:00 & \texttt{5a05ce8} & \nolinkurl{main} & feat(jobs): add per-stage progress model and tracker & +264 / --0 \\
+27/11 13:02 & \texttt{384f556} & \nolinkurl{main} & feat(jobs): stream job progress as Server-Sent Events & +66 / --2 \\
+27/11 13:02 & \texttt{79a2e53} & \nolinkurl{main} & feat(jobs): expose per-stage progress and index state in the API & +208 / --6 \\
+27/11 13:06 & \texttt{1a5062d} & \nolinkurl{main} & feat(search): search videos that are still being indexed & +492 / --24 \\
+27/11 13:11 & \texttt{b1dda8a} & \nolinkurl{main} & docs(api): document progressive indexing, stage progress and the SSE stream & +63 / --0 \\
+27/11 13:11 & \texttt{d7028c7} & \nolinkurl{main} & feat(frontend): live per-stage indexing progress and search on partial indexes & +505 / --91 \\
+27/11 13:24 & \texttt{9a0c999} & \nolinkurl{main} & feat(hardware): let users choose a hardware effort level per job & +520 / --29 \\
+27/11 13:26 & \texttt{ebf8b58} & \nolinkurl{main} & docs(hardware): document effort levels and their settings & +31 / --0 \\
+27/11 13:26 & \texttt{3944ba7} & \nolinkurl{main} & feat(frontend): choose the hardware effort level for uploads & +179 / --2 \\
+28/11 05:37 & \texttt{dff39ff} & \nolinkurl{main} & Merge feature/preprocessing-efficiency into initial-system line \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+28/11 05:39 & \texttt{0e570a1} & \nolinkurl{main} & feat(corpora): persist folder rename, delete, merge and video moves & +514 / --68 \\
+28/11 05:42 & \texttt{21d3346} & \nolinkurl{main} & feat(settings): replace placeholder settings with real ones & +500 / --157 \\
+28/11 05:44 & \texttt{7771866} & \nolinkurl{main} & chore(docker): run on CPU by default, GPU through an override file & +33 / --14 \\
+28/11 05:44 & \texttt{09df77d} & \nolinkurl{main} & feat(frontend): reprocess or rebuild the index of a lecture from the sidebar & +361 / --14 \\
+28/11 05:54 & \texttt{1e2b243} & \nolinkurl{main} & feat(pipeline): integrate the team chart\_processor into the figure stage & +608 / --17 \\
+28/11 05:56 & \texttt{57481cc} & \nolinkurl{main} & fix(ui): compact sidebar storage footer; document the chart processor setup & +15 / --3 \\
+30/11 01:17 & \texttt{3389b52} & \nolinkurl{main} & fix(videos): schedule the pipeline when a video is reprocessed & +16 / --2 \\
+30/11 01:17 & \texttt{c244b39} & \nolinkurl{main} & fix(media): serve keyframes from the segment's stored keyframe\_path & +85 / --18 \\
+30/11 01:19 & \texttt{141dc78} & \nolinkurl{main} & fix(pipeline): mark the video failed when its ingestion fails & +115 / --5 \\
+30/11 01:20 & \texttt{ca748a2} & \nolinkurl{main} & fix(media): follow HTTP range rules when streaming video & +86 / --12 \\
+30/11 01:21 & \texttt{c0deb7b} & \nolinkurl{main} & fix(pipeline): leave a silent slide's transcript empty & +41 / --2 \\
+30/11 01:21 & \texttt{3571bd9} & \nolinkurl{main} & fix(search): match intent cue words as whole words, quotes as double quotes & +98 / --26 \\
+30/11 01:22 & \texttt{84c88b6} & \nolinkurl{main} & fix(metadata): rebuild the search index properly on import & +129 / --19 \\
+30/11 01:25 & \texttt{6578af1} & \nolinkurl{main} & fix(deps): put the app's startup imports in requirements-base.txt & +7 / --6 \\
+30/11 01:25 & \texttt{c1b44d2} & \nolinkurl{main} & fix(frontend): let large uploads finish and show failed uploads as failed & +14 / --4 \\
+30/11 01:28 & \texttt{a2cf8d5} & \nolinkurl{main} & docs: record the two audit issues that need a team decision & +55 / --0 \\
+30/11 01:28 & \texttt{18bf1cb} & \nolinkurl{main} & fix(chart\_processor): fail instead of returning sample chart data & +93 / --4 \\
+30/11 01:30 & \texttt{d54680e} & \nolinkurl{main} & fix(pipeline): resolve videos left "processing" by earlier failures & +32 / --2 \\
+30/11 07:51 & \texttt{f9df801} & \nolinkurl{main} & Merge ccr-f17d76f2-8s4miw into the audit-fix branch \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+30/11 08:59 & \texttt{2a86604} & \nolinkurl{main} & docs(audit): add follow-up code audit with prioritised findings & +213 / --0 \\
+30/11 09:09 & \texttt{bae6564} & \nolinkurl{main} & fix(pipeline): queue ingestion jobs and give them their own thread pool & +230 / --9 \\
+30/11 09:12 & \texttt{3f7bfbd} & \nolinkurl{main} & fix(videos): run reindex off the event loop and refuse it during a job & +152 / --10 \\
+30/11 09:14 & \texttt{4dea8af} & \nolinkurl{main} & perf(search): load each video's index once and reuse it across searches & +122 / --7 \\
+30/11 09:16 & \texttt{70dc205} & \nolinkurl{main} & fix(pipeline): give each ingestion run its own keyframe folder & +115 / --8 \\
+30/11 09:17 & \texttt{98e6f1a} & \nolinkurl{main} & fix(metadata): keep chart\_processor's figure text in metadata and exports & +73 / --16 \\
+30/11 09:18 & \texttt{ce56a5b} & \nolinkurl{main} & fix(verifier): stop the mock verifier from describing images it never saw & +27 / --10 \\
+30/11 09:19 & \texttt{1190631} & \nolinkurl{main} & fix(verifier): give the keyframe bonus only when the keyframe file exists & +14 / --2 \\
+30/11 09:20 & \texttt{fb1d207} & \nolinkurl{main} & fix(media): serve the video stream route from the threadpool & +14 / --1 \\
+30/11 09:20 & \texttt{9d3b761} & \nolinkurl{main} & fix(videos): refuse undecodable uploads when a real segmenter runs & +115 / --2 \\
+30/11 09:21 & \texttt{4c24202} & \nolinkurl{main} & chore(docker): publish the API on localhost only, pin uv, keep one worker & +14 / --3 \\
+30/11 09:21 & \texttt{d26a2d0} & \nolinkurl{main} & chore(docker): keep backend/data out of the backend image & +3 / --0 \\
+30/11 09:22 & \texttt{5c200ac} & \nolinkurl{main} & fix(frontend): load every lecture, not only the first 100 & +13 / --5 \\
+30/11 09:22 & \texttt{5166537} & \nolinkurl{main} & fix(frontend): release the upload probe's blob URL when metadata fails & +6 / --0 \\
+30/11 09:22 & \texttt{3f76304} & \nolinkurl{main} & fix(frontend): let a failed upload be removed from the sidebar & +22 / --7 \\
+30/11 09:22 & \texttt{9616d7d} & \nolinkurl{main} & fix(frontend): show a lecture's slides when it is opened & +23 / --13 \\
+30/11 09:23 & \texttt{ac7f788} & \nolinkurl{main} & fix(frontend): keep browser connections free while many lectures index & +38 / --8 \\
+30/11 09:25 & \texttt{56870f3} & \nolinkurl{main} & docs(audit): record which follow-up audit findings are fixed & +30 / --0 \\
+30/11 09:25 & \texttt{7e63a00} & \nolinkurl{main} & fix(frontend): say on the login page that sign-in is a demo & +16 / --0 \\
+10/12 15:54 & \texttt{a30aef8} & \nolinkurl{main} & Merge feat/hf-local-reranker into main \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+10/12 15:54 & \texttt{50dab77} & \nolinkurl{main} & Merge Chart/Graph-Processor into main \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+10/12 15:55 & \texttt{8ef914f} & \nolinkurl{main} & Merge extra-features-lecture-online into main \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
+10/12 15:57 & \texttt{c812388} & \nolinkurl{main} & perf(ocr): reuse OCR for a slide shown again later, not only the previous one & +36 / --15 \\
+11/12 10:02 & \texttt{6499f0c} & \nolinkurl{main} & docs(report): sync final report with the final presentation slides & +348 / --207 \\
+11/12 10:55 & \texttt{0e4008e} & \nolinkurl{main} & docs(report): regenerate Word version of the final report from the synced LaTeX source & +0 / --0 \\
+\end{longtable}}
+\end{document}
