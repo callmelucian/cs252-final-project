@@ -29,6 +29,47 @@ apiClient.interceptors.response.use(
   }
 );
 
+export interface BackendOutlineMoment {
+  time: number;
+  text: string;
+  source: 'slide' | 'speech';
+  segment_id: string | null;
+  end_time: number | null;
+}
+
+export interface BackendOutlineChapter {
+  title: string;
+  start: number;
+  end: number;
+  moments: BackendOutlineMoment[];
+}
+
+export interface BackendOutlineState {
+  status: 'idle' | 'waiting' | 'queued' | 'running' | 'ready' | 'unavailable' | 'failed';
+  progress: number;
+  message: string;
+  sources: ('slide' | 'speech')[];
+  chapters: BackendOutlineChapter[];
+  version: number;
+}
+
+export const lectureOutlineApi = {
+  async read(videoId: string, signal: AbortSignal): Promise<BackendOutlineState> {
+    const response = await apiClient.get<BackendOutlineState>(`/videos/${encodeURIComponent(videoId)}/outline`, { signal });
+    return response.data;
+  },
+
+  async start(videoId: string, signal: AbortSignal): Promise<BackendOutlineState> {
+    const response = await apiClient.post<BackendOutlineState>(`/videos/${encodeURIComponent(videoId)}/outline`, undefined, { signal });
+    return response.data;
+  },
+
+  async save(videoId: string, version: number, chapters: Pick<BackendOutlineChapter, 'title' | 'start'>[]): Promise<BackendOutlineState> {
+    const response = await apiClient.patch<BackendOutlineState>(`/videos/${encodeURIComponent(videoId)}/outline`, { version, chapters });
+    return response.data;
+  },
+};
+
 export interface BackendCorpusItem {
   corpus_id: string;
   name: string;

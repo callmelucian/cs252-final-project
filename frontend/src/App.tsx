@@ -28,6 +28,8 @@ import { ReprocessModal } from './components/ReprocessModal';
 import { NotebooksDrawer } from './components/NotebooksDrawer';
 import { StudyNoteModal } from './components/StudyNoteModal';
 import { authService } from './services/auth';
+import { AddToNotebookMenu } from './components/AddToNotebookMenu';
+import { LectureOutline, OutlineToggle } from './components/lecture-outline/LectureOutline';
 import {
   notebookApi,
   registerUnauthorizedHandler,
@@ -40,6 +42,7 @@ import {
   type BackendJobStatusResponse,
   type BackendNotebook,
   type BackendNotebookItem,
+  type BackendOutlineMoment,
   type BackendStudyNote,
   type BackendSegmentSummary,
   type BackendSystemInfo,
@@ -47,6 +50,8 @@ import {
 } from './services/api';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1';
+type MomentToSave = Pick<SearchHitItem,
+  'videoId' | 'videoTitle' | 'segmentId' | 'timestamp' | 'endTimestamp' | 'reason' | 'evidence'>;
 
 function describeApiError(err: unknown): string {
   const anyErr = err as {
@@ -238,6 +243,8 @@ export const App: React.FC = () => {
   }, []);
 
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('input');
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outlineTarget, setOutlineTarget] = useState<{ videoId: string; focusTime?: number }>({ videoId: '' });
   const [folders, setFolders] = useState<CorpusFolder[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>(USE_MOCK ? INITIAL_VIDEOS : []);
   const [selectedVideo, setSelectedVideo] = useState<VideoItem | null>(
@@ -671,7 +678,7 @@ export const App: React.FC = () => {
   }, [videos, folders]);
 
   // Video List Callbacks
-  const handleSelectVideo = async (video: VideoItem) => {
+  const handleSelectVideo = async (video: VideoItem, startAt = 0) => {
     if (video.status === 'processing' && !video.searchable) {
       showToast(`"${video.title}" is still being indexed. Preview will be available once its first index is ready.`);
       return;
@@ -708,7 +715,7 @@ export const App: React.FC = () => {
 
     setSelectedVideo(targetVideo);
     setMatchedEntries(null);
-    setInitialSeekSeconds(0);
+    setInitialSeekSeconds(startAt);
     setActiveScreen('preview');
     showToast(`Opening preview: ${targetVideo.title}`);
   };
@@ -1360,7 +1367,9 @@ export const App: React.FC = () => {
   };
 
   // Notebook Callbacks
-  const addHitToNotebook = async (hit: SearchHitItem, notebook: { id: string; name: string }) => {
+  const addMomentToNotebook = async (
+    hit: MomentToSave, notebook: { id: string; name: string }, sourceQuery: string | null,
+  ) => {
     const key = momentKey(hit.videoId, hit.segmentId, hit.timestamp);
     try {
       await notebookApi.addItem(notebook.id, {
@@ -1368,7 +1377,7 @@ export const App: React.FC = () => {
         segment_id: hit.segmentId || undefined,
         timestamp: hit.timestamp,
         end_timestamp: Math.max(hit.endTimestamp || hit.timestamp, hit.timestamp),
-        query: searchQuery || undefined,
+        query: sourceQuery || undefined,
         reason: hit.reason || undefined,
         slide_snippet: hit.evidence?.slideSnippet || undefined,
         speech_snippet: hit.evidence?.speechSnippet || undefined,
@@ -1388,10 +1397,10 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleAddToNotebook = async (hit: SearchHitItem, notebookId: string) => {
+  const handleAddToNotebook = async (hit: MomentToSave, notebookId: string, sourceQuery: string | null = searchQuery) => {
     if (!requireAuth('save moments to notebooks')) return;
     const nb = notebooks.find((n) => n.id === notebookId);
-    if (nb) await addHitToNotebook(hit, nb);
+    if (nb) await addMomentToNotebook(hit, nb, sourceQuery);
   };
 
   const handleCreateNotebook = async (name: string): Promise<NotebookSummary | null> => {
@@ -1406,10 +1415,31 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleCreateNotebookAndAdd = async (hit: SearchHitItem, name: string) => {
+  const handleCreateNotebookAndAdd = async (hit: MomentToSave, name: string, sourceQuery: string | null = searchQuery) => {
     if (!requireAuth('save moments to notebooks')) return;
     const created = await handleCreateNotebook(name);
-    if (created) await addHitToNotebook(hit, created);
+    if (created) await addMomentToNotebook(hit, created, sourceQuery);
+  };
+
+  const renderOutlineNotebookMenu = (video: VideoItem) => (moment: BackendOutlineMoment, chapterTitle: string) => {
+    if (!currentUser) return null;
+    const hit: MomentToSave = {
+      videoId: video.id,
+      videoTitle: video.title,
+      segmentId: moment.segment_id ?? '',
+      timestamp: moment.time,
+      endTimestamp: moment.end_time ?? moment.time,
+      reason: chapterTitle,
+      evidence: moment.source === 'slide' ? { slideSnippet: moment.text } : { speechSnippet: moment.text },
+    };
+    return (
+      <AddToNotebookMenu
+        notebooks={notebooks}
+        savedIn={savedMoments.get(momentKey(hit.videoId, hit.segmentId, hit.timestamp)) ?? new Set<string>()}
+        onAdd={(notebookId) => handleAddToNotebook(hit, notebookId, null)}
+        onCreateAndAdd={(name) => handleCreateNotebookAndAdd(hit, name, null)}
+      />
+    );
   };
 
   const handleRenameNotebook = async (notebookId: string, name: string) => {
@@ -1598,6 +1628,21 @@ export const App: React.FC = () => {
     );
   }
 
+  const outlineVideos = USE_MOCK ? [] : videos.filter(isServerVideo);
+  const outlineVideo = outlineVideos.find((video) => video.id === outlineTarget.videoId);
+  const openOutline = (hit?: SearchHitItem) => {
+    if (hit) {
+      setOutlineTarget({ videoId: hit.videoId, focusTime: hit.timestamp });
+    } else {
+      const selected = outlineVideos.filter((video) => video.selected);
+      const current = outlineVideos.find((video) => video.id === selectedVideo?.id);
+      const target = outlineVideo ?? current ?? (selected.length === 1 ? selected[0] : undefined)
+        ?? (outlineVideos.length === 1 ? outlineVideos[0] : undefined);
+      setOutlineTarget({ videoId: target?.id ?? '' });
+    }
+    setOutlineOpen(true);
+  };
+
   return (
     <>
       {toastMessage && <div className="toast-notice">{toastMessage}</div>}
@@ -1679,7 +1724,28 @@ export const App: React.FC = () => {
               savedMoments={savedMoments}
               onAddToNotebook={handleAddToNotebook}
               onCreateNotebookAndAdd={handleCreateNotebookAndAdd}
+              outlineButton={outlineVideos.length > 0 && (
+                <OutlineToggle open={outlineOpen} onClick={() => outlineOpen ? setOutlineOpen(false) : openOutline()} />
+              )}
+              onReviewChapter={outlineVideos.length > 0 ? openOutline : undefined}
             />
+            {outlineOpen && (
+              <LectureOutline
+                videos={outlineVideos}
+                videoId={outlineVideo?.id ?? ''}
+                focusTime={outlineTarget.focusTime}
+                canEdit={Boolean(currentUser)}
+                onSelectVideo={(videoId) => setOutlineTarget({ videoId })}
+                onClose={() => setOutlineOpen(false)}
+                onToast={showToast}
+                onJump={(seconds) => {
+                  if (!outlineVideo) return;
+                  setOutlineOpen(false);
+                  void handleSelectVideo(outlineVideo, seconds);
+                }}
+                renderSaveMoment={outlineVideo ? renderOutlineNotebookMenu(outlineVideo) : undefined}
+              />
+            )}
           </div>
 
           <UploadVideoModal
@@ -1775,6 +1841,9 @@ export const App: React.FC = () => {
           video={selectedVideo}
           matchedEntries={matchedEntries}
           initialSeekSeconds={initialSeekSeconds}
+          canOpenOutline={!USE_MOCK && isServerVideo(selectedVideo)}
+          canEditOutline={Boolean(currentUser)}
+          renderOutlineNotebookMenu={renderOutlineNotebookMenu(selectedVideo)}
           onBack={() => setActiveScreen('input')}
           onToast={showToast}
         />

@@ -27,6 +27,23 @@ cd backend && uvicorn main:app --reload --port 8000
 cd frontend && npm ci && npm run dev                     # http://localhost:5173, proxies /api to :8000
 ```
 
+## Review a lecture
+
+- Select **Lecture outline** from Search or Video Preview. **Review chapter** on a
+  search result opens the chapter around that timestamp.
+- The outline starts when opened for a video and shows progress in its panel.
+  You can continue searching while the outline is built. It uses saved OCR text
+  and timed ASR on CPU in the existing backend environment.
+- Jump to a chapter or key moment from the outline. Signed-in users can adjust
+  chapter titles and start times, merge chapters, and use **Add to notebook** to
+  save selected moments in an existing or new notebook.
+
+The outline needs no extra packages, model weights, or API keys. An already
+processed video with usable OCR or ASR can be reviewed without uploading it again.
+For newly processed lectures on CPU, set `ASR_DEVICE=cpu` and `OCR_DEVICE=cpu` in
+`backend/.env`. The **AI model → None** setting also keeps the separate Notebook
+study-note feature offline.
+
 ## Run with Docker Compose
 
 ```bash
