@@ -39,11 +39,11 @@ F-10 & Media thumbnails returned 404 after pipeline refactor. & Disk filenames c
 \toprule
 \textbf{Risk / Threat} & \textbf{Severity} & \textbf{Exposure Vector} & \textbf{Active Control \& Residual Risk} \\
 \midrule
-Prompt Injection (Slide/Query) & Medium & Adversarial text on slides or prompts sent to Gemini verifier. & Verifier parses strict JSON Pydantic schema (\texttt{\_GeminiBatchVerdict}); prompts never reach SQL/shell. \\
+Prompt Injection (Slide/Query) & Medium & Adversarial text on slides or prompts sent to the AI verifier (Gemini or Claude). & Both verifiers parse a strict JSON Pydantic schema (\texttt{\_GeminiBatchVerdict}), so text can only yield a verdict, never a command; prompts never reach SQL/shell. \\
 Oversized Upload / Disk DoS & Medium & Malicious 10\,GB+ upload exhausting container disk. & Extension whitelist + Nginx \texttt{1G} cap + FastAPI size enforcement; no multi-user quota yet. \\
 Path Traversal in Media API & High & Crafted video/segment IDs escaping storage dirs. & \texttt{app/core/paths.py} confines resolved paths inside \texttt{UPLOADS\_DIR}/\texttt{KEYFRAMES\_DIR}. \\
 API Key / Secret Leakage & High & Committing \texttt{GEMINI\_API\_KEY} to shared repository. & \texttt{.env} gitignored; only empty placeholders in \texttt{.env.example}; ADR policy enforced. \\
-Local Data Privacy & Low & Sending lecture screenshots to cloud VLM. & Core ingestion/search runs 100\% locally; cloud VLM is toggleable (\texttt{enable\_vlm\_verification}). \\
+Local Data Privacy & Low & Sending lecture screenshots to a cloud AI model. & Core ingestion/search runs 100\% locally; only the AI double-check leaves the computer, and it can be turned off (\texttt{enable\_vlm\_verification}). \\
 \bottomrule
 \end{tabularx}
 \end{table}
