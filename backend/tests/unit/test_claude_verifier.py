@@ -75,7 +75,7 @@ def test_provider_choice():
 
 def test_system_info_lists_providers(client):
     options = {o["id"]: o for o in client.get("/api/v1/system/info").json()["ai_providers"]}
-    assert set(options) == {"gemini", "claude", "none"}
+    assert set(options) == {"gemini", "claude", "hf_local", "none"}
     assert options["none"]["available"] and not options["claude"]["available"]
 
 

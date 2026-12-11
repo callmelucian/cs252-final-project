@@ -131,7 +131,7 @@ export interface UserProfile {
 }
 
 /** Per-browser search preferences (Settings modal). The upload effort level is stored separately. */
-export type AIProvider = 'gemini' | 'claude' | 'none';
+export type AIProvider = 'gemini' | 'claude' | 'hf_local' | 'none';
 
 export interface PipelinePreferences {
   /** Send ranked candidates to the AI verifier (Gemini, or the local text check without a key). */

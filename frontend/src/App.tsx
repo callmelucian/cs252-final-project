@@ -1493,7 +1493,9 @@ export const App: React.FC = () => {
       notebook.hasNote &&
       !window.confirm(
         `Replace the study note of "${notebook.name}"?` +
-          (pipelinePreferences.aiProvider === 'none' ? '' : ' This sends one request to the AI model.')
+          (pipelinePreferences.aiProvider === 'none' || pipelinePreferences.aiProvider === 'hf_local'
+            ? ''
+            : ' This sends one request to the AI model.')
       )
     ) {
       return;

@@ -1,0 +1,28 @@
+{
+  "_review_status": "DRAFT, labelled from the ingested OCR/ASR text and timestamps of two videos, needs one human check against the videos. 'kind' is not used by the script: 'keyword' = the query shares words with the slide, 'paraphrase' = it does not, 'ood' = the video does not cover it (should return nothing).",
+  "_videos": {
+    "aircAruvnKk": "3Blue1Brown, 'But what is a neural network?' (19 min)",
+    "dEh_Zk9d0sE": "Microbiology, Chapter 1 - Introduction to Microbiology (9 min, from the LPM dataset)"
+  },
+  "queries": [
+    {"kind": "keyword", "query": "what is a neuron", "video_title": "aircAruvnKk", "gold_start": 163.5, "gold_end": 185.5},
+    {"kind": "paraphrase", "query": "how many inputs does the first layer take from the image", "video_title": "aircAruvnKk", "gold_start": 185.5, "gold_end": 226.0},
+    {"kind": "keyword", "query": "why two hidden layers with 16 neurons each", "video_title": "aircAruvnKk", "gold_start": 254.0, "gold_end": 273.0},
+    {"kind": "paraphrase", "query": "squishing the weighted sum into the range between zero and one", "video_title": "aircAruvnKk", "gold_start": 614.5, "gold_end": 695.5},
+    {"kind": "paraphrase", "query": "making a neuron only light up when the sum is bigger than ten", "video_title": "aircAruvnKk", "gold_start": 649.5, "gold_end": 714.0},
+    {"kind": "keyword", "query": "how many weights and biases does the network have", "video_title": "aircAruvnKk", "gold_start": 695.5, "gold_end": 762.0},
+    {"kind": "paraphrase", "query": "writing a whole layer compactly with a matrix and a vector", "video_title": "aircAruvnKk", "gold_start": 806.5, "gold_end": 917.5},
+    {"kind": "keyword", "query": "why modern networks use ReLU instead of sigmoid", "video_title": "aircAruvnKk", "gold_start": 1035.5, "gold_end": 1119.9},
+    {"kind": "paraphrase", "query": "hidden neurons that detect little edges and loops of a digit", "video_title": "aircAruvnKk", "gold_start": 349.0, "gold_end": 470.5},
+    {"kind": "paraphrase", "query": "understanding speech by combining sounds into syllables and words", "video_title": "aircAruvnKk", "gold_start": 481.0, "gold_end": 501.5},
+    {"kind": "keyword", "query": "convolutional neural network for image recognition", "video_title": "aircAruvnKk", "gold_start": 125.0, "gold_end": 135.5},
+    {"kind": "paraphrase", "query": "how the network learns its parameters from examples", "video_title": "aircAruvnKk", "gold_start": 973.0, "gold_end": 987.5},
+    {"kind": "keyword", "query": "definition of microbiology", "video_title": "dEh_Zk9d0sE", "gold_start": 14.0, "gold_end": 226.0},
+    {"kind": "paraphrase", "query": "fields such as medicine, public health and agriculture that study microbes", "video_title": "dEh_Zk9d0sE", "gold_start": 226.0, "gold_end": 336.5},
+    {"kind": "keyword", "query": "major types of microorganisms like bacteria, fungi and viruses", "video_title": "dEh_Zk9d0sE", "gold_start": 447.0, "gold_end": 524.5},
+    {"kind": "paraphrase", "query": "are most germs actually bad for us", "video_title": "dEh_Zk9d0sE", "gold_start": 120.0, "gold_end": 336.5},
+    {"kind": "ood", "query": "attention mechanism in transformer language models", "video_title": "aircAruvnKk", "gold_start": null, "gold_end": null},
+    {"kind": "ood", "query": "photosynthesis in plant cells", "video_title": "aircAruvnKk", "gold_start": null, "gold_end": null},
+    {"kind": "ood", "query": "enzymes that copy DNA during replication", "video_title": "dEh_Zk9d0sE", "gold_start": null, "gold_end": null}
+  ]
+}

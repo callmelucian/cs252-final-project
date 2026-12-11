@@ -140,6 +140,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const aiProviders = systemInfo?.ai_providers ?? [
     { id: 'gemini' as const, label: 'Gemini', available: true },
     { id: 'claude' as const, label: 'Claude Haiku', available: true },
+    { id: 'hf_local' as const, label: 'Local (Hugging Face)', available: true },
     { id: 'none' as const, label: 'None', available: true },
   ];
   const selectedProvider = systemInfo?.ai_providers?.find((p) => p.id === draft.aiProvider);
@@ -395,6 +396,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span className="settings-option-desc">
                     {draft.aiProvider === 'none'
                       ? 'No cloud model: text check for search, plain outline for study notes'
+                      : draft.aiProvider === 'hf_local' && !selectedProvider?.unavailable_reason
+                      ? `Free model on this server (${selectedProvider?.model ?? 'Hugging Face cross-encoder'}): reads each result's slide text and speech, nothing leaves the server; plain outline for study notes`
                       : selectedProvider?.unavailable_reason
                       ? `${selectedProvider.unavailable_reason}: this model cannot be used yet`
                       : selectedProvider?.model
