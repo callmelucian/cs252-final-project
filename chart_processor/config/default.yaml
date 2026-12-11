@@ -1,18 +1,22 @@
 # Default Configuration for Chart Processor
 
 hardware:
-  gpu_cap: 0.70                      # Hard cap at 70% VRAM (2,867 MB on 4GB RTX 2050)
-  device: "cuda"                     # "cuda", "cpu", or "auto"
+  gpu_cap: 0.70                      # Hard cap at 70% VRAM if GPU mode is explicitly requested
+  device: "cpu"                      # Project requirement: CPU-only execution ("cpu", "cuda", or "auto")
   quantization: "4bit"               # "4bit", "8bit", or "fp16"
-  offload_curator_to_cpu: true       # Run person detection on CPU to conserve VRAM
+  offload_curator_to_cpu: true       # Run person detection on CPU
 
 models:
-  extractor_model: "qwen2-vl"        # "qwen2-vl", "smol-vlm", "deplot", or "hybrid-paddle"
-  detector_model: "yolo"             # "yolo" (DocLayNet) or "picodet"
+  extractor_model: "native-ocr"      # "native-ocr", "winocr", "onnxtr", "smol-vlm", "deplot", or "qwen2-vl"
+  detector_model: "two-stage"        # "two-stage", "pp-doclayout", "doclaynet", or "yolo"
   person_detector: "yolov8n"         # "yolov8n" or "none"
+  verify_segments: false             # Optional SigLIP-2 verifier disabled per project path
 
 sampling:
-  sample_fps: 1.0                    # Frame extraction rate
+  sample_fps: 0.5                    # Frame extraction rate (0.5 FPS = every 2.0 seconds)
+  sample_interval_sec: 2.0           # Seconds between sampled frames
+  scene_diff_mad: 0.008              # Scene-change gate grayscale MAD threshold
+  scene_diff_pixels: 0.015           # Scene-change gate changed-pixel fraction threshold
   curator_method: "auto"             # "auto", "temporal-median", "occlusion-score", "last-frame"
   curator_window: 7                  # Number of frames evaluated per segment
 
@@ -25,11 +29,11 @@ thresholds:
   det_iou: 0.45                      # NMS IoU threshold
   target_classes:
     - "chart"
-    - "diagram"
     - "table"
-    - "flowchart"
 
 paths:
-  output_dir: "./output"
+  output_dir: "output"                 # Resolved relative to chart_processor package root
   save_crops: true
+  debug: false                       # Enable visual debug dumps (yes/no frames, markdown reports)
+  debug_dir: null                    # Optional custom directory for debug artifacts
   log_level: "INFO"

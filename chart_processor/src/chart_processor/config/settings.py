@@ -11,19 +11,23 @@ from pydantic import BaseModel, Field
 
 class HardwareConfig(BaseModel):
     gpu_cap: float = Field(default=0.70, ge=0.10, le=0.95)
-    device: str = Field(default="cuda")
+    device: str = Field(default="cpu")
     quantization: str = Field(default="4bit")
     offload_curator_to_cpu: bool = Field(default=True)
 
 
 class ModelsConfig(BaseModel):
-    extractor_model: str = Field(default="qwen2-vl")
-    detector_model: str = Field(default="yolo")
+    extractor_model: str = Field(default="native-ocr")
+    detector_model: str = Field(default="two-stage")
     person_detector: str = Field(default="yolov8n")
+    verify_segments: bool = Field(default=False)
 
 
 class SamplingConfig(BaseModel):
-    sample_fps: float = Field(default=1.0, gt=0.0)
+    sample_fps: float = Field(default=0.5, gt=0.0)
+    sample_interval_sec: float = Field(default=2.0, gt=0.0)
+    scene_diff_mad: float = Field(default=0.008, ge=0.0)
+    scene_diff_pixels: float = Field(default=0.015, ge=0.0)
     curator_method: str = Field(default="auto")
     curator_window: int = Field(default=7, ge=1)
 
@@ -36,13 +40,36 @@ class ResolutionConfig(BaseModel):
 class ThresholdsConfig(BaseModel):
     det_conf: float = Field(default=0.45, ge=0.0, le=1.0)
     det_iou: float = Field(default=0.45, ge=0.0, le=1.0)
-    target_classes: List[str] = Field(default_factory=lambda: ["chart", "diagram", "table", "flowchart"])
+    target_classes: List[str] = Field(default_factory=lambda: ["chart", "table"])
+
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[3]
 
 
 class PathsConfig(BaseModel):
-    output_dir: str = Field(default="./output")
+    output_dir: str = Field(default="output")
     save_crops: bool = Field(default=True)
+    debug: bool = Field(default=False)
+    debug_dir: Optional[str] = Field(default=None)
     log_level: str = Field(default="INFO")
+
+    def get_resolved_output_dir(self) -> Path:
+        """Resolve output_dir relative to chart_processor package root if not absolute."""
+        out = Path(self.output_dir)
+        if out.is_absolute():
+            return out
+        # Normalize relative path so it always resolves inside PACKAGE_ROOT
+        if str(out).startswith("chart_processor"):
+            parts = out.parts[1:]
+            return PACKAGE_ROOT.joinpath(*parts) if parts else PACKAGE_ROOT
+        return PACKAGE_ROOT / out
+
+    def get_resolved_debug_dir(self) -> Path:
+        """Resolve debug_dir (defaults to <output_dir>/debug)."""
+        if self.debug_dir:
+            d = Path(self.debug_dir)
+            return d if d.is_absolute() else (PACKAGE_ROOT / d)
+        return self.get_resolved_output_dir() / "debug"
 
 
 class PipelineSettings(BaseModel):

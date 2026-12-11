@@ -24,6 +24,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+native = [
+    "rapidocr-onnxruntime>=1.3.0",
+    "onnxtr>=0.10.0",
+    "winocr>=0.0.15; sys_platform == 'win32'",
+]
 quant = [
     "bitsandbytes>=0.43.0",
 ]

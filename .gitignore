@@ -115,5 +115,11 @@ Thumbs.db
 # chart_processor local test data & outputs
 Test_Sample/
 output/
+**/output/
 # YOLO weights auto-downloaded by ultralytics into the working directory
 yolov8n.pt
+# Local benchmark media (ASR / chart benchmarks)
+*.mp4
+*.wav
+*.vtt
+*.srt
