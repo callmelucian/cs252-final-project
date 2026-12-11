@@ -465,22 +465,22 @@
                                   Find slide changes/0/26/1/black!30,
                                   Slide pictures/26/33/2/accent!70,
                                   Read slide text/33/100/3/accent!25} {
-      \fill[\c] (\a,-\r) rectangle (\b,-\r-0.7);
-      \node[anchor=east,font=\scriptsize] at (-1,-\r-0.35) {\lbl};
+      \fill[\c] (\a,-1.4*\r) rectangle (\b,-1.4*\r-0.64);
+      \node[anchor=east,font=\scriptsize] at (-1,-1.4*\r-0.32) {\lbl};
     }
-    \foreach \x in {33,66,100} \draw[accent,thick,dashed] (\x,0.4) -- (\x,-4.7);
+    \foreach \x in {33,66,100} \draw[accent,thick,dashed] (\x,0.35) -- (\x,-5.10);
     % solid: must finish first (slides -> pictures -> slide text); dashed: words need slides
-    \draw[dep] (25,-1.7) -- (25,-2.0);
-    \draw[dep] (32,-2.7) -- (32,-3.0);
-    \draw[dep,dashed] (20,-1.0) -- (20,-0.85) -- (62,-0.85) -- (62,-0.72);
-    \draw[muted] (0,-3.95) -- (100,-3.95);
-    \foreach \x in {0,25,50,75,100} \node[font=\tiny,color=muted] at (\x,-4.4) {\x\%};
-    \node[font=\tiny,color=muted,anchor=east] at (-1,-4.4) {indexing time (avg.\ of 5 lectures)};
-    \node[font=\scriptsize\bfseries,color=accent,anchor=north east] at (-1,-4.8) {searchable from here:};
+    \draw[dep] (26,-1.72) -| (28.2,-2.80);
+    \draw[dep] (33,-3.12) -| (35.5,-4.20);
+    \draw[dep,dashed] (26,-1.40) -- (26,-1.12) -- (65.4,-1.12) -- (65.4,-0.64);
+    \draw[muted] (0,-5.10) -- (100,-5.10);
+    \foreach \x in {0,25,50,75,100} \node[font=\tiny,color=muted] at (\x,-5.55) {\x\%};
+    \node[font=\tiny,color=muted,anchor=east] at (-1,-5.55) {indexing time (avg.\ of 5 lectures)};
+    \node[font=\scriptsize\bfseries,color=accent,anchor=north east] at (-1,-5.95) {searchable from here:};
     \foreach \x/\lbl/\ex in {33/{by picture}/{``Blue callout box summarizing key ideas''},
                              66/{+ by speech}/{``Explains reason to use hashing''},
                              100/{+ by slide text}/{``Formula for the Dirac equation''}}
-      \node[font=\scriptsize\bfseries,color=accent,anchor=north east,align=right] at (\x,-4.75)
+      \node[font=\scriptsize\bfseries,color=accent,anchor=north east,align=right] at (\x,-5.90)
         {\lbl\\[-0.2em]{\tiny\mdseries\color{ink}\ex}};
   \end{tikzpicture}
   \par\vspace{0.1em}
@@ -962,7 +962,7 @@
     \node[src] (sv) {Slide vector\\(meaning search)};
     \node[src,below=of sv] (bm) {Keyword index (BM25)};
     \node[vec,text width=4.4cm,anchor=west] (score) at ($(sv.east)!0.5!(bm.east)+(1.6,0)$)
-      {score = keywords + 2 $\times$ meaning\\$\times$1.25 if the quoted phrase is on the slide};
+      {score = keywords + 2 $\times$ meaning\\($\times$1.25 if the quoted phrase is on the slide)};
     \draw[arr] (sv.east) -- (score.west); \draw[arr] (bm.east) -- (score.west);
   \end{tikzpicture}
   \par\vspace{1.0em}
