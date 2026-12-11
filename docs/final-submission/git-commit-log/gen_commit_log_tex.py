@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_commit_log import MEMBERS, TASKS, collect, git, stats  # noqa: E402
+from gen_commit_log import MEMBERS, TASKS, collect, duplicates, git, stats  # noqa: E402
 
 # Roles as printed on the report's cover page.
 ROLES = {
@@ -173,11 +173,12 @@ def main():
              r"\todo{Team: assign them to the member who ran each session.}")
     for sid, name, _ in MEMBERS:
         nm = [c for c in groups[sid] if not c["merge"]]
-        dup = len(nm) - len({c["subject"] for c in nm})
-        if dup:
-            T.append(f"\\item \\textbf{{{tex(name)}:}} {dup} of {len(nm)} commits repeat an earlier commit message "
-                     r"(the same change re-applied on another branch, e.g.\ after a rebase or cherry-pick). "
-                     r"They are separate commits in git, but the work is counted twice.")
+        pairs = duplicates(groups[sid])
+        if pairs:
+            T.append(f"\\item \\textbf{{{tex(name)}:}} {len(pairs)} of {len(nm)} commits contain exactly the same change "
+                     r"as an earlier commit (same \texttt{git patch-id}: committed again on another branch, e.g.\ after a rebase "
+                     r"or cherry-pick). The work is counted twice: "
+                     + ", ".join(f"\\texttt{{{b['hash']}}} = \\texttt{{{a['hash']}}}" for a, b in pairs) + ".")
     for sid, name, _ in MEMBERS:
         n, m, a, d = stats(groups[sid])
         if n and a / n > 1000:

@@ -48,7 +48,7 @@
 \begin{ctbox}[NavyPrimary]{Source \& Counting Rules}\small
 \begin{tabularx}{\linewidth}{@{}l Y@{}}
 \textbf{Repository:} & \url{https://github.com/callmelucian/cs252-final-project} \\
-\textbf{Snapshot:} & 11 December 2026, 22:56; \texttt{main} at \texttt{83187c3}; 319 commits on 13 branches \\
+\textbf{Snapshot:} & 11 December 2026, 23:16; \texttt{main} at \texttt{0d154e5}; 320 commits on 13 branches \\
 \end{tabularx}
 \vspace{3pt}\textbf{Counting rules}
 \begin{itemize}
@@ -85,12 +85,12 @@
 \toprule
 \textbf{ID} & \textbf{Full name} & \textbf{Git username(s)} & \textbf{Commits} & \textbf{Merges} & \textbf{Lines +/--} & \textbf{Share of commits} & \textbf{Contrib. \%} \\
 \midrule
-25125027 & Nguyễn Tấn Minh & \texttt{callmelucian} & 56 & 26 & +24,548 / --7,407 & 30.9\,\% & \todo{TBD} \\
-25125084 & Trần Gia Huy & \texttt{FubuGold} & 59 & 7 & +22,753 / --4,065 & 32.6\,\% & \todo{TBD} \\
-25125050 & Bùi Đỗ Thiên Ân & \texttt{GasmaskChan}, \texttt{Gasmask-Chan}, \texttt{An Thien Bui-Do} & 25 & 4 & +7,960 / --3,003 & 13.8\,\% & \todo{TBD} \\
-25125014 & Nguyễn Đức Huy & \texttt{SpheraXX} & 18 & 1 & +4,409 / --177 & 9.9\,\% & \todo{TBD} \\
+25125027 & Nguyễn Tấn Minh & \texttt{callmelucian} & 56 & 26 & +24,548 / --7,407 & 30.8\,\% & \todo{TBD} \\
+25125084 & Trần Gia Huy & \texttt{FubuGold} & 59 & 7 & +22,753 / --4,065 & 32.4\,\% & \todo{TBD} \\
+25125050 & Bùi Đỗ Thiên Ân & \texttt{GasmaskChan}, \texttt{Gasmask-Chan}, \texttt{An Thien Bui-Do} & 25 & 4 & +7,960 / --3,003 & 13.7\,\% & \todo{TBD} \\
+25125014 & Nguyễn Đức Huy & \texttt{SpheraXX} & 19 & 1 & +5,775 / --177 & 10.4\,\% & \todo{TBD} \\
 25125048 & Lý Trần Thái & \texttt{LyTranThai}, \texttt{Lý Trần Thái} & 8 & 0 & +15,435 / --539 & 4.4\,\% & \todo{TBD} \\
-25125056 & Trần Đăng Khoa & \texttt{trankhoa8581} & 13 & 0 & +3,495 / --412 & 7.2\,\% & \todo{TBD} \\
+25125056 & Trần Đăng Khoa & \texttt{trankhoa8581} & 13 & 0 & +3,495 / --412 & 7.1\,\% & \todo{TBD} \\
 23125054 & Ngô Tấn Đạt & \texttt{TanDat}, \texttt{diamondzone1} & 2 & 1 & +1,316 / --24 & 1.1\,\% & \todo{TBD} \\
 \midrule
 --- & \textit{AI agent (Claude Code)} & \texttt{Claude} & 94 & 5 & +12,532 / --2,702 & --- & \todo{assign} \\
@@ -98,9 +98,8 @@
 \subsection*{0.2 \quad Reasoning}
 \begin{itemize}
 \item \textbf{AI-agent commits:} 94 commits are authored by \texttt{Claude} (Claude Code sessions). Git does not record which member ran each session, so they are counted apart. \todo{Team: assign them to the member who ran each session.}
-\item \textbf{Nguyễn Tấn Minh:} 3 of 56 commits repeat an earlier commit message (the same change re-applied on another branch, e.g.\ after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
-\item \textbf{Trần Gia Huy:} 1 of 59 commits repeat an earlier commit message (the same change re-applied on another branch, e.g.\ after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
-\item \textbf{Trần Đăng Khoa:} 5 of 13 commits repeat an earlier commit message (the same change re-applied on another branch, e.g.\ after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
+\item \textbf{Trần Gia Huy:} 1 of 59 commits contain exactly the same change as an earlier commit (same \texttt{git patch-id}: committed again on another branch, e.g.\ after a rebase or cherry-pick). The work is counted twice: \texttt{8e35b11} = \texttt{593a5f2}.
+\item \textbf{Trần Đăng Khoa:} 5 of 13 commits contain exactly the same change as an earlier commit (same \texttt{git patch-id}: committed again on another branch, e.g.\ after a rebase or cherry-pick). The work is counted twice: \texttt{dd54d40} = \texttt{3da7d46}, \texttt{cc4d36d} = \texttt{31f0955}, \texttt{bbcb2fd} = \texttt{5a7d670}, \texttt{5cc0658} = \texttt{1633783}, \texttt{200d424} = \texttt{0086195}.
 \item \textbf{Lý Trần Thái:} few commits (8) but large ones (+15,435 lines, about 1,929 per commit): work was committed in large batches.
 \item \textbf{Non-code work} (surveys, failure-case collection, slide annotation, slide design, QA testing) does not appear in commit counts. \todo{Team: add per member.}
 \item \textbf{Deleted branches:} commits on branches deleted from GitHub and never merged are not counted. \todo{Team: list them if any.}
@@ -325,7 +324,7 @@ Student ID 25125050. 25 commits, 4 merge commits, +7,960 / --3,003 lines. The au
 \end{longtable}}
 \clearpage
 \section*{Section 4 --- Nguyễn Đức Huy}\addcontentsline{toc}{section}{Section 4}
-Student ID 25125014. 18 commits, 1 merge commits, +4,409 / --177 lines.
+Student ID 25125014. 19 commits, 1 merge commits, +5,775 / --177 lines.
 {\footnotesize\renewcommand{\arraystretch}{1.12}
 \begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
 \toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
@@ -350,6 +349,7 @@ Student ID 25125014. 18 commits, 1 merge commits, +4,409 / --177 lines.
 04/12 23:32 & \texttt{f9ac08f} & \nolinkurl{main} & feat(verifier): add a local Hugging Face cross-encoder verifier & +311 / --0 \\
 04/12 23:33 & \texttt{5e5be04} & \nolinkurl{main} & feat(eval): compare verifiers with --ai-provider and add labelled queries & +12 / --4 \\
 11/12 22:06 & \texttt{ae7db85} & \nolinkurl{main} & docs(ai-usage): add Duc Huy's AI usage folder (summary, weekly logs, demo video slot) & +140 / --0 \\
+11/12 23:06 & \texttt{0d154e5} & \nolinkurl{main} & docs(submission): add draft Git Commit Log (summary, per-member logs, generator scripts) & +1366 / --0 \\
 \end{longtable}}
 \clearpage
 \section*{Section 5 --- Lý Trần Thái}\addcontentsline{toc}{section}{Section 5}

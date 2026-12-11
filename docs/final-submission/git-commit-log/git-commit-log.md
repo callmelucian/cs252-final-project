@@ -1,6 +1,6 @@
 # Git Commit Log — CS252 Group 05
 
-Generated 2026-12-11 22:56 from the GitHub repository `callmelucian/cs252-final-project`.
+Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-project`.
 
 **Branches scanned (13):**
 
@@ -29,12 +29,12 @@ Generated 2026-12-11 22:56 from the GitHub repository `callmelucian/cs252-final-
 
 | # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Contribution % | Video demo |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian` | 56 | 26 | +24,548 / −7,407 | **[TBD]** (30.9 % of commits) | **[link]** |
-| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 59 | 7 | +22,753 / −4,065 | **[TBD]** (32.6 % of commits) | **[link]** |
-| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | **[TBD]** (13.8 % of commits) | **[link]** |
-| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 18 | 1 | +4,409 / −177 | **[TBD]** (9.9 % of commits) | **[link]** |
+| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian` | 56 | 26 | +24,548 / −7,407 | **[TBD]** (30.8 % of commits) | **[link]** |
+| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 59 | 7 | +22,753 / −4,065 | **[TBD]** (32.4 % of commits) | **[link]** |
+| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | **[TBD]** (13.7 % of commits) | **[link]** |
+| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 19 | 1 | +5,775 / −177 | **[TBD]** (10.4 % of commits) | **[link]** |
 | 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 8 | 0 | +15,435 / −539 | **[TBD]** (4.4 % of commits) | **[link]** |
-| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 13 | 0 | +3,495 / −412 | **[TBD]** (7.2 % of commits) | **[link]** |
+| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 13 | 0 | +3,495 / −412 | **[TBD]** (7.1 % of commits) | **[link]** |
 | 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 2 | 1 | +1,316 / −24 | **[TBD]** (1.1 % of commits) | **[link]** |
 | — | — | *AI agent (Claude Code), to be assigned* | `Claude` | 94 | 5 | +12,532 / −2,702 | — | — |
 
@@ -43,9 +43,8 @@ Generated 2026-12-11 22:56 from the GitHub repository `callmelucian/cs252-final-
 ### Reasoning (when % differs from the commit count)
 
 - **AI-agent commits:** 94 commits are authored by `Claude` (Claude Code sessions). Git does not record which member ran each session, so they are counted apart. **[Team: assign them to the member who ran each session.]**
-- **Nguyễn Tấn Minh:** 3 of 56 commits repeat an earlier commit message (the same change re-applied on another branch, e.g. after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
-- **Trần Gia Huy:** 1 of 59 commits repeat an earlier commit message (the same change re-applied on another branch, e.g. after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
-- **Trần Đăng Khoa:** 5 of 13 commits repeat an earlier commit message (the same change re-applied on another branch, e.g. after a rebase or cherry-pick). They are separate commits in git, but the work is counted twice.
+- **Trần Gia Huy:** 1 of 59 commits contain exactly the same change as an earlier commit (same `git patch-id`: the change was committed again on another branch, e.g. after a rebase or cherry-pick). The work is counted twice: `8e35b11` = `593a5f2`.
+- **Trần Đăng Khoa:** 5 of 13 commits contain exactly the same change as an earlier commit (same `git patch-id`: the change was committed again on another branch, e.g. after a rebase or cherry-pick). The work is counted twice: `dd54d40` = `3da7d46`, `cc4d36d` = `31f0955`, `bbcb2fd` = `5a7d670`, `5cc0658` = `1633783`, `200d424` = `0086195`.
 - **Lý Trần Thái:** few commits (8) but large ones (+15,435 lines, about 1,929 per commit): work was committed in large batches.
 - **Non-code work** (surveys, failure-case collection, slide annotation, slide design, QA testing) does not appear in commit counts. **[Team: add per member.]**
 - **Deleted branches:** commits on branches that were deleted from GitHub and never merged are not counted. **[Team: list them if any.]**
@@ -260,7 +259,7 @@ Generated 2026-12-11 22:56 from the GitHub repository `callmelucian/cs252-final-
 
 ## Section 4 — Nguyễn Đức Huy
 
-18 commits, 1 merges, +4,409 / −177 lines.
+19 commits, 1 merges, +5,775 / −177 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -283,6 +282,7 @@ Generated 2026-12-11 22:56 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-04 23:32 | `f9ac08f` | `main` | SpheraXX | feat(verifier): add a local Hugging Face cross-encoder verifier | +311 / −0 |
 | 2026-12-04 23:33 | `5e5be04` | `main` | SpheraXX | feat(eval): compare verifiers with --ai-provider and add labelled queries | +12 / −4 |
 | 2026-12-11 22:06 | `ae7db85` | `main` | SpheraXX | docs(ai-usage): add Duc Huy's AI usage folder (summary, weekly logs, demo video slot) | +140 / −0 |
+| 2026-12-11 23:06 | `0d154e5` | `main` | SpheraXX | docs(submission): add draft Git Commit Log (summary, per-member logs, generator scripts) | +1366 / −0 |
 
 ## Section 5 — Lý Trần Thái
 

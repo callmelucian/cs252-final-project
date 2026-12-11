@@ -64,7 +64,7 @@ def collect(repo):
             parts = line.split("\t")
             if len(parts) == 3 and parts[0] != "-" and not parts[2].lower().endswith(SKIP_EXT):
                 added += int(parts[0]); deleted += int(parts[1])
-        commits.append(dict(hash=short, author=author, date=date, merge=len(parents.split()) > 1,
+        commits.append(dict(hash=short, full=full, author=author, date=date, merge=len(parents.split()) > 1,
                             branch=source.replace("refs/remotes/", "").replace("origin/HEAD", "main").replace("origin/", ""), subject=subject,
                             added=added, deleted=deleted))
 
@@ -85,7 +85,29 @@ def collect(repo):
             unknown[c["author"]] += 1
 
     branches = sorted(b.strip().replace("origin/", "") for b in git(repo, "branch", "-r").splitlines() if "HEAD" not in b)
+    # Same patch-id = identical change committed again (rebase / cherry-pick), not just a similar message.
+    log = subprocess.run(["git", "-C", str(repo), "log", "--remotes=origin", "--no-merges", "-p", "--no-textconv", "--no-ext-diff", "--format=commit %H"],
+                         capture_output=True, check=True).stdout
+    pid = subprocess.run(["git", "-C", str(repo), "patch-id", "--stable"], input=log,
+                         capture_output=True, check=True).stdout.decode()
+    patch = {}
+    for line in pid.splitlines():
+        p_id, h = line.split()
+        patch[h] = p_id
+    for c in commits:
+        c["patch"] = patch.get(c["full"], c["full"])
     return commits, groups, unknown, branches
+
+
+def duplicates(lst):
+    """Return [(kept, repeat), ...] for non-merge commits whose change is identical to an earlier one."""
+    seen, pairs = {}, []
+    for c in sorted((c for c in lst if not c["merge"]), key=lambda c: c["date"]):
+        if c["patch"] in seen:
+            pairs.append((seen[c["patch"]], c))
+        else:
+            seen[c["patch"]] = c
+    return pairs
 
 
 def main():
@@ -126,11 +148,11 @@ def main():
              "Git does not record which member ran each session, so they are counted apart. **[Team: assign them to the member who ran each session.]**")
     for sid, name, _ in MEMBERS:
         nm = [c for c in groups[sid] if not c["merge"]]
-        dup = len(nm) - len({c["subject"] for c in nm})
-        if dup:
-            L.append(f"- **{name}:** {dup} of {len(nm)} commits repeat an earlier commit message "
-                     "(the same change re-applied on another branch, e.g. after a rebase or cherry-pick). "
-                     "They are separate commits in git, but the work is counted twice.")
+        pairs = duplicates(groups[sid])
+        if pairs:
+            L.append(f"- **{name}:** {len(pairs)} of {len(nm)} commits contain exactly the same change as an earlier commit "
+                     "(same `git patch-id`: the change was committed again on another branch, e.g. after a rebase or cherry-pick). "
+                     "The work is counted twice: " + ", ".join(f"`{b['hash']}` = `{a['hash']}`" for a, b in pairs) + ".")
     for sid, name, _ in MEMBERS:
         n, m, a, d = stats(groups[sid])
         if n and a / n > 1000:
