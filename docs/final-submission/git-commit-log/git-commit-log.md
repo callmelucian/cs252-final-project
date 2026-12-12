@@ -1,10 +1,11 @@
 # Git Commit Log — CS252 Group 05
 
-Generated 2026-12-12 11:45 from the GitHub repository `callmelucian/cs252-final-project`.
+Generated 2026-12-12 14:18 from the GitHub repository `callmelucian/cs252-final-project`.
 
-**Branches scanned (1):**
+**Branches scanned (2):**
 
-1. `main`
+1. `final-submission-items`
+2. `main`
 
 **Counting rules:**
 
@@ -17,25 +18,25 @@ Generated 2026-12-12 11:45 from the GitHub repository `callmelucian/cs252-final-
 
 | # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Video demo |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian`, `Claude` (Claude Code) | 151 (56 own + 95 Claude Code) | 35 | +37,153 / −10,109 | 53.7 % | **25 %** | **[link]** |
-| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 60 | 7 | +22,960 / −4,065 | 21.4 % | **27 %** | **[link]** |
-| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | 8.9 % | **13 %** | https://youtu.be/isJYgm5Ij1k |
-| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 20 | 1 | +5,830 / −209 | 7.1 % | **11 %** | **[link]** |
+| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian`, `Claude` (Claude Code) | 153 (58 own + 95 Claude Code) | 35 | +39,979 / −10,630 | 53.9 % | **25 %** | https://youtu.be/PWYte0NFE5k |
+| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 60 | 7 | +22,960 / −4,065 | 21.1 % | **27 %** | https://youtu.be/2sMBQ8-661o |
+| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | 8.8 % | **13 %** | https://youtu.be/isJYgm5Ij1k |
+| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 20 | 1 | +5,830 / −209 | 7.0 % | **11 %** | https://youtu.be/3OCgkqHsfko |
 | 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 9 | 0 | +15,690 / −539 | 3.2 % | **11 %** | **[link]** |
-| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 13 | 0 | +3,495 / −412 | 4.6 % | **8 %** | **[link]** |
-| 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 3 | 1 | +1,374 / −24 | 1.1 % | **5 %** | **[link]** |
-| | | **Total** | | **281** | | | **100 %** | **100 %** | |
+| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 14 | 1 | +3,597 / −412 | 4.9 % | **8 %** | https://youtu.be/Iq9fwuRbXI4 |
+| 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 3 | 1 | +1,374 / −24 | 1.1 % | **5 %** | https://youtu.be/YwnoakKW_vM |
+| | | **Total** | | **284** | | | **100 %** | **100 %** | |
 
 **Contribution %** was agreed by the team (total 100 %). *Share of commits* is shown only for reference. Commits authored by `Claude` were made by Claude Code sessions run by Nguyễn Tấn Minh and count for Tấn Minh; Tấn Minh's *Lines* include them.
 
 ### Reasoning (where % and commit count differ)
 
-- **Nguyễn Tấn Minh: about 54 % of commits, 25 %.** 95 of Tấn Minh's 151 commits were made by Claude Code sessions Tấn Minh ran (code audits and fixes done by an AI agent and reviewed by Tấn Minh; logged in Tấn Minh's AI usage file, weeks 06–09), and the 35 merge commits (counted separately) are integration work. Many of the other commits are documents and slides. The share is set below Gia Huy's because Gia Huy designed and built most of the system these fixes apply to.
+- **Nguyễn Tấn Minh: about 54 % of commits, 25 %.** 95 of Tấn Minh's commits were made by Claude Code sessions Tấn Minh ran (code audits and fixes done by an AI agent and reviewed by Tấn Minh; logged in Tấn Minh's AI usage file, weeks 06–09), and the merge commits (counted separately) are integration work. Many of the other commits are documents and slides. The share is set below Gia Huy's because Gia Huy designed and built most of the system these fixes apply to.
 - **Trần Gia Huy: about 21 % of commits, 27 % (highest).** System architect: designed and built the backend, the 10-stage pipeline, storage and search, SigLIP 2, Docker, authentication, and most tests. Most of the running system is Gia Huy's work. 1 of the 60 commits repeats an earlier one (same `git patch-id`: `8e35b11` = `593a5f2`).
 - **Bùi Đỗ Thiên Ân: about 9 % of commits, 13 %.** The Figma design work happened outside Git, and the frontend commits are large and grouped (+7,960 lines).
 - **Nguyễn Đức Huy: about 7 % of commits, 11 %.** Segmentation threshold study (F1 0.91), OCR/segmenter profiling, the Local Hugging Face verifier, the final-slide review and speaking script, and the commit-log generator. The Week 04–05 work was on the `ndhuy` branch, which was deleted and later restored and merged.
 - **Lý Trần Thái: about 3 % of commits, 11 %.** Few commits but large ones (+15,690 lines, about 1,743 per commit): two whole modules (the `lecture_stt` ASR package with its benchmarks, and the chart processor) were built on separate branches and committed in batches. The research and handover reports for both are also Trần Thái's work.
-- **Trần Đăng Khoa: about 5 % of commits, 8 %.** 5 of the 13 commits repeat an earlier commit (same `git patch-id`: `dd54d40` = `3da7d46`, `cc4d36d` = `31f0955`, `bbcb2fd` = `5a7d670`, `5cc0658` = `1633783`, `200d424` = `0086195`), so 8 commits hold distinct work. Raised for work that is not in Git: collecting the video corpus and writing pilot and benchmark queries (Team B), plus the CPU OCR/segmenter speed-up.
+- **Trần Đăng Khoa: about 5 % of commits, 8 %.** 5 of Đăng Khoa's commits repeat an earlier commit (same `git patch-id`: `dd54d40` = `3da7d46`, `cc4d36d` = `31f0955`, `bbcb2fd` = `5a7d670`, `5cc0658` = `1633783`, `200d424` = `0086195`), so they count the same work twice. Raised for work that is not in Git: collecting the video corpus and writing pilot and benchmark queries (Team B), plus the CPU OCR/segmenter speed-up.
 - **Ngô Tấn Đạt: about 1 % of commits, 5 %.** The Lecture outline feature was committed as one commit (`8c9c132`). Raised for work that is not in Git: the Team B video corpus and queries, and pipeline checks on real videos (Tấn Đạt's AI usage log, weeks 08–10).
 - **Deleted branches:** every feature branch was merged into `main` before it was deleted on GitHub, so all commits are on `main` and counted. The `Branch` column therefore shows `main` for every commit.
 
@@ -46,12 +47,12 @@ Generated 2026-12-12 11:45 from the GitHub repository `callmelucian/cs252-final-
 - **Bùi Đỗ Thiên Ân:** Frontend: Figma UI, React + Vite, frontend–backend wiring, byte-range streaming, YouTube-style video preview, speed-drag UX, offline fallback, sidebar and storage quota; final slides fixes.
 - **Nguyễn Đức Huy:** H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator.
 - **Lý Trần Thái:** ASR research and benchmarks (faster-whisper vs PhoWhisper, English-only models, OCR-assisted ASR); `lecture_stt` CLI; chart processor; ASR and chart handover reports.
-- **Trần Đăng Khoa:** Video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.
+- **Trần Đăng Khoa:** Week 02 task distribution and report sections 4.2 and 5.2–5.3; video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.
 - **Ngô Tấn Đạt:** Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature.
 
 ## Section 1 — Nguyễn Tấn Minh
 
-151 commits, 35 merges, +37,153 / −10,109 lines.
+153 commits, 35 merges, +39,979 / −10,630 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -241,6 +242,8 @@ Generated 2026-12-12 11:45 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-12 03:16 | `610ee63` | `main` | Claude | Merge branch 'feat/cpu-segmenter-ocr-speedup' into main (history only) *(merge)* | +0 / −0 |
 | 2026-12-12 03:16 | `2cf16fb` | `main` | Claude | Merge branch 'ndhuy' into main *(merge)* | +0 / −0 |
 | 2026-12-12 03:16 | `9650104` | `main` | Claude | Merge branch 'ocr-segmenter-profiling' into main *(merge)* | +0 / −0 |
+| 2026-12-12 11:52 | `fcaa451` | `final-submission-items` | callmelucian | docs(ai-usage): rebuild combined AI usage log after wording fixes | +8 / −8 |
+| 2026-12-12 11:52 | `c469a4b` | `final-submission-items` | callmelucian | docs(submission): build Git commit log and AI usage log | +2818 / −513 |
 
 ## Section 2 — Trần Gia Huy
 
@@ -398,7 +401,7 @@ Generated 2026-12-12 11:45 from the GitHub repository `callmelucian/cs252-final-
 
 ## Section 6 — Trần Đăng Khoa
 
-13 commits, 0 merges, +3,495 / −412 lines.
+14 commits, 1 merges, +3,597 / −412 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -415,6 +418,8 @@ Generated 2026-12-12 11:45 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-01 22:00 | `0086195` | `main` | trankhoa8581 | fix(ocr): keep layout accuracy while harvesting table text and inline formulas | +217 / −52 |
 | 2026-12-01 22:00 | `5cc0658` | `main` | trankhoa8581 | chore(ocr): update ppstructurev3_fast_cpu benchmark results | +3 / −0 |
 | 2026-12-01 22:00 | `200d424` | `main` | trankhoa8581 | fix(ocr): keep layout accuracy while harvesting table text and inline formulas | +217 / −52 |
+| 2026-12-12 12:43 | `1cb200a` | `main` | trankhoa8581 | docs(ai-usage): add Dang Khoa AI usage folder, weekly logs, and demo link | +102 / −0 |
+| 2026-12-12 12:45 | `3b10229` | `main` | trankhoa8581 | Merge pull request #21 from callmelucian/docs/ai-usage-dang-khoa *(merge)* | +0 / −0 |
 
 ## Section 7 — Ngô Tấn Đạt
 

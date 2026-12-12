@@ -1,6 +1,6 @@
 # AI Usage Log — CS252 Group 05
 
-Compiled 2026-12-12 11:52 from the `ai-usage/` folder of `callmelucian/cs252-final-project`. Each member's logs are copied unchanged in Sections 1–7; only their headings are moved down so they fit under the section.
+Compiled 2026-12-12 14:15 from the `ai-usage/` folder of `callmelucian/cs252-final-project`. Each member's logs are copied unchanged in Sections 1–7; only their headings are moved down so they fit under the section.
 
 ## Section 0 — Summary
 
@@ -11,7 +11,7 @@ Compiled 2026-12-12 11:52 from the `ai-usage/` folder of `callmelucian/cs252-fin
 | 3 | Bùi Đỗ Thiên Ân (25125050) | Google Antigravity with Gemini 3.8 Flash and Gemini 4; Figma MCP tools inside Antigravity. | 5 Nov – 9 Dec 2026 | 95 |
 | 4 | Nguyễn Đức Huy (25125014) | Claude Code (Anthropic), Claude Opus 5.5 in the Claude desktop app. No other AI tool. | 4 Nov – 11 Dec 2026 | 23 |
 | 5 | Lý Trần Thái (25125048) | Google Antigravity with Gemini 2.5, Gemini 3.8 Flash and Gemini 4. | 10 Nov – 12 Dec 2026 | 93 |
-| 6 | Trần Đăng Khoa (25125056) | **[missing: no AI usage log submitted yet]** | — | — |
+| 6 | Trần Đăng Khoa (25125056) | Google Antigravity with Gemini 4 Hydrogen. No other AI tool. | 1 – 12 Dec 2026 | 10 |
 | 7 | Ngô Tấn Đạt (23125054) | OpenAI Codex (Codex desktop app, GPT-6 model family). | 1 – 7 Dec 2026 | 14 |
 
 *Logged entries* = entries in the member's weekly logs (one entry per prompt or session, as each member recorded them).
@@ -53,7 +53,10 @@ Compiled 2026-12-12 11:52 from the `ai-usage/` folder of `callmelucian/cs252-fin
 
 ### 0.6 Trần Đăng Khoa — Pipeline Segmentation & CPU OCR Developer
 
-**[Missing: no AI usage log has been submitted yet. Add `ai-usage/<Name>/` and rerun this script.]**
+- **Tools:** Google Antigravity with Gemini 4 Hydrogen. No other AI tool.
+- **Used for:** CPU speed-up of slide segmentation (`FastVisualSegmenter`, about 1,149 video-FPS) and OCR (PP-OCRv6 tiny, 1280 px downscale, incremental and global OCR reuse; about 3× faster at the same accuracy); recovering table text and inline formulas; CPU ingestion profiler and a 100-image OmniDocBench benchmark; final demo checklist and demo environment for Feature 3.
+- **Why AI:** To profile and diagnose a multi-stage OCR and segmentation pipeline on a CPU-only laptop quickly, and to run controlled comparisons of model settings with regression tests.
+- **Full log:** Section 6.
 
 ### 0.7 Ngô Tấn Đạt — Lecture Outline & Feature Developer
 
@@ -1035,7 +1038,83 @@ Throughout Weeks 05–10, I used **Antigravity IDE** (Google DeepMind — Gemini
 
 ## Section 6 — Trần Đăng Khoa (25125056)
 
-**[Missing: no AI usage log submitted yet.]**
+*Source: `ai-usage/Dang-Khoa/ai-usage-declaration.md`*
+
+### AI Usage Declaration — Trần Đăng Khoa (25125056)
+
+**Course:** CS252 — Prompt-Guided Navigation in Lecture Videos  
+**Member:** Trần Đăng Khoa (`25125056`, GitHub: `trankhoa8581`)  
+**Role:** Backend Developer (Ingestion Pipeline & CPU Performance Optimization)  
+**Repository:** `https://github.com/callmelucian/cs252-final-project`  
+**Demo Video (Feature #3):** https://youtu.be/Iq9fwuRbXI4  
+**Governance Policy:** `AGENT.md` (Section 2) & `docs/team-contract.md` ("Academic integrity and AI use")
+
+---
+
+#### 1. Summary
+
+| | |
+|---|---|
+| **AI tools and models** | **Antigravity IDE** (Google DeepMind): **Gemini 4 Hydrogen** (`gemini-4-hydrogen-high`), **2 sessions** (10 logged milestones), **1 – 12 December 2026** (Weeks 08 and 10). No other AI tool was used for the project. |
+| **Purposes** | 1. **CPU Segmenter & OCR Optimization (Week 08):** Auditing M1 Segmenter and M3 OCR bottlenecks and missing table-text retrieval; designing and implementing a 100% CPU-only speedup plan (`FastVisualSegmenter`, `PP-OCRv6_tiny` + `OCR_MAX_SIDE=1280`, incremental diff OCR, global OCR reuse, concurrency limit, CPU profiler); diagnosing and fixing accuracy regressions (`PP-DocLayout-S/-M` missed body text, empty table boxes, dropped inline formulas); benchmarking against 100 OmniDocBench images (`ppstructurev3_fast_cpu`) and real lecture video.<br>2. **Endterm Demo Audit & Recording Setup (Week 10):** Reviewing final demo requirements against the React/FastAPI codebase, preparing local Backend/Frontend/SQLite environments and synthetic test lectures for OCR/ASR and Feature #3 (Multimodal Prompt-Guided Search & Ranking), and validating end-to-end query flows before recording the demo video. |
+| **Reasons for using AI** | Rapidly profiling and diagnosing multi-stage ML ingestion bottlenecks (`PP-StructureV3`, `PySceneDetect`, `ffmpeg`/PyAV) on a CPU-only laptop; running controlled ablations (`RapidOCR` vs. `PP-OCRv6_tiny`, `PP-DocLayout-S/-M/-L`, `table_recognition` vs. `overall_ocr_res` harvesting) with regression tests; verifying UI–API–SQLite end-to-end demo checklists against the live codebase. |
+| **Human oversight & verification** | I set all engineering constraints (100% CPU-only execution, preserving or improving OCR accuracy while optimizing speed, prioritizing timestamp retrieval over strict HTML table layout), rejected intermediate fast configurations (`PP-DocLayout-S`/`M`) when benchmarks showed `BoW F1` drops (`84.1% -> 72.2%` on `video480`), verified real-video profiling (`my_lecture.mp4`), reviewed and approved atomic Git commits on `feat/cpu-segmenter-ocr-speedup`, and personally tested the live web UI and recorded the Feature #3 demo video in my own voice. |
+
+##### Other project contributions (non-Antigravity / earlier weeks)
+
+In addition to the Antigravity-assisted work in Weeks 08 and 10, my repository contributions include:
+- **Weeks 01–02:** Updating member roles in `docs/team-contract.md` (`1c3d18e`), authoring `docs/week-02/submission/task_distribution.md` (`8852a70`), and writing Sections 4.2 and 5.2–5.3 of the Week 02 topic-selection report.
+- **Week 04:** Prototyping an alternative dual-trigger segmenter (visual pHash diff + ASR pauses), ingestion pipeline scaffold, and ASR/OCR wrappers on branch `origin/tdkhoa` (documented in `docs/week06-mvp-presentation/context-brief.md`).
+
+---
+
+#### 2. Measured Results from Week 08 Optimization
+
+- **M1 Visual Segmenter (`FastVisualSegmenter`, `my_lecture.mp4`):** `1149.46` video-FPS (`6.03 s` for a 230.97 s video, `38.32x` realtime), up from `~2 FPS` / `61–74 s` baseline.
+- **M3 OCR (100-image OmniDocBench `clean` + `video480`, CPU 5 threads):**
+  - Speed (`p50`): `21.81 s -> 7.16 s` (`3.05x` faster on `clean`), `16.36 s -> 6.30 s` (`2.60x` faster on `video480`); `p95` halved (`30.16 s -> 14.70 s` on `video480`).
+  - Real lecture video (`my_lecture.mp4`, 7 slides): `p50 = 4.01 s/slide` (`0.261` slide-FPS, `p95 = 4.67 s`).
+  - Peak RAM: `2811 MB -> 2064 MB` (`~747 MB` / `26.6%` reduction).
+  - Accuracy: `BoW F1` preserved on `clean` (`85.6%`) and improved on `video480` (`84.1% -> 85.0%`); `CER` preserved (`0.24` / `0.23`); `Formula sim` `65.0%` vs. `65.5%` on `clean` and `58.8%` vs. `60.1%` on `video480`.
+- **Automated Tests:** `281 passed` in `pytest` after final OCR accuracy fixes.
+
+---
+
+#### 3. Log Inventory
+
+| Week | File | Dates | Entries | Tool / Model | Primary Focus |
+|---|---|---|---|---|---|
+| 08 | [week-08.md](week-08.md) | Dec 01, 2026 | 6 | Antigravity IDE (Gemini 4 Hydrogen) | CPU Segmenter & OCR optimization, accuracy recovery, 100-image benchmark & profiler |
+| 10 | [week-10.md](week-10.md) | Dec 10 – Dec 12, 2026 | 4 | Antigravity IDE (Gemini 4 Hydrogen) | Endterm demo audit, OCR/ASR & Feature #3 live setup and verification |
+| **Total** | **2 files** | **Dec 01 – Dec 12, 2026** | **10** | | |
+
+*Source: `ai-usage/Dang-Khoa/week-08.md`*
+
+### AI Usage Log: Week 08
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 18:45 on December 01, 2026, prompt: “Inspect M1 Segmenter and M3 OCR modules in the repo, diagnose why table text retrieval is incomplete and why speed is low, and propose improvements to reach >10 FPS (Segmenter) and >5 FPS (OCR)”, used to audit `backend/app/pipeline/ingestion/segmenter.py`, `ocr.py`, `figures.py`, `chart_figures.py`, `orchestrator.py`, and `src/ocr/benchmark/`; AI identified bottlenecks in full-res OpenCV/PySceneDetect decoding and `PP-StructureV3` defaults, missing `table_data` wiring, and `raw_res.json` schema mismatches, student confirmed the 100% CPU-only target and that flat table text suffices for timestamp search.
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 18:59 on December 01, 2026, prompt: “team chốt chạy hoàn toàn trên CPU, làm mọi cách để tăng tốc. Mục tiêu của project là trả timestamp mà prompt yêu cầu. Có lẽ không cần giữ chính xác cấu trúc table”, used to design a CPU-only speedup roadmap for `backend/app/pipeline/ingestion/segmenter.py`, `ocr.py`, and `orchestrator.py`; AI proposed a two-stage plan (1-pass `ffmpeg` low-res pipe + `4x4` grid diff + batch PyAV keyframe extraction for M1; `<=720p` resize, disabling heavy table/region submodels, global OCR reuse, concurrency limit, and lighter OCR models for M3), student approved starting with Stage 1.
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 19:09 on December 01, 2026, prompt: “1. Chạy qua docker chăng? Vì project đã có file docker 2. Hãy bắt đầu từ giai đoạn 1”, used to implement Stage 1 CPU optimizations in `backend/app/pipeline/ingestion/segmenter.py`, `ocr.py`, `orchestrator.py`, `routers/system.py`, `backend/scripts/profile_ingestion.py`, env templates, and unit tests; AI implemented `FastVisualSegmenter`, `OCR_MAX_SIDE=1280` resize, V3 JSON parsing, global OCR reuse, and concurrency controls, and verified `262 passed` (15 ML tests skipped) in `pytest`, student set up the local `.venv` and ran `profile_ingestion.py` on a real lecture video (`my_lecture.mp4`).
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 20:10 on December 01, 2026, prompt: “Implement Stage 2 CPU OCR optimizations (evaluate RapidOCR vs lightweight PP-OCRv6_tiny + PP-DocLayout-S, add incremental slide diff OCR, profile on real lecture video, and run full pytest suite)”, used to benchmark `rapidocr-onnxruntime` v1.4.4 vs. `PP-OCRv6_tiny` + `PP-DocLayout-S` and update `backend/app/pipeline/ingestion/ocr.py`, `segmenter.py`, `docs/pipeline-models-and-hyperparameters.md`, and unit tests; AI rejected `rapidocr-onnxruntime` after CPU tests showed slower inference (`2.95–5.33 s/image`) and merged words, implemented `PP-OCRv6_tiny` + incremental diff OCR (`279 passed` in `pytest`, `p50=1.04 s` on `my_lecture.mp4`), and created initial commits on `feat/cpu-segmenter-ocr-speedup` upon student approval, student then requested a full OmniDocBench comparison against the baseline.
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 21:14 on December 01, 2026, prompt: “hãy xuất file benchmark mới. So sánh với bản cũ”, used to run the 100-image OmniDocBench benchmark (`50 clean + 50 video480`) with `PP-DocLayout-M` + `PP-OCRv6_tiny` and video profiling (`backend/data/logs/profile_my_lecture.json`), regenerating `src/ocr/benchmark/results/report.md`, `per_image.csv`, and `ppstructurev3_fast_cpu/run_info.json`; AI executed the benchmark and reported an accuracy drop (`video480` BoW F1 `72.2%` vs. `84.1%` baseline, Formula sim `36.4%/40.3%`), student rejected trading away accuracy and required maintaining or improving baseline accuracy.
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 22:00 on December 01, 2026, prompt: “yêu cầu khi improvement là giữ hoặc tăng accuracy (giảm rất nhỏ có thể bỏ qua)”, used to diagnose and fix OCR accuracy regressions in `backend/app/pipeline/ingestion/ocr.py`, `backend/tests/unit/test_ocr_engine.py`, env docs, and regenerate `src/ocr/benchmark/results/report.md`, `per_image.csv`, `run_info.json`, and `profile_my_lecture.json`; AI traced drops to `PP-DocLayout-S/-M` skipping body-text blocks, disabled `table_recognition` emptying table boxes, and dropped inline `$...$` formulas, restored `PP-DocLayout_plus-L` as default, added zero-cost table text harvesting from `overall_ocr_res` and inline formula extraction, verified `281 passed` in `pytest`, re-ran the 100-image benchmark (`clean` BoW F1 `85.6%`, `video480` BoW F1 `85.0%` vs `84.1%`, `2.60x–3.05x` faster, peak RAM `2064 MB` vs `2811 MB`) and video profiler (`FastVisualSegmenter` `1149.46` video-FPS / `38.32x` realtime; OCR `4.01 s` p50 / `0.261` slide-FPS), student updated local `.env` (`OCR_LAYOUT_MODEL=PP-DocLayout_plus-L`), reviewed the comparison against initial baselines, and approved atomic commits `200d424` and `5cc0658` (`0086195` and `1633783` on `main`).
+
+*Source: `ai-usage/Dang-Khoa/week-10.md`*
+
+### AI Usage Log: Week 10
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 12:47 on December 10, 2026, prompt: “nhiệm vụ đầu tiên là quay video. Tôi cần làm gì?” and checklist verification against the codebase, used to review endterm demo video requirements and audit the team's feature checklist against `frontend/src/App.tsx`, `LoginPage.tsx`, `VideoPreview.tsx`, `SettingsModal.tsx`, `backend/app/services/auth_service.py`, and `docs/team-contract.md`; AI identified four mismatches between the draft checklist and live code (no Guest/`AuthGateModal`, no `Min Confidence` setting, `Extracted` badge behavior, and admin-only `Default Hardware Effort` / `User Management`), student verified the feature division with the group.
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 18:49 on December 10, 2026, prompt: “đã thay đổi lại, tôi sẽ quay phần mà tôi đã làm. Cụ thể, tôi đã làm và cải tiến OCR/ASR. Hãy lên kế hoạch record” and “hãy chuẩn bị mọi thứ cho tôi”, used to plan an end-to-end OCR/ASR recording workflow, start local Backend (`:8000`) and Frontend (`:5173`), generate synthetic test clips (`ocr_asr_demo_lecture.mp4`, `silent_no_audio_stream.mp4`, `invalid_file.txt` in gitignored `temp/demo-videos/`), and author `KICH_BAN_QUAY_OCR_ASR.md`; AI preloaded `SigLIP 2`, `faster-whisper`, and `PP-StructureV3` and verified end-to-end ingestion (`37.1 s` for 4 slides, silent slide producing empty `asr_transcript`, and `completed_with_errors` handling on the no-audio clip), student verified terminal log tailing (`backend/data/logs/backend.log`).
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 21:35 on December 10, 2026, prompt: “vừa đổi lại rồi, nhóm vẫn đi theo file chia feature như đã gửi. Biết 1, 4, 5, 6, 8 đã được chọn, giúp tôi chọn 1 feature dễ quay nhất” and “chọn feat 3”, used to compare remaining features (#2, #3, #7), select Feature #3 (Multimodal Prompt-Guided Search & Ranking), index two synthetic lecture videos (`CS252_Gradient_Descent`, `CS252_CNN_Charts`) into `backend/data/lecture_nav.db`, and author `KICH_BAN_QUAY_FEAT3.md`; AI tested four query categories (speech-anchored, quoted OCR, visual/figure-anchored, temporal constraint) plus out-of-domain rejection (`"quantum entanglement"` returning `0` results) and UI exception flows, student reviewed the script and prepared to record.
+
+– Antigravity. Gemini 4 Hydrogen, Google, Antigravity IDE, accessed 12:44 on December 11, 2026, prompt: “trang backend http://127.0.0.1:8000/ dùng làm gì khi mà không thay đổi bất kì thông tin nào? Và database ở đây là cái nào”, used to document the runtime architecture for end-to-end demo verification (and restart local `:8000`/`:5173` servers on December 11–12 after system restarts); AI inspected `backend/main.py`, `backend/app/routers/search.py`, and `backend/data/lecture_nav.db` to explain Vite proxy routing to `/api/v1/search` and the 9 SQLite tables (`segments`, `videos`, `corpora`, `jobs`, `job_stages`, etc.) alongside `backend/indices/` and `backend/keyframes/`, student verified the live app flow and personally recorded and uploaded the Feature #3 demo video (https://youtu.be/Iq9fwuRbXI4).
 
 
 ---

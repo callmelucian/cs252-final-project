@@ -34,14 +34,15 @@ CONTRIB = {"25125027": 25, "25125084": 27, "25125050": 13, "25125014": 11,
 assert sum(CONTRIB.values()) == 100
 
 # Demo video link per member. Empty = not given yet.
-VIDEO = {"25125027": "", "25125084": "", "25125050": "https://youtu.be/isJYgm5Ij1k", "25125014": "",
-         "25125048": "", "25125056": "", "23125054": ""}
+VIDEO = {"25125027": "https://youtu.be/PWYte0NFE5k", "25125084": "https://youtu.be/2sMBQ8-661o",
+         "25125050": "https://youtu.be/isJYgm5Ij1k", "25125014": "https://youtu.be/3OCgkqHsfko",
+         "25125048": "", "25125056": "https://youtu.be/Iq9fwuRbXI4", "23125054": "https://youtu.be/YwnoakKW_vM"}
 
 # Reasoning for each member whose % differs from their share of commits (Section 0).
 REASONING = [
-    "**Nguyễn Tấn Minh: about 54 % of commits, 25 %.** 95 of Tấn Minh's 151 commits were made by Claude Code sessions "
+    "**Nguyễn Tấn Minh: about 54 % of commits, 25 %.** 95 of Tấn Minh's commits were made by Claude Code sessions "
     "Tấn Minh ran (code audits and fixes done by an AI agent and reviewed by Tấn Minh; logged in Tấn Minh's AI usage "
-    "file, weeks 06–09), and the 35 merge commits (counted separately) are integration work. Many of the other "
+    "file, weeks 06–09), and the merge commits (counted separately) are integration work. Many of the other "
     "commits are documents and slides. The share is set below Gia Huy's because Gia Huy designed and built most of "
     "the system these fixes apply to.",
     "**Trần Gia Huy: about 21 % of commits, 27 % (highest).** System architect: designed and built the backend, "
@@ -55,9 +56,9 @@ REASONING = [
     "**Lý Trần Thái: about 3 % of commits, 11 %.** Few commits but large ones (+15,690 lines, about 1,743 per "
     "commit): two whole modules (the `lecture_stt` ASR package with its benchmarks, and the chart processor) were "
     "built on separate branches and committed in batches. The research and handover reports for both are also Trần Thái's work.",
-    "**Trần Đăng Khoa: about 5 % of commits, 8 %.** 5 of the 13 commits repeat an earlier commit (same "
+    "**Trần Đăng Khoa: about 5 % of commits, 8 %.** 5 of Đăng Khoa's commits repeat an earlier commit (same "
     "`git patch-id`: `dd54d40` = `3da7d46`, `cc4d36d` = `31f0955`, `bbcb2fd` = `5a7d670`, `5cc0658` = `1633783`, "
-    "`200d424` = `0086195`), so 8 commits hold distinct work. Raised for work that is not in Git: collecting the "
+    "`200d424` = `0086195`), so they count the same work twice. Raised for work that is not in Git: collecting the "
     "video corpus and writing pilot and benchmark queries (Team B), plus the CPU OCR/segmenter speed-up.",
     "**Ngô Tấn Đạt: about 1 % of commits, 5 %.** The Lecture outline feature was committed as one commit "
     "(`8c9c132`). Raised for work that is not in Git: the Team B video corpus and queries, and pipeline checks on "
@@ -73,7 +74,7 @@ TASKS = {
     "25125050": "Frontend: Figma UI, React + Vite, frontend–backend wiring, byte-range streaming, YouTube-style video preview, speed-drag UX, offline fallback, sidebar and storage quota; final slides fixes.",
     "25125014": "H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator.",
     "25125048": "ASR research and benchmarks (faster-whisper vs PhoWhisper, English-only models, OCR-assisted ASR); `lecture_stt` CLI; chart processor; ASR and chart handover reports.",
-    "25125056": "Video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.",
+    "25125056": "Week 02 task distribution and report sections 4.2 and 5.2–5.3; video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.",
     "23125054": "Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature.",
 }
 

@@ -30,7 +30,7 @@ MEMBERS = [
      ["Tran-Thai/ai-usage-declaration.md", "Tran-Thai/week-05.md", "Tran-Thai/week-06.md",
       "Tran-Thai/week-07.md", "Tran-Thai/week-08.md", "Tran-Thai/week-10.md"]),
     ("25125056", "Trần Đăng Khoa", "Pipeline Segmentation & CPU OCR Developer",
-     []),  # no ai-usage folder yet
+     ["Dang-Khoa/ai-usage-declaration.md", "Dang-Khoa/week-08.md", "Dang-Khoa/week-10.md"]),
     ("23125054", "Ngô Tấn Đạt", "Lecture Outline & Feature Developer",
      ["Tan-Dat/ai-usage-declaration.md", "Tan-Dat/week-08.md", "Tan-Dat/week-09.md",
       "Tan-Dat/week-10.md"]),
@@ -84,7 +84,15 @@ SUMMARY = {
                 "chart handover reports; Week 05 CT report; demo environment setup.",
         why="To design, benchmark and document two modules in a short time, and to fix environment problems "
             "(Python wheels, PATH, VAD, GPU limits) quickly."),
-    "25125056": None,
+    "25125056": dict(
+        tools="Google Antigravity with Gemini 4 Hydrogen. No other AI tool.",
+        period="1 – 12 Dec 2026",
+        purpose="CPU speed-up of slide segmentation (`FastVisualSegmenter`, about 1,149 video-FPS) and OCR "
+                "(PP-OCRv6 tiny, 1280 px downscale, incremental and global OCR reuse; about 3× faster at the same "
+                "accuracy); recovering table text and inline formulas; CPU ingestion profiler and a 100-image "
+                "OmniDocBench benchmark; final demo checklist and demo environment for Feature 3.",
+        why="To profile and diagnose a multi-stage OCR and segmentation pipeline on a CPU-only laptop quickly, and "
+            "to run controlled comparisons of model settings with regression tests."),
     "23125054": dict(
         tools="OpenAI Codex (Codex desktop app, GPT-6 model family).",
         period="1 – 7 Dec 2026",

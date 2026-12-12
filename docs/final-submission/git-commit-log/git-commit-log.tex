@@ -48,7 +48,7 @@
 \begin{ctbox}[NavyPrimary]{Source \& Counting Rules}\small
 \begin{tabularx}{\linewidth}{@{}l Y@{}}
 \textbf{Repository:} & \url{https://github.com/callmelucian/cs252-final-project} \\
-\textbf{Snapshot:} & 12 December 2026, 11:45; \texttt{main} at \texttt{4c582b0}; 329 commits on 1 branches \\
+\textbf{Snapshot:} & 12 December 2026, 14:18; \texttt{main} at \texttt{3b10229}; 333 commits on 2 branches \\
 \end{tabularx}
 \vspace{3pt}\textbf{Counting rules}
 \begin{itemize}
@@ -58,8 +58,9 @@
 \item \textbf{Branch} = \texttt{main} if the commit is on \texttt{main}; otherwise one feature branch that contains it.
 \item \textbf{Dates} are commit dates in 2026, local time (GMT+7), shown as day/month.
 \end{itemize}
-\vspace{3pt}\textbf{Branches scanned (1)}
+\vspace{3pt}\textbf{Branches scanned (2)}
 \begin{multicols}{2}\begin{enumerate}
+\item \texttt{final-submission-items}
 \item \texttt{main}
 \end{enumerate}\end{multicols}
 \end{ctbox}
@@ -73,24 +74,24 @@
 \toprule
 \textbf{ID} & \textbf{Full name} & \textbf{Git username(s)} & \textbf{Commits} & \textbf{Merges} & \textbf{Lines +/--} & \textbf{Share of commits} & \textbf{Contrib. \%} \\
 \midrule
-25125027 & Nguyễn Tấn Minh & \texttt{callmelucian}, \texttt{Claude} (Claude Code) & 151\newline{\scriptsize (56 own + 95 Claude Code)} & 35 & +37,153 / --10,109 & 53.7\,\% & \textbf{25\,\%} \\
-25125084 & Trần Gia Huy & \texttt{FubuGold} & 60 & 7 & +22,960 / --4,065 & 21.4\,\% & \textbf{27\,\%} \\
-25125050 & Bùi Đỗ Thiên Ân & \texttt{GasmaskChan}, \texttt{Gasmask-Chan}, \texttt{An Thien Bui-Do} & 25 & 4 & +7,960 / --3,003 & 8.9\,\% & \textbf{13\,\%} \\
-25125014 & Nguyễn Đức Huy & \texttt{SpheraXX} & 20 & 1 & +5,830 / --209 & 7.1\,\% & \textbf{11\,\%} \\
+25125027 & Nguyễn Tấn Minh & \texttt{callmelucian}, \texttt{Claude} (Claude Code) & 153\newline{\scriptsize (58 own + 95 Claude Code)} & 35 & +39,979 / --10,630 & 53.9\,\% & \textbf{25\,\%} \\
+25125084 & Trần Gia Huy & \texttt{FubuGold} & 60 & 7 & +22,960 / --4,065 & 21.1\,\% & \textbf{27\,\%} \\
+25125050 & Bùi Đỗ Thiên Ân & \texttt{GasmaskChan}, \texttt{Gasmask-Chan}, \texttt{An Thien Bui-Do} & 25 & 4 & +7,960 / --3,003 & 8.8\,\% & \textbf{13\,\%} \\
+25125014 & Nguyễn Đức Huy & \texttt{SpheraXX} & 20 & 1 & +5,830 / --209 & 7.0\,\% & \textbf{11\,\%} \\
 25125048 & Lý Trần Thái & \texttt{LyTranThai}, \texttt{Lý Trần Thái} & 9 & 0 & +15,690 / --539 & 3.2\,\% & \textbf{11\,\%} \\
-25125056 & Trần Đăng Khoa & \texttt{trankhoa8581} & 13 & 0 & +3,495 / --412 & 4.6\,\% & \textbf{8\,\%} \\
+25125056 & Trần Đăng Khoa & \texttt{trankhoa8581} & 14 & 1 & +3,597 / --412 & 4.9\,\% & \textbf{8\,\%} \\
 23125054 & Ngô Tấn Đạt & \texttt{TanDat}, \texttt{diamondzone1} & 3 & 1 & +1,374 / --24 & 1.1\,\% & \textbf{5\,\%} \\
 \midrule
- & \textbf{Total} & & \textbf{281} & & & 100\,\% & \textbf{100\,\%} \\
+ & \textbf{Total} & & \textbf{284} & & & 100\,\% & \textbf{100\,\%} \\
 \bottomrule\end{tabularx}\end{table}
 \subsection*{0.2 \quad Reasoning}
 \begin{itemize}
-\item \textbf{Nguyễn Tấn Minh: about 54 \% of commits, 25 \%.} 95 of Tấn Minh's 151 commits were made by Claude Code sessions Tấn Minh ran (code audits and fixes done by an AI agent and reviewed by Tấn Minh; logged in Tấn Minh's AI usage file, weeks 06–09), and the 35 merge commits (counted separately) are integration work. Many of the other commits are documents and slides. The share is set below Gia Huy's because Gia Huy designed and built most of the system these fixes apply to.
+\item \textbf{Nguyễn Tấn Minh: about 54 \% of commits, 25 \%.} 95 of Tấn Minh's commits were made by Claude Code sessions Tấn Minh ran (code audits and fixes done by an AI agent and reviewed by Tấn Minh; logged in Tấn Minh's AI usage file, weeks 06–09), and the merge commits (counted separately) are integration work. Many of the other commits are documents and slides. The share is set below Gia Huy's because Gia Huy designed and built most of the system these fixes apply to.
 \item \textbf{Trần Gia Huy: about 21 \% of commits, 27 \% (highest).} System architect: designed and built the backend, the 10-stage pipeline, storage and search, SigLIP 2, Docker, authentication, and most tests. Most of the running system is Gia Huy's work. 1 of the 60 commits repeats an earlier one (same \texttt{git patch-id}: \texttt{8e35b11} = \texttt{593a5f2}).
 \item \textbf{Bùi Đỗ Thiên Ân: about 9 \% of commits, 13 \%.} The Figma design work happened outside Git, and the frontend commits are large and grouped (+7,960 lines).
 \item \textbf{Nguyễn Đức Huy: about 7 \% of commits, 11 \%.} Segmentation threshold study (F1 0.91), OCR/segmenter profiling, the Local Hugging Face verifier, the final-slide review and speaking script, and the commit-log generator. The Week 04–05 work was on the \texttt{ndhuy} branch, which was deleted and later restored and merged.
 \item \textbf{Lý Trần Thái: about 3 \% of commits, 11 \%.} Few commits but large ones (+15,690 lines, about 1,743 per commit): two whole modules (the \texttt{lecture\_stt} ASR package with its benchmarks, and the chart processor) were built on separate branches and committed in batches. The research and handover reports for both are also Trần Thái's work.
-\item \textbf{Trần Đăng Khoa: about 5 \% of commits, 8 \%.} 5 of the 13 commits repeat an earlier commit (same \texttt{git patch-id}: \texttt{dd54d40} = \texttt{3da7d46}, \texttt{cc4d36d} = \texttt{31f0955}, \texttt{bbcb2fd} = \texttt{5a7d670}, \texttt{5cc0658} = \texttt{1633783}, \texttt{200d424} = \texttt{0086195}), so 8 commits hold distinct work. Raised for work that is not in Git: collecting the video corpus and writing pilot and benchmark queries (Team B), plus the CPU OCR/segmenter speed-up.
+\item \textbf{Trần Đăng Khoa: about 5 \% of commits, 8 \%.} 5 of Đăng Khoa's commits repeat an earlier commit (same \texttt{git patch-id}: \texttt{dd54d40} = \texttt{3da7d46}, \texttt{cc4d36d} = \texttt{31f0955}, \texttt{bbcb2fd} = \texttt{5a7d670}, \texttt{5cc0658} = \texttt{1633783}, \texttt{200d424} = \texttt{0086195}), so they count the same work twice. Raised for work that is not in Git: collecting the video corpus and writing pilot and benchmark queries (Team B), plus the CPU OCR/segmenter speed-up.
 \item \textbf{Ngô Tấn Đạt: about 1 \% of commits, 5 \%.} The Lecture outline feature was committed as one commit (\texttt{8c9c132}). Raised for work that is not in Git: the Team B video corpus and queries, and pipeline checks on real videos (Tấn Đạt's AI usage log, weeks 08–10).
 \item \textbf{Deleted branches:} every feature branch was merged into \texttt{main} before it was deleted on GitHub, so all commits are on \texttt{main} and counted. The \texttt{Branch} column therefore shows \texttt{main} for every commit.
 \end{itemize}
@@ -100,17 +101,17 @@
 \renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{@{}L{2.8cm} Y L{3.2cm}@{}}
 \toprule \textbf{Member \& role} & \textbf{Main tasks} & \textbf{Video demo} \\ \midrule
-\textbf{Nguyễn Tấn Minh}\newline{\footnotesize\color{SlateMuted}Team Leader \& OCR / Integration Lead} & Team leader; Week 2–6 proposals and slides; OCR research, OmniDocBench benchmark and Kaggle GPU notebook; OCR resolution experiment; demo-critical fixes and Gemini verifier for the MVP demo; code audits and fixes, progressive indexing (Claude Code sessions); integrating the CPU speed-up and faster ASR; final report, slides and submission. & \todo{link} \\
-\textbf{Trần Gia Huy}\newline{\footnotesize\color{SlateMuted}System Architect \& Backend Lead} & System design and backend: FastAPI, SQLite/FAISS/BM25, 10-stage orchestrator, OCR/ASR/segmenter integration, SigLIP 2, Docker CUDA, ADRs, pytest suite; Figma UI wiring; authentication and user management; final report draft. & \todo{link} \\
+\textbf{Nguyễn Tấn Minh}\newline{\footnotesize\color{SlateMuted}Team Leader \& OCR / Integration Lead} & Team leader; Week 2–6 proposals and slides; OCR research, OmniDocBench benchmark and Kaggle GPU notebook; OCR resolution experiment; demo-critical fixes and Gemini verifier for the MVP demo; code audits and fixes, progressive indexing (Claude Code sessions); integrating the CPU speed-up and faster ASR; final report, slides and submission. & \url{https://youtu.be/PWYte0NFE5k} \\
+\textbf{Trần Gia Huy}\newline{\footnotesize\color{SlateMuted}System Architect \& Backend Lead} & System design and backend: FastAPI, SQLite/FAISS/BM25, 10-stage orchestrator, OCR/ASR/segmenter integration, SigLIP 2, Docker CUDA, ADRs, pytest suite; Figma UI wiring; authentication and user management; final report draft. & \url{https://youtu.be/2sMBQ8-661o} \\
 \textbf{Bùi Đỗ Thiên Ân}\newline{\footnotesize\color{SlateMuted}Frontend \& Video UX Lead} & Frontend: Figma UI, React + Vite, frontend–backend wiring, byte-range streaming, YouTube-style video preview, speed-drag UX, offline fallback, sidebar and storage quota; final slides fixes. & \url{https://youtu.be/isJYgm5Ij1k} \\
-\textbf{Nguyễn Đức Huy}\newline{\footnotesize\color{SlateMuted}Segmentation, Profiling \& Reranker Developer} & H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator. & \todo{link} \\
+\textbf{Nguyễn Đức Huy}\newline{\footnotesize\color{SlateMuted}Segmentation, Profiling \& Reranker Developer} & H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator. & \url{https://youtu.be/3OCgkqHsfko} \\
 \textbf{Lý Trần Thái}\newline{\footnotesize\color{SlateMuted}ASR \& Chart Pipeline Developer} & ASR research and benchmarks (faster-whisper vs PhoWhisper, English-only models, OCR-assisted ASR); \texttt{lecture\_stt} CLI; chart processor; ASR and chart handover reports. & \todo{link} \\
-\textbf{Trần Đăng Khoa}\newline{\footnotesize\color{SlateMuted}Pipeline Segmentation \& CPU OCR Developer} & Video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up. & \todo{link} \\
-\textbf{Ngô Tấn Đạt}\newline{\footnotesize\color{SlateMuted}Lecture Outline \& Feature Developer} & Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature. & \todo{link} \\
+\textbf{Trần Đăng Khoa}\newline{\footnotesize\color{SlateMuted}Pipeline Segmentation \& CPU OCR Developer} & Week 02 task distribution and report sections 4.2 and 5.2–5.3; video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up. & \url{https://youtu.be/Iq9fwuRbXI4} \\
+\textbf{Ngô Tấn Đạt}\newline{\footnotesize\color{SlateMuted}Lecture Outline \& Feature Developer} & Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature. & \url{https://youtu.be/YwnoakKW_vM} \\
 \bottomrule\end{tabularx}\end{table}
 \clearpage
 \section*{Section 1 --- Nguyễn Tấn Minh}\addcontentsline{toc}{section}{Section 1}
-Student ID 25125027. 151 commits, 35 merge commits, +37,153 / --10,109 lines. The author name is shown after the message because several usernames are used.
+Student ID 25125027. 153 commits, 35 merge commits, +39,979 / --10,630 lines. The author name is shown after the message because several usernames are used.
 {\footnotesize\renewcommand{\arraystretch}{1.12}
 \begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
 \toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
@@ -302,6 +303,8 @@ Student ID 25125027. 151 commits, 35 merge commits, +37,153 / --10,109 lines. Th
 12/12 03:16 & \texttt{610ee63} & \nolinkurl{main} & Merge branch 'feat/cpu-segmenter-ocr-speedup' into main (history only) \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(Claude)} & +0 / --0 \\
 12/12 03:16 & \texttt{2cf16fb} & \nolinkurl{main} & Merge branch 'ndhuy' into main \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(Claude)} & +0 / --0 \\
 12/12 03:16 & \texttt{9650104} & \nolinkurl{main} & Merge branch 'ocr-segmenter-profiling' into main \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(Claude)} & +0 / --0 \\
+12/12 11:52 & \texttt{fcaa451} & \nolinkurl{final-submission-items} & docs(ai-usage): rebuild combined AI usage log after wording fixes \textcolor{SlateMuted}{(callmelucian)} & +8 / --8 \\
+12/12 11:52 & \texttt{c469a4b} & \nolinkurl{final-submission-items} & docs(submission): build Git commit log and AI usage log \textcolor{SlateMuted}{(callmelucian)} & +2818 / --513 \\
 \end{longtable}}
 \clearpage
 \section*{Section 2 --- Trần Gia Huy}\addcontentsline{toc}{section}{Section 2}
@@ -467,7 +470,7 @@ Student ID 25125048. 9 commits, 0 merge commits, +15,690 / --539 lines. The auth
 \end{longtable}}
 \clearpage
 \section*{Section 6 --- Trần Đăng Khoa}\addcontentsline{toc}{section}{Section 6}
-Student ID 25125056. 13 commits, 0 merge commits, +3,495 / --412 lines.
+Student ID 25125056. 14 commits, 1 merge commits, +3,597 / --412 lines.
 {\footnotesize\renewcommand{\arraystretch}{1.12}
 \begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
 \toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
@@ -486,6 +489,8 @@ Student ID 25125056. 13 commits, 0 merge commits, +3,495 / --412 lines.
 01/12 22:00 & \texttt{0086195} & \nolinkurl{main} & fix(ocr): keep layout accuracy while harvesting table text and inline formulas & +217 / --52 \\
 01/12 22:00 & \texttt{5cc0658} & \nolinkurl{main} & chore(ocr): update ppstructurev3\_fast\_cpu benchmark results & +3 / --0 \\
 01/12 22:00 & \texttt{200d424} & \nolinkurl{main} & fix(ocr): keep layout accuracy while harvesting table text and inline formulas & +217 / --52 \\
+12/12 12:43 & \texttt{1cb200a} & \nolinkurl{main} & docs(ai-usage): add Dang Khoa AI usage folder, weekly logs, and demo link & +102 / --0 \\
+12/12 12:45 & \texttt{3b10229} & \nolinkurl{main} & Merge pull request \#21 from callmelucian/docs/ai-usage-dang-khoa \textcolor{SlateMuted}{\textit{(merge)}} & +0 / --0 \\
 \end{longtable}}
 \clearpage
 \section*{Section 7 --- Ngô Tấn Đạt}\addcontentsline{toc}{section}{Section 7}
