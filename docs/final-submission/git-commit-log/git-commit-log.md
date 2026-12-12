@@ -1,6 +1,6 @@
 # Git Commit Log — CS252 Group 05
 
-Generated 2026-12-12 14:24 from the GitHub repository `callmelucian/cs252-final-project`.
+Generated 2026-12-12 14:42 from the GitHub repository `callmelucian/cs252-final-project`.
 
 **Branches scanned (2):**
 
@@ -16,16 +16,16 @@ Generated 2026-12-12 14:24 from the GitHub repository `callmelucian/cs252-final-
 
 ## Section 0 — Summary
 
-| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Video demo |
+| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Demo video (feature) |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian`, `Claude` (Claude Code) | 154 (59 own + 95 Claude Code) | 36 | +40,237 / −10,681 | 54.0 % | **25 %** | https://youtu.be/PWYte0NFE5k |
-| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 60 | 7 | +22,960 / −4,065 | 21.1 % | **27 %** | https://youtu.be/2sMBQ8-661o |
-| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | 8.8 % | **13 %** | https://youtu.be/isJYgm5Ij1k |
-| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 20 | 1 | +5,830 / −209 | 7.0 % | **11 %** | https://youtu.be/3OCgkqHsfko |
-| 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 9 | 0 | +15,690 / −539 | 3.2 % | **11 %** | https://youtu.be/cmSktODRuuc |
-| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 14 | 1 | +3,597 / −412 | 4.9 % | **8 %** | https://youtu.be/Iq9fwuRbXI4 |
-| 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 3 | 1 | +1,374 / −24 | 1.1 % | **5 %** | https://youtu.be/YwnoakKW_vM |
-| | | **Total** | | **285** | | | **100 %** | **100 %** | |
+| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian`, `Claude` (Claude Code) | 156 (61 own + 95 Claude Code) | 36 | +40,669 / −10,701 | 54.4 % | **25 %** | Study Notebooks & AI Study Notes Generation: https://youtu.be/PWYte0NFE5k |
+| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 60 | 7 | +22,960 / −4,065 | 20.9 % | **27 %** | User AuthN and Account Management: https://youtu.be/2sMBQ8-661o |
+| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | 8.7 % | **13 %** | Feature 4: Interactive YouTube-Style Video Preview & Timeline Navigation: https://youtu.be/isJYgm5Ij1k |
+| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 20 | 1 | +5,830 / −209 | 7.0 % | **11 %** | Corpus (Folder) Management & Video Organization: https://youtu.be/3OCgkqHsfko |
+| 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 9 | 0 | +15,690 / −539 | 3.1 % | **11 %** | Search Preference Settings and Diagnostics: https://youtu.be/cmSktODRuuc |
+| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 14 | 1 | +3,597 / −412 | 4.9 % | **8 %** | Multimodal Prompt-Guided Search & Ranking: https://youtu.be/Iq9fwuRbXI4 |
+| 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 3 | 1 | +1,374 / −24 | 1.0 % | **5 %** | Video Upload, Progressive Indexing & Video Lifecycle: https://youtu.be/YwnoakKW_vM |
+| | | **Total** | | **287** | | | **100 %** | **100 %** | |
 
 **Contribution %** was agreed by the team (total 100 %). *Share of commits* is shown only for reference. Commits authored by `Claude` were made by Claude Code sessions run by Nguyễn Tấn Minh and count for Tấn Minh; Tấn Minh's *Lines* include them.
 
@@ -52,7 +52,7 @@ Generated 2026-12-12 14:24 from the GitHub repository `callmelucian/cs252-final-
 
 ## Section 1 — Nguyễn Tấn Minh
 
-154 commits, 36 merges, +40,237 / −10,681 lines.
+156 commits, 36 merges, +40,669 / −10,701 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -246,6 +246,8 @@ Generated 2026-12-12 14:24 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-12 11:52 | `c469a4b` | `final-submission-items` | callmelucian | docs(submission): build Git commit log and AI usage log | +2818 / −513 |
 | 2026-12-12 14:15 | `3aa6c63` | `final-submission-items` | callmelucian | Merge remote-tracking branch 'origin/main' into final-submission-items *(merge)* | +0 / −0 |
 | 2026-12-12 14:18 | `d758f96` | `final-submission-items` | callmelucian | docs(submission): add Dang Khoa's AI log and the demo video links | +258 / −51 |
+| 2026-12-12 14:25 | `d96ba11` | `final-submission-items` | callmelucian | docs(submission): add Ly Tran Thai's demo video link | +15 / −11 |
+| 2026-12-12 14:42 | `331f5c2` | `final-submission-items` | callmelucian | docs(submission): add task assignment export, demo feature names, AI log fixes | +417 / −9 |
 
 ## Section 2 — Trần Gia Huy
 

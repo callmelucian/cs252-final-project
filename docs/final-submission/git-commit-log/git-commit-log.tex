@@ -48,7 +48,7 @@
 \begin{ctbox}[NavyPrimary]{Source \& Counting Rules}\small
 \begin{tabularx}{\linewidth}{@{}l Y@{}}
 \textbf{Repository:} & \url{https://github.com/callmelucian/cs252-final-project} \\
-\textbf{Snapshot:} & 12 December 2026, 14:25; \texttt{main} at \texttt{3b10229}; 335 commits on 2 branches \\
+\textbf{Snapshot:} & 12 December 2026, 14:42; \texttt{main} at \texttt{3b10229}; 337 commits on 2 branches \\
 \end{tabularx}
 \vspace{3pt}\textbf{Counting rules}
 \begin{itemize}
@@ -74,15 +74,15 @@
 \toprule
 \textbf{ID} & \textbf{Full name} & \textbf{Git username(s)} & \textbf{Commits} & \textbf{Merges} & \textbf{Lines +/--} & \textbf{Share of commits} & \textbf{Contrib. \%} \\
 \midrule
-25125027 & Nguyễn Tấn Minh & \texttt{callmelucian}, \texttt{Claude} (Claude Code) & 154\newline{\scriptsize (59 own + 95 Claude Code)} & 36 & +40,237 / --10,681 & 54.0\,\% & \textbf{25\,\%} \\
-25125084 & Trần Gia Huy & \texttt{FubuGold} & 60 & 7 & +22,960 / --4,065 & 21.1\,\% & \textbf{27\,\%} \\
-25125050 & Bùi Đỗ Thiên Ân & \texttt{GasmaskChan}, \texttt{Gasmask-Chan}, \texttt{An Thien Bui-Do} & 25 & 4 & +7,960 / --3,003 & 8.8\,\% & \textbf{13\,\%} \\
+25125027 & Nguyễn Tấn Minh & \texttt{callmelucian}, \texttt{Claude} (Claude Code) & 156\newline{\scriptsize (61 own + 95 Claude Code)} & 36 & +40,669 / --10,701 & 54.4\,\% & \textbf{25\,\%} \\
+25125084 & Trần Gia Huy & \texttt{FubuGold} & 60 & 7 & +22,960 / --4,065 & 20.9\,\% & \textbf{27\,\%} \\
+25125050 & Bùi Đỗ Thiên Ân & \texttt{GasmaskChan}, \texttt{Gasmask-Chan}, \texttt{An Thien Bui-Do} & 25 & 4 & +7,960 / --3,003 & 8.7\,\% & \textbf{13\,\%} \\
 25125014 & Nguyễn Đức Huy & \texttt{SpheraXX} & 20 & 1 & +5,830 / --209 & 7.0\,\% & \textbf{11\,\%} \\
-25125048 & Lý Trần Thái & \texttt{LyTranThai}, \texttt{Lý Trần Thái} & 9 & 0 & +15,690 / --539 & 3.2\,\% & \textbf{11\,\%} \\
+25125048 & Lý Trần Thái & \texttt{LyTranThai}, \texttt{Lý Trần Thái} & 9 & 0 & +15,690 / --539 & 3.1\,\% & \textbf{11\,\%} \\
 25125056 & Trần Đăng Khoa & \texttt{trankhoa8581} & 14 & 1 & +3,597 / --412 & 4.9\,\% & \textbf{8\,\%} \\
-23125054 & Ngô Tấn Đạt & \texttt{TanDat}, \texttt{diamondzone1} & 3 & 1 & +1,374 / --24 & 1.1\,\% & \textbf{5\,\%} \\
+23125054 & Ngô Tấn Đạt & \texttt{TanDat}, \texttt{diamondzone1} & 3 & 1 & +1,374 / --24 & 1.0\,\% & \textbf{5\,\%} \\
 \midrule
- & \textbf{Total} & & \textbf{285} & & & 100\,\% & \textbf{100\,\%} \\
+ & \textbf{Total} & & \textbf{287} & & & 100\,\% & \textbf{100\,\%} \\
 \bottomrule\end{tabularx}\end{table}
 \subsection*{0.2 \quad Reasoning}
 \begin{itemize}
@@ -101,17 +101,17 @@
 \renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{@{}L{2.8cm} Y L{3.2cm}@{}}
 \toprule \textbf{Member \& role} & \textbf{Main tasks} & \textbf{Video demo} \\ \midrule
-\textbf{Nguyễn Tấn Minh}\newline{\footnotesize\color{SlateMuted}Team Leader \& OCR / Integration Lead} & Team leader; Week 2–6 proposals and slides; OCR research, OmniDocBench benchmark and Kaggle GPU notebook; OCR resolution experiment; demo-critical fixes and Gemini verifier for the MVP demo; code audits and fixes, progressive indexing (Claude Code sessions); integrating the CPU speed-up and faster ASR; final report, slides and submission. & \url{https://youtu.be/PWYte0NFE5k} \\
-\textbf{Trần Gia Huy}\newline{\footnotesize\color{SlateMuted}System Architect \& Backend Lead} & System design and backend: FastAPI, SQLite/FAISS/BM25, 10-stage orchestrator, OCR/ASR/segmenter integration, SigLIP 2, Docker CUDA, ADRs, pytest suite; Figma UI wiring; authentication and user management; final report draft. & \url{https://youtu.be/2sMBQ8-661o} \\
-\textbf{Bùi Đỗ Thiên Ân}\newline{\footnotesize\color{SlateMuted}Frontend \& Video UX Lead} & Frontend: Figma UI, React + Vite, frontend–backend wiring, byte-range streaming, YouTube-style video preview, speed-drag UX, offline fallback, sidebar and storage quota; final slides fixes. & \url{https://youtu.be/isJYgm5Ij1k} \\
-\textbf{Nguyễn Đức Huy}\newline{\footnotesize\color{SlateMuted}Segmentation, Profiling \& Reranker Developer} & H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator. & \url{https://youtu.be/3OCgkqHsfko} \\
-\textbf{Lý Trần Thái}\newline{\footnotesize\color{SlateMuted}ASR \& Chart Pipeline Developer} & ASR research and benchmarks (faster-whisper vs PhoWhisper, English-only models, OCR-assisted ASR); \texttt{lecture\_stt} CLI; chart processor; ASR and chart handover reports. & \url{https://youtu.be/cmSktODRuuc} \\
-\textbf{Trần Đăng Khoa}\newline{\footnotesize\color{SlateMuted}Pipeline Segmentation \& CPU OCR Developer} & Week 02 task distribution and report sections 4.2 and 5.2–5.3; video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up. & \url{https://youtu.be/Iq9fwuRbXI4} \\
-\textbf{Ngô Tấn Đạt}\newline{\footnotesize\color{SlateMuted}Lecture Outline \& Feature Developer} & Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature. & \url{https://youtu.be/YwnoakKW_vM} \\
+\textbf{Nguyễn Tấn Minh}\newline{\footnotesize\color{SlateMuted}Team Leader \& OCR / Integration Lead} & Team leader; Week 2–6 proposals and slides; OCR research, OmniDocBench benchmark and Kaggle GPU notebook; OCR resolution experiment; demo-critical fixes and Gemini verifier for the MVP demo; code audits and fixes, progressive indexing (Claude Code sessions); integrating the CPU speed-up and faster ASR; final report, slides and submission. & {\footnotesize Study Notebooks \& AI Study Notes Generation}\newline \url{https://youtu.be/PWYte0NFE5k} \\
+\textbf{Trần Gia Huy}\newline{\footnotesize\color{SlateMuted}System Architect \& Backend Lead} & System design and backend: FastAPI, SQLite/FAISS/BM25, 10-stage orchestrator, OCR/ASR/segmenter integration, SigLIP 2, Docker CUDA, ADRs, pytest suite; Figma UI wiring; authentication and user management; final report draft. & {\footnotesize User AuthN and Account Management}\newline \url{https://youtu.be/2sMBQ8-661o} \\
+\textbf{Bùi Đỗ Thiên Ân}\newline{\footnotesize\color{SlateMuted}Frontend \& Video UX Lead} & Frontend: Figma UI, React + Vite, frontend–backend wiring, byte-range streaming, YouTube-style video preview, speed-drag UX, offline fallback, sidebar and storage quota; final slides fixes. & {\footnotesize Feature 4: Interactive YouTube-Style Video Preview \& Timeline Navigation}\newline \url{https://youtu.be/isJYgm5Ij1k} \\
+\textbf{Nguyễn Đức Huy}\newline{\footnotesize\color{SlateMuted}Segmentation, Profiling \& Reranker Developer} & H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator. & {\footnotesize Corpus (Folder) Management \& Video Organization}\newline \url{https://youtu.be/3OCgkqHsfko} \\
+\textbf{Lý Trần Thái}\newline{\footnotesize\color{SlateMuted}ASR \& Chart Pipeline Developer} & ASR research and benchmarks (faster-whisper vs PhoWhisper, English-only models, OCR-assisted ASR); \texttt{lecture\_stt} CLI; chart processor; ASR and chart handover reports. & {\footnotesize Search Preference Settings and Diagnostics}\newline \url{https://youtu.be/cmSktODRuuc} \\
+\textbf{Trần Đăng Khoa}\newline{\footnotesize\color{SlateMuted}Pipeline Segmentation \& CPU OCR Developer} & Week 02 task distribution and report sections 4.2 and 5.2–5.3; video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up. & {\footnotesize Multimodal Prompt-Guided Search \& Ranking}\newline \url{https://youtu.be/Iq9fwuRbXI4} \\
+\textbf{Ngô Tấn Đạt}\newline{\footnotesize\color{SlateMuted}Lecture Outline \& Feature Developer} & Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature. & {\footnotesize Video Upload, Progressive Indexing \& Video Lifecycle}\newline \url{https://youtu.be/YwnoakKW_vM} \\
 \bottomrule\end{tabularx}\end{table}
 \clearpage
 \section*{Section 1 --- Nguyễn Tấn Minh}\addcontentsline{toc}{section}{Section 1}
-Student ID 25125027. 154 commits, 36 merge commits, +40,237 / --10,681 lines. The author name is shown after the message because several usernames are used.
+Student ID 25125027. 156 commits, 36 merge commits, +40,669 / --10,701 lines. The author name is shown after the message because several usernames are used.
 {\footnotesize\renewcommand{\arraystretch}{1.12}
 \begin{longtable}{@{}L{1.55cm} L{1.15cm} L{3.4cm} L{7.0cm} R{1.75cm}@{}}
 \toprule \textbf{Date} & \textbf{Hash} & \textbf{Branch} & \textbf{Message} & \textbf{+/--} \\ \midrule\endfirsthead
@@ -307,6 +307,8 @@ Student ID 25125027. 154 commits, 36 merge commits, +40,237 / --10,681 lines. Th
 12/12 11:52 & \texttt{c469a4b} & \nolinkurl{final-submission-items} & docs(submission): build Git commit log and AI usage log \textcolor{SlateMuted}{(callmelucian)} & +2818 / --513 \\
 12/12 14:15 & \texttt{3aa6c63} & \nolinkurl{final-submission-items} & Merge remote-tracking branch 'origin/main' into final-submission-items \textcolor{SlateMuted}{\textit{(merge)}} \textcolor{SlateMuted}{(callmelucian)} & +0 / --0 \\
 12/12 14:18 & \texttt{d758f96} & \nolinkurl{final-submission-items} & docs(submission): add Dang Khoa's AI log and the demo video links \textcolor{SlateMuted}{(callmelucian)} & +258 / --51 \\
+12/12 14:25 & \texttt{d96ba11} & \nolinkurl{final-submission-items} & docs(submission): add Ly Tran Thai's demo video link \textcolor{SlateMuted}{(callmelucian)} & +15 / --11 \\
+12/12 14:42 & \texttt{331f5c2} & \nolinkurl{final-submission-items} & docs(submission): add task assignment export, demo feature names, AI log fixes \textcolor{SlateMuted}{(callmelucian)} & +417 / --9 \\
 \end{longtable}}
 \clearpage
 \section*{Section 2 --- Trần Gia Huy}\addcontentsline{toc}{section}{Section 2}
