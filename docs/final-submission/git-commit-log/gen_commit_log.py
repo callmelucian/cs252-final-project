@@ -36,7 +36,7 @@ assert sum(CONTRIB.values()) == 100
 # Demo video link per member. Empty = not given yet.
 VIDEO = {"25125027": "https://youtu.be/PWYte0NFE5k", "25125084": "https://youtu.be/2sMBQ8-661o",
          "25125050": "https://youtu.be/isJYgm5Ij1k", "25125014": "https://youtu.be/3OCgkqHsfko",
-         "25125048": "", "25125056": "https://youtu.be/Iq9fwuRbXI4", "23125054": "https://youtu.be/YwnoakKW_vM"}
+         "25125048": "https://youtu.be/cmSktODRuuc", "25125056": "https://youtu.be/Iq9fwuRbXI4", "23125054": "https://youtu.be/YwnoakKW_vM"}
 
 # Reasoning for each member whose % differs from their share of commits (Section 0).
 REASONING = [

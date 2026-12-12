@@ -1,6 +1,6 @@
 # Git Commit Log — CS252 Group 05
 
-Generated 2026-12-12 14:18 from the GitHub repository `callmelucian/cs252-final-project`.
+Generated 2026-12-12 14:24 from the GitHub repository `callmelucian/cs252-final-project`.
 
 **Branches scanned (2):**
 
@@ -18,14 +18,14 @@ Generated 2026-12-12 14:18 from the GitHub repository `callmelucian/cs252-final-
 
 | # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Video demo |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian`, `Claude` (Claude Code) | 153 (58 own + 95 Claude Code) | 35 | +39,979 / −10,630 | 53.9 % | **25 %** | https://youtu.be/PWYte0NFE5k |
+| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian`, `Claude` (Claude Code) | 154 (59 own + 95 Claude Code) | 36 | +40,237 / −10,681 | 54.0 % | **25 %** | https://youtu.be/PWYte0NFE5k |
 | 2 | 25125084 | Trần Gia Huy | `FubuGold` | 60 | 7 | +22,960 / −4,065 | 21.1 % | **27 %** | https://youtu.be/2sMBQ8-661o |
 | 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | 8.8 % | **13 %** | https://youtu.be/isJYgm5Ij1k |
 | 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 20 | 1 | +5,830 / −209 | 7.0 % | **11 %** | https://youtu.be/3OCgkqHsfko |
-| 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 9 | 0 | +15,690 / −539 | 3.2 % | **11 %** | **[link]** |
+| 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 9 | 0 | +15,690 / −539 | 3.2 % | **11 %** | https://youtu.be/cmSktODRuuc |
 | 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 14 | 1 | +3,597 / −412 | 4.9 % | **8 %** | https://youtu.be/Iq9fwuRbXI4 |
 | 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 3 | 1 | +1,374 / −24 | 1.1 % | **5 %** | https://youtu.be/YwnoakKW_vM |
-| | | **Total** | | **284** | | | **100 %** | **100 %** | |
+| | | **Total** | | **285** | | | **100 %** | **100 %** | |
 
 **Contribution %** was agreed by the team (total 100 %). *Share of commits* is shown only for reference. Commits authored by `Claude` were made by Claude Code sessions run by Nguyễn Tấn Minh and count for Tấn Minh; Tấn Minh's *Lines* include them.
 
@@ -52,7 +52,7 @@ Generated 2026-12-12 14:18 from the GitHub repository `callmelucian/cs252-final-
 
 ## Section 1 — Nguyễn Tấn Minh
 
-153 commits, 35 merges, +39,979 / −10,630 lines.
+154 commits, 36 merges, +40,237 / −10,681 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -244,6 +244,8 @@ Generated 2026-12-12 14:18 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-12 03:16 | `9650104` | `main` | Claude | Merge branch 'ocr-segmenter-profiling' into main *(merge)* | +0 / −0 |
 | 2026-12-12 11:52 | `fcaa451` | `final-submission-items` | callmelucian | docs(ai-usage): rebuild combined AI usage log after wording fixes | +8 / −8 |
 | 2026-12-12 11:52 | `c469a4b` | `final-submission-items` | callmelucian | docs(submission): build Git commit log and AI usage log | +2818 / −513 |
+| 2026-12-12 14:15 | `3aa6c63` | `final-submission-items` | callmelucian | Merge remote-tracking branch 'origin/main' into final-submission-items *(merge)* | +0 / −0 |
+| 2026-12-12 14:18 | `d758f96` | `final-submission-items` | callmelucian | docs(submission): add Dang Khoa's AI log and the demo video links | +258 / −51 |
 
 ## Section 2 — Trần Gia Huy
 
