@@ -1,22 +1,10 @@
 # Git Commit Log — CS252 Group 05
 
-Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-project`.
+Generated 2026-12-12 11:45 from the GitHub repository `callmelucian/cs252-final-project`.
 
-**Branches scanned (13):**
+**Branches scanned (1):**
 
-1. `Chart/Graph-Processor`
-2. `ccr-1c8f6fe9-ekg89h`
-3. `claude/merge-chart-graph-processor`
-4. `claude/merge-hf-local-reranker`
-5. `claude/merge-lecture-outline`
-6. `claude/port-global-ocr-reuse`
-7. `extra-features-lecture-online`
-8. `feat/cpu-segmenter-ocr-speedup`
-9. `feat/hf-local-reranker`
-10. `feature/study-notebooks`
-11. `main`
-12. `ndhuy`
-13. `ocr-segmenter-profiling`
+1. `main`
 
 **Counting rules:**
 
@@ -27,41 +15,43 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 
 ## Section 0 — Summary
 
-| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Contribution % | Video demo |
-|---|---|---|---|---|---|---|---|---|
-| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian` | 56 | 26 | +24,548 / −7,407 | **[TBD]** (30.8 % of commits) | **[link]** |
-| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 59 | 7 | +22,753 / −4,065 | **[TBD]** (32.4 % of commits) | **[link]** |
-| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | **[TBD]** (13.7 % of commits) | **[link]** |
-| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 19 | 1 | +5,775 / −177 | **[TBD]** (10.4 % of commits) | **[link]** |
-| 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 8 | 0 | +15,435 / −539 | **[TBD]** (4.4 % of commits) | **[link]** |
-| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 13 | 0 | +3,495 / −412 | **[TBD]** (7.1 % of commits) | **[link]** |
-| 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 2 | 1 | +1,316 / −24 | **[TBD]** (1.1 % of commits) | **[link]** |
-| — | — | *AI agent (Claude Code), to be assigned* | `Claude` | 94 | 5 | +12,532 / −2,702 | — | — |
+| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Video demo |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 25125027 | Nguyễn Tấn Minh | `callmelucian`, `Claude` (Claude Code) | 151 (56 own + 95 Claude Code) | 35 | +37,153 / −10,109 | 53.7 % | **25 %** | **[link]** |
+| 2 | 25125084 | Trần Gia Huy | `FubuGold` | 60 | 7 | +22,960 / −4,065 | 21.4 % | **27 %** | **[link]** |
+| 3 | 25125050 | Bùi Đỗ Thiên Ân | `GasmaskChan`, `Gasmask-Chan`, `An Thien Bui-Do` | 25 | 4 | +7,960 / −3,003 | 8.9 % | **13 %** | https://youtu.be/isJYgm5Ij1k |
+| 4 | 25125014 | Nguyễn Đức Huy | `SpheraXX` | 20 | 1 | +5,830 / −209 | 7.1 % | **11 %** | **[link]** |
+| 5 | 25125048 | Lý Trần Thái | `LyTranThai`, `Lý Trần Thái` | 9 | 0 | +15,690 / −539 | 3.2 % | **11 %** | **[link]** |
+| 6 | 25125056 | Trần Đăng Khoa | `trankhoa8581` | 13 | 0 | +3,495 / −412 | 4.6 % | **8 %** | **[link]** |
+| 7 | 23125054 | Ngô Tấn Đạt | `TanDat`, `diamondzone1` | 3 | 1 | +1,374 / −24 | 1.1 % | **5 %** | **[link]** |
+| | | **Total** | | **281** | | | **100 %** | **100 %** | |
 
-**Contribution %:** to be agreed by the team (total = 100 %). The share of commits in brackets is only a reference.
+**Contribution %** was agreed by the team (total 100 %). *Share of commits* is shown only for reference. Commits authored by `Claude` were made by Claude Code sessions run by Nguyễn Tấn Minh and count for Tấn Minh; Tấn Minh's *Lines* include them.
 
-### Reasoning (when % differs from the commit count)
+### Reasoning (where % and commit count differ)
 
-- **AI-agent commits:** 94 commits are authored by `Claude` (Claude Code sessions). Git does not record which member ran each session, so they are counted apart. **[Team: assign them to the member who ran each session.]**
-- **Trần Gia Huy:** 1 of 59 commits contain exactly the same change as an earlier commit (same `git patch-id`: the change was committed again on another branch, e.g. after a rebase or cherry-pick). The work is counted twice: `8e35b11` = `593a5f2`.
-- **Trần Đăng Khoa:** 5 of 13 commits contain exactly the same change as an earlier commit (same `git patch-id`: the change was committed again on another branch, e.g. after a rebase or cherry-pick). The work is counted twice: `dd54d40` = `3da7d46`, `cc4d36d` = `31f0955`, `bbcb2fd` = `5a7d670`, `5cc0658` = `1633783`, `200d424` = `0086195`.
-- **Lý Trần Thái:** few commits (8) but large ones (+15,435 lines, about 1,929 per commit): work was committed in large batches.
-- **Non-code work** (surveys, failure-case collection, slide annotation, slide design, QA testing) does not appear in commit counts. **[Team: add per member.]**
-- **Deleted branches:** commits on branches that were deleted from GitHub and never merged are not counted. **[Team: list them if any.]**
+- **Nguyễn Tấn Minh: about 54 % of commits, 25 %.** 95 of Tấn Minh's 151 commits were made by Claude Code sessions Tấn Minh ran (code audits and fixes done by an AI agent and reviewed by Tấn Minh; logged in Tấn Minh's AI usage file, weeks 06–09), and the 35 merge commits (counted separately) are integration work. Many of the other commits are documents and slides. The share is set below Gia Huy's because Gia Huy designed and built most of the system these fixes apply to.
+- **Trần Gia Huy: about 21 % of commits, 27 % (highest).** System architect: designed and built the backend, the 10-stage pipeline, storage and search, SigLIP 2, Docker, authentication, and most tests. Most of the running system is Gia Huy's work. 1 of the 60 commits repeats an earlier one (same `git patch-id`: `8e35b11` = `593a5f2`).
+- **Bùi Đỗ Thiên Ân: about 9 % of commits, 13 %.** The Figma design work happened outside Git, and the frontend commits are large and grouped (+7,960 lines).
+- **Nguyễn Đức Huy: about 7 % of commits, 11 %.** Segmentation threshold study (F1 0.91), OCR/segmenter profiling, the Local Hugging Face verifier, the final-slide review and speaking script, and the commit-log generator. The Week 04–05 work was on the `ndhuy` branch, which was deleted and later restored and merged.
+- **Lý Trần Thái: about 3 % of commits, 11 %.** Few commits but large ones (+15,690 lines, about 1,743 per commit): two whole modules (the `lecture_stt` ASR package with its benchmarks, and the chart processor) were built on separate branches and committed in batches. The research and handover reports for both are also Trần Thái's work.
+- **Trần Đăng Khoa: about 5 % of commits, 8 %.** 5 of the 13 commits repeat an earlier commit (same `git patch-id`: `dd54d40` = `3da7d46`, `cc4d36d` = `31f0955`, `bbcb2fd` = `5a7d670`, `5cc0658` = `1633783`, `200d424` = `0086195`), so 8 commits hold distinct work. Raised for work that is not in Git: collecting the video corpus and writing pilot and benchmark queries (Team B), plus the CPU OCR/segmenter speed-up.
+- **Ngô Tấn Đạt: about 1 % of commits, 5 %.** The Lecture outline feature was committed as one commit (`8c9c132`). Raised for work that is not in Git: the Team B video corpus and queries, and pipeline checks on real videos (Tấn Đạt's AI usage log, weeks 08–10).
+- **Deleted branches:** every feature branch was merged into `main` before it was deleted on GitHub, so all commits are on `main` and counted. The `Branch` column therefore shows `main` for every commit.
 
 ### Main tasks
 
-- **Nguyễn Tấn Minh:** Team leader; Week 3–6 proposals and slides; OmniDocBench OCR benchmark and Kaggle GPU notebook; `src/ocr/`; image-embedding plan; integration PRs and final report.
-- **Trần Gia Huy:** Main system design: FastAPI backend, SQLite/FAISS/BM25, 10-stage orchestrator, SigLIP 2, Docker CUDA, ADRs, pytest suite.
-- **Bùi Đỗ Thiên Ân:** Frontend: Figma UI, frontend–backend wiring, YouTube-style video preview, speed-drag UX, offline preview fallback.
-- **Nguyễn Đức Huy:** H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier.
-- **Lý Trần Thái:** ASR benchmarking (faster-whisper vs PhoWhisper); chart de-rendering research; `lecture_stt` CLI; chart processor and ASR reports.
-- **Trần Đăng Khoa:** Dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.
-- **Ngô Tấn Đạt:** Team contract setup; data and testing support; Lecture outline (automatic chapters) feature.
+- **Nguyễn Tấn Minh:** Team leader; Week 2–6 proposals and slides; OCR research, OmniDocBench benchmark and Kaggle GPU notebook; OCR resolution experiment; demo-critical fixes and Gemini verifier for the MVP demo; code audits and fixes, progressive indexing (Claude Code sessions); integrating the CPU speed-up and faster ASR; final report, slides and submission.
+- **Trần Gia Huy:** System design and backend: FastAPI, SQLite/FAISS/BM25, 10-stage orchestrator, OCR/ASR/segmenter integration, SigLIP 2, Docker CUDA, ADRs, pytest suite; Figma UI wiring; authentication and user management; final report draft.
+- **Bùi Đỗ Thiên Ân:** Frontend: Figma UI, React + Vite, frontend–backend wiring, byte-range streaming, YouTube-style video preview, speed-drag UX, offline fallback, sidebar and storage quota; final slides fixes.
+- **Nguyễn Đức Huy:** H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator.
+- **Lý Trần Thái:** ASR research and benchmarks (faster-whisper vs PhoWhisper, English-only models, OCR-assisted ASR); `lecture_stt` CLI; chart processor; ASR and chart handover reports.
+- **Trần Đăng Khoa:** Video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.
+- **Ngô Tấn Đạt:** Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature.
 
 ## Section 1 — Nguyễn Tấn Minh
 
-56 commits, 26 merges, +24,548 / −7,407 lines.
+151 commits, 35 merges, +37,153 / −10,109 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -97,10 +87,24 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 | 2026-11-11 13:40 | `ee7b87c` | `main` | callmelucian | docs: Add new presentation slides | +1056 / −1515 |
 | 2026-11-17 21:22 | `07c6ef8` | `main` | callmelucian | Update W05 presentation resources | +14 / −9 |
 | 2026-11-19 00:00 | `bdcdac6` | `main` | callmelucian | docs: Pre-presentation submission | +1684 / −0 |
+| 2026-11-20 10:33 | `c65e865` | `main` | Claude | test(embedder): skip torch-dependent SigLIP2 tests when torch is absent | +4 / −1 |
+| 2026-11-20 10:35 | `5bbace5` | `main` | Claude | fix(retrieval): gate out-of-domain queries on content-word matches | +386 / −34 |
+| 2026-11-20 10:37 | `ea45bc3` | `main` | Claude | fix(verifier): reject out-of-domain hits in mock and Gemini verifiers | +241 / −88 |
+| 2026-11-20 10:38 | `9dc05a4` | `main` | Claude | fix(indexing): detect stale 384-d indices and add re-embedding path | +335 / −13 |
+| 2026-11-20 10:39 | `e49bf8e` | `main` | Claude | fix(frontend): only remove a deleted video after the backend confirms | +5 / −2 |
+| 2026-11-20 10:39 | `e4a0ec9` | `main` | Claude | fix(frontend): show real search errors instead of mock results | +60 / −21 |
+| 2026-11-20 10:40 | `3718469` | `main` | Claude | docs(ai-usage): add week 07 AI usage entry | +3 / −0 |
+| 2026-11-20 10:40 | `ca6d99b` | `main` | Claude | feat(retrieval): boost segments whose OCR contains quoted on-screen text | +75 / −3 |
 | 2026-11-20 15:40 | `d201662` | `main` | callmelucian | Merge pull request #2 from callmelucian/initial-system *(merge)* | +0 / −0 |
 | 2026-11-20 22:55 | `2620dd0` | `main` | callmelucian | chore(config): store PaddleOCR model cache in gitignored backend/cache | +7 / −0 |
 | 2026-11-21 00:12 | `9ebc8e8` | `main` | callmelucian | feat(frontend): show a waiting state while a search runs | +102 / −6 |
 | 2026-11-21 00:12 | `7930d32` | `main` | callmelucian | fix(verifier): real Gemini verification with batching and model ladder | +701 / −71 |
+| 2026-11-21 04:20 | `36422b1` | `main` | Claude | Preload the SigLIP2 embedder when the server starts | +96 / −0 |
+| 2026-11-21 04:20 | `3bcc4a3` | `main` | Claude | Fix concurrent ingestion: serialize the shared PP-StructureV3 model | +176 / −0 |
+| 2026-11-21 04:22 | `9f763f4` | `main` | Claude | Pause a busy Gemini model for BUSY_COOLDOWN_S after 503/504 | +51 / −3 |
+| 2026-11-21 04:22 | `c13af50` | `main` | Claude | Stop ingestion cleanly when its video is deleted mid-run | +196 / −1 |
+| 2026-11-21 04:23 | `54351fb` | `main` | Claude | Reuse OCR/figure results for repeated slides | +159 / −4 |
+| 2026-11-21 04:25 | `b61db9b` | `main` | Claude | Add search evaluation script and a draft query set | +351 / −0 |
 | 2026-11-21 10:41 | `91f9006` | `main` | callmelucian | Merge branch 'fix/gemini-verifier' *(merge)* | +0 / −0 |
 | 2026-11-21 10:49 | `dee9af9` | `main` | callmelucian | Merge branch 'feature/w07-integration' *(merge)* | +0 / −0 |
 | 2026-11-21 10:49 | `e2878b0` | `main` | callmelucian | Merge branch 'main' into feature/w07-integration *(merge)* | +0 / −0 |
@@ -111,7 +115,86 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 | 2026-11-21 13:34 | `b7c3a7d` | `main` | callmelucian | feat(search): make OCR-extracted LaTeX formulas searchable | +117 / −7 |
 | 2026-11-21 13:43 | `6e38c09` | `main` | callmelucian | docs(w06): rewrite slide 7 as a plain problem description | +6 / −8 |
 | 2026-11-21 19:29 | `b477303` | `main` | callmelucian | feat(chart_processor): merge Chart/Graph-Processor into main *(merge)* | +0 / −0 |
+| 2026-11-25 16:43 | `22147f2` | `main` | Claude | fix(search): search all checked videos via target.type "videos" (H1) | +102 / −27 |
+| 2026-11-25 16:44 | `ac79a3e` | `main` | Claude | perf(ingestion): one PP-StructureV3 inference per keyframe (H2) | +52 / −54 |
+| 2026-11-25 16:45 | `d6e2045` | `main` | Claude | fix(ingestion): silent slides keep an empty ASR transcript (H3) | +53 / −2 |
+| 2026-11-25 16:46 | `4483377` | `main` | Claude | fix(ui): truthful upload/indexing state, tracked job pollers, progress (H5) | +304 / −121 |
+| 2026-11-25 16:47 | `bb8e374` | `main` | Claude | fix(ui): preview lists all slide segments; search opens on Matched Moments (H6) | +129 / −118 |
+| 2026-11-25 16:48 | `ba173d9` | `main` | Claude | refactor(api): remove /reprocess and basic/deep PreprocessingMode (H4) | +24 / −110 |
+| 2026-11-25 16:50 | `43b508e` | `main` | Claude | fix(search): real OCR/ASR attribution; enforce temporal, drop visual_attrs (H7) | +277 / −42 |
+| 2026-11-25 16:52 | `e1a9a4e` | `main` | Claude | fix(storage): store media paths relative to their storage dirs (M1) | +209 / −19 |
+| 2026-11-25 16:53 | `7edae7a` | `main` | Claude | fix(media): 416 for unsatisfiable ranges, suffix ranges, keyframe confinement (M3) | +85 / −11 |
+| 2026-11-25 16:53 | `272a286` | `main` | Claude | fix(upload): validate format and size, stream to disk off the event loop (M2) | +90 / −7 |
+| 2026-11-25 16:54 | `c2c7b33` | `main` | Claude | refactor(search): async route awaits the orchestrator directly (M6) | +27 / −33 |
+| 2026-11-25 16:56 | `8d00c52` | `main` | Claude | fix(db): deleting a corpus no longer deletes its videos (M5) | +26 / −1 |
+| 2026-11-25 16:56 | `7e29eab` | `main` | Claude | fix(ui): load every page of the video list (M4) | +14 / −3 |
+| 2026-11-25 16:56 | `299455a` | `main` | Claude | fix(config): env-configurable CORS, gated metadata import, aligned defaults (M7) | +140 / −17 |
+| 2026-11-25 16:57 | `4b3b3a5` | `main` | Claude | fix(ui): stop silently rescaling playback to mismatched timelines (L4) | +19 / −5 |
+| 2026-11-25 16:57 | `ea8d244` | `main` | Claude | chore(ui): enable strict TypeScript (L3) | +0 / −0 |
+| 2026-11-25 16:57 | `5dddd8d` | `main` | Claude | chore(deps): drop unused openai-whisper and easyocr (L2) | +1 / −3 |
+| 2026-11-25 16:57 | `3dab9e2` | `main` | Claude | chore(ui): remove unused ChatStream, chat types/data and video.js (L1) | +2 / −282 |
+| 2026-11-25 16:58 | `e47877a` | `main` | Claude | docs: rewrite AGENT.md for the Python/React stack; README setup (L4) | +124 / −94 |
+| 2026-11-25 17:00 | `f2d2f10` | `main` | Claude | docs: align frontend, keyframe and architecture docs with the code | +171 / −237 |
+| 2026-11-25 17:01 | `b1e510c` | `main` | Claude | docs(api): document reindex, metadata endpoints, multi-video target, limits | +177 / −107 |
+| 2026-11-25 17:02 | `b64962a` | `main` | Claude | docs(docker): data/cache volumes, GPU reservation and env overrides | +43 / −7 |
+| 2026-11-25 17:05 | `2bbab3b` | `main` | Claude | docs(config): list every env var the code reads; relative links | +40 / −18 |
+| 2026-11-25 17:05 | `ef8469f` | `main` | Claude | docs(pipeline): fix model drift and document the real retrieval behaviour | +154 / −123 |
 | 2026-11-25 23:03 | `83ddbff` | `main` | callmelucian | Merge pull request #5 from callmelucian/feature/chart-processor *(merge)* | +0 / −0 |
+| 2026-11-27 11:51 | `925eb2b` | `main` | Claude | docs(plans): user management and preprocessing efficiency plan | +387 / −0 |
+| 2026-11-27 11:56 | `d77d149` | `main` | Claude | fix(videos): run the pipeline for reprocess requests | +23 / −2 |
+| 2026-11-27 11:56 | `29052cd` | `main` | Claude | fix(media): serve keyframes from the segment's stored keyframe path | +70 / −4 |
+| 2026-11-27 11:58 | `e323ed7` | `main` | Claude | docs(plans): add progressive stage-by-stage indexing design | +124 / −1 |
+| 2026-11-27 12:55 | `430f7d8` | `main` | Claude | feat(index): publish search indices as atomic versions | +162 / −20 |
+| 2026-11-27 12:55 | `d33989b` | `main` | Claude | refactor(embedder): add fuse_components to combine separately encoded vectors | +50 / −4 |
+| 2026-11-27 13:00 | `a04dc0a` | `main` | Claude | feat(pipeline): index videos stage by stage, searchable after each stage | +561 / −210 |
+| 2026-11-27 13:00 | `5a05ce8` | `main` | Claude | feat(jobs): add per-stage progress model and tracker | +264 / −0 |
+| 2026-11-27 13:02 | `384f556` | `main` | Claude | feat(jobs): stream job progress as Server-Sent Events | +66 / −2 |
+| 2026-11-27 13:02 | `79a2e53` | `main` | Claude | feat(jobs): expose per-stage progress and index state in the API | +208 / −6 |
+| 2026-11-27 13:06 | `1a5062d` | `main` | Claude | feat(search): search videos that are still being indexed | +492 / −24 |
+| 2026-11-27 13:11 | `b1dda8a` | `main` | Claude | docs(api): document progressive indexing, stage progress and the SSE stream | +63 / −0 |
+| 2026-11-27 13:11 | `d7028c7` | `main` | Claude | feat(frontend): live per-stage indexing progress and search on partial indexes | +505 / −91 |
+| 2026-11-27 13:24 | `9a0c999` | `main` | Claude | feat(hardware): let users choose a hardware effort level per job | +520 / −29 |
+| 2026-11-27 13:26 | `ebf8b58` | `main` | Claude | docs(hardware): document effort levels and their settings | +31 / −0 |
+| 2026-11-27 13:26 | `3944ba7` | `main` | Claude | feat(frontend): choose the hardware effort level for uploads | +179 / −2 |
+| 2026-11-28 05:37 | `dff39ff` | `main` | Claude | Merge feature/preprocessing-efficiency into initial-system line *(merge)* | +0 / −0 |
+| 2026-11-28 05:39 | `0e570a1` | `main` | Claude | feat(corpora): persist folder rename, delete, merge and video moves | +514 / −68 |
+| 2026-11-28 05:42 | `21d3346` | `main` | Claude | feat(settings): replace placeholder settings with real ones | +500 / −157 |
+| 2026-11-28 05:44 | `7771866` | `main` | Claude | chore(docker): run on CPU by default, GPU through an override file | +33 / −14 |
+| 2026-11-28 05:44 | `09df77d` | `main` | Claude | feat(frontend): reprocess or rebuild the index of a lecture from the sidebar | +361 / −14 |
+| 2026-11-28 05:54 | `1e2b243` | `main` | Claude | feat(pipeline): integrate the team chart_processor into the figure stage | +608 / −17 |
+| 2026-11-28 05:56 | `57481cc` | `main` | Claude | fix(ui): compact sidebar storage footer; document the chart processor setup | +15 / −3 |
+| 2026-11-30 01:17 | `3389b52` | `main` | Claude | fix(videos): schedule the pipeline when a video is reprocessed | +16 / −2 |
+| 2026-11-30 01:17 | `c244b39` | `main` | Claude | fix(media): serve keyframes from the segment's stored keyframe_path | +85 / −18 |
+| 2026-11-30 01:19 | `141dc78` | `main` | Claude | fix(pipeline): mark the video failed when its ingestion fails | +115 / −5 |
+| 2026-11-30 01:20 | `ca748a2` | `main` | Claude | fix(media): follow HTTP range rules when streaming video | +86 / −12 |
+| 2026-11-30 01:21 | `c0deb7b` | `main` | Claude | fix(pipeline): leave a silent slide's transcript empty | +41 / −2 |
+| 2026-11-30 01:21 | `3571bd9` | `main` | Claude | fix(search): match intent cue words as whole words, quotes as double quotes | +98 / −26 |
+| 2026-11-30 01:22 | `84c88b6` | `main` | Claude | fix(metadata): rebuild the search index properly on import | +129 / −19 |
+| 2026-11-30 01:25 | `6578af1` | `main` | Claude | fix(deps): put the app's startup imports in requirements-base.txt | +7 / −6 |
+| 2026-11-30 01:25 | `c1b44d2` | `main` | Claude | fix(frontend): let large uploads finish and show failed uploads as failed | +14 / −4 |
+| 2026-11-30 01:28 | `a2cf8d5` | `main` | Claude | docs: record the two audit issues that need a team decision | +55 / −0 |
+| 2026-11-30 01:28 | `18bf1cb` | `main` | Claude | fix(chart_processor): fail instead of returning sample chart data | +93 / −4 |
+| 2026-11-30 01:30 | `d54680e` | `main` | Claude | fix(pipeline): resolve videos left "processing" by earlier failures | +32 / −2 |
+| 2026-11-30 07:51 | `f9df801` | `main` | Claude | Merge ccr-f17d76f2-8s4miw into the audit-fix branch *(merge)* | +0 / −0 |
+| 2026-11-30 08:59 | `2a86604` | `main` | Claude | docs(audit): add follow-up code audit with prioritised findings | +213 / −0 |
+| 2026-11-30 09:09 | `bae6564` | `main` | Claude | fix(pipeline): queue ingestion jobs and give them their own thread pool | +230 / −9 |
+| 2026-11-30 09:12 | `3f7bfbd` | `main` | Claude | fix(videos): run reindex off the event loop and refuse it during a job | +152 / −10 |
+| 2026-11-30 09:14 | `4dea8af` | `main` | Claude | perf(search): load each video's index once and reuse it across searches | +122 / −7 |
+| 2026-11-30 09:16 | `70dc205` | `main` | Claude | fix(pipeline): give each ingestion run its own keyframe folder | +115 / −8 |
+| 2026-11-30 09:17 | `98e6f1a` | `main` | Claude | fix(metadata): keep chart_processor's figure text in metadata and exports | +73 / −16 |
+| 2026-11-30 09:18 | `ce56a5b` | `main` | Claude | fix(verifier): stop the mock verifier from describing images it never saw | +27 / −10 |
+| 2026-11-30 09:19 | `1190631` | `main` | Claude | fix(verifier): give the keyframe bonus only when the keyframe file exists | +14 / −2 |
+| 2026-11-30 09:20 | `fb1d207` | `main` | Claude | fix(media): serve the video stream route from the threadpool | +14 / −1 |
+| 2026-11-30 09:20 | `9d3b761` | `main` | Claude | fix(videos): refuse undecodable uploads when a real segmenter runs | +115 / −2 |
+| 2026-11-30 09:21 | `4c24202` | `main` | Claude | chore(docker): publish the API on localhost only, pin uv, keep one worker | +14 / −3 |
+| 2026-11-30 09:21 | `d26a2d0` | `main` | Claude | chore(docker): keep backend/data out of the backend image | +3 / −0 |
+| 2026-11-30 09:22 | `5c200ac` | `main` | Claude | fix(frontend): load every lecture, not only the first 100 | +13 / −5 |
+| 2026-11-30 09:22 | `5166537` | `main` | Claude | fix(frontend): release the upload probe's blob URL when metadata fails | +6 / −0 |
+| 2026-11-30 09:22 | `3f76304` | `main` | Claude | fix(frontend): let a failed upload be removed from the sidebar | +22 / −7 |
+| 2026-11-30 09:22 | `9616d7d` | `main` | Claude | fix(frontend): show a lecture's slides when it is opened | +23 / −13 |
+| 2026-11-30 09:23 | `ac7f788` | `main` | Claude | fix(frontend): keep browser connections free while many lectures index | +38 / −8 |
+| 2026-11-30 09:25 | `56870f3` | `main` | Claude | docs(audit): record which follow-up audit findings are fixed | +30 / −0 |
+| 2026-11-30 09:25 | `7e63a00` | `main` | Claude | fix(frontend): say on the login page that sign-in is a demo | +16 / −0 |
 | 2026-11-30 15:00 | `938630d` | `main` | callmelucian | Merge pull request #7 from callmelucian/ccr-f17d76f2-8s4miw *(merge)* | +0 / −0 |
 | 2026-11-30 15:01 | `e57670c` | `main` | callmelucian | Merge pull request #8 from callmelucian/ccr-7080bd4f-uh61hg *(merge)* | +0 / −0 |
 | 2026-11-30 15:02 | `ded8215` | `main` | callmelucian | Merge pull request #9 from callmelucian/ccr-6438daac-22cev8 *(merge)* | +0 / −0 |
@@ -140,17 +223,28 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-02 17:27 | `3dbc5f7` | `main` | callmelucian | docs: Finalize presentation slides | +191 / −103 |
 | 2026-12-03 09:22 | `7d4745b` | `main` | callmelucian | Merge pull request #14 from callmelucian/feature/study-notebooks *(merge)* | +0 / −0 |
 | 2026-12-09 22:53 | `aecf572` | `main` | callmelucian | Slides' | +5930 / −507 |
+| 2026-12-10 15:54 | `a30aef8` | `main` | Claude | Merge feat/hf-local-reranker into main *(merge)* | +0 / −0 |
+| 2026-12-10 15:54 | `50dab77` | `main` | Claude | Merge Chart/Graph-Processor into main *(merge)* | +0 / −0 |
+| 2026-12-10 15:55 | `8ef914f` | `main` | Claude | Merge extra-features-lecture-online into main *(merge)* | +0 / −0 |
+| 2026-12-10 15:57 | `c812388` | `main` | Claude | perf(ocr): reuse OCR for a slide shown again later, not only the previous one | +36 / −15 |
 | 2026-12-10 22:52 | `514d1c0` | `main` | callmelucian | Finalize slides | +99 / −63 |
+| 2026-12-11 10:02 | `6499f0c` | `main` | Claude | docs(report): sync final report with the final presentation slides | +348 / −207 |
+| 2026-12-11 10:55 | `0e4008e` | `main` | Claude | docs(report): regenerate Word version of the final report from the synced LaTeX source | +0 / −0 |
 | 2026-12-11 16:52 | `3278adb` | `main` | callmelucian | Merge pull request #17 from callmelucian/claude/merge-lecture-outline *(merge)* | +0 / −0 |
 | 2026-12-11 16:52 | `916d5a0` | `main` | callmelucian | Merge pull request #16 from callmelucian/claude/merge-hf-local-reranker *(merge)* | +0 / −0 |
 | 2026-12-11 16:52 | `23456b4` | `main` | callmelucian | Merge pull request #18 from callmelucian/claude/port-global-ocr-reuse *(merge)* | +0 / −0 |
 | 2026-12-11 16:53 | `9fc1cff` | `main` | callmelucian | Merge pull request #15 from callmelucian/claude/merge-chart-graph-processor *(merge)* | +0 / −0 |
 | 2026-12-11 16:53 | `b4b6e15` | `main` | callmelucian | Merge pull request #19 from callmelucian/feature/study-notebooks *(merge)* | +0 / −0 |
 | 2026-12-11 18:03 | `07f4155` | `main` | callmelucian | Merge pull request #20 from callmelucian/ccr-1c8f6fe9-ekg89h *(merge)* | +0 / −0 |
+| 2026-12-12 02:47 | `a7dfbd5` | `main` | Claude | docs(ai-usage): add Tan Minh's AI usage folder compiled from existing logs | +73 / −0 |
+| 2026-12-12 03:16 | `4c582b0` | `main` | Claude | Merge branch 'claude/happy-newton-h2p4ue' into main *(merge)* | +0 / −0 |
+| 2026-12-12 03:16 | `610ee63` | `main` | Claude | Merge branch 'feat/cpu-segmenter-ocr-speedup' into main (history only) *(merge)* | +0 / −0 |
+| 2026-12-12 03:16 | `2cf16fb` | `main` | Claude | Merge branch 'ndhuy' into main *(merge)* | +0 / −0 |
+| 2026-12-12 03:16 | `9650104` | `main` | Claude | Merge branch 'ocr-segmenter-profiling' into main *(merge)* | +0 / −0 |
 
 ## Section 2 — Trần Gia Huy
 
-59 commits, 7 merges, +22,753 / −4,065 lines.
+60 commits, 7 merges, +22,960 / −4,065 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -220,6 +314,7 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-01 12:02 | `5a71f84` | `main` | FubuGold | docs(report): add CS252 final engineering report (LaTeX, PDF, and v2 Word) | +1157 / −0 |
 | 2026-12-08 14:31 | `53d9e91` | `main` | FubuGold | feat(auth): add user authentication, role-based access control, and user management | +3549 / −464 |
 | 2026-12-10 22:53 | `14dc201` | `main` | FubuGold | feat(auth): add self-service account removal and clear upload queue across sessions | +245 / −6 |
+| 2026-12-11 23:24 | `b9ad67d` | `main` | FubuGold | docs(ai-usage): add Gia Huy Weeks 06-10 log and AI usage declaration | +207 / −0 |
 
 ## Section 3 — Bùi Đỗ Thiên Ân
 
@@ -259,34 +354,35 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 
 ## Section 4 — Nguyễn Đức Huy
 
-19 commits, 1 merges, +5,775 / −177 lines.
+20 commits, 1 merges, +5,830 / −209 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
-| 2026-11-06 22:44 | `4cfe870` | `ndhuy` | SpheraXX | docs(format): add data format spec v0.1, example and H04 plan | +302 / −0 |
-| 2026-11-06 22:44 | `218c3d4` | `ndhuy` | SpheraXX | docs(dataset): add dataset candidates for benchmark corpus | +46 / −0 |
-| 2026-11-06 22:44 | `0e28efb` | `ndhuy` | SpheraXX | feat(lpm-trial): add LPM preprocessing trial scripts and results | +576 / −0 |
-| 2026-11-06 22:45 | `2de54c8` | `ndhuy` | SpheraXX | docs(h04): record git commit log | +437 / −0 |
-| 2026-11-06 22:45 | `72ea0fc` | `ndhuy` | SpheraXX | docs(h04): add development report, screenshots and AI usage | +112 / −0 |
-| 2026-11-06 22:45 | `6b91778` | `ndhuy` | SpheraXX | feat(preprocessing): add slide video pipeline CLI and validator | +296 / −0 |
-| 2026-11-06 22:59 | `f822269` | `ndhuy` | SpheraXX | fixing typo | +6 / −6 |
-| 2026-11-12 20:18 | `a40f7ba` | `ndhuy` | SpheraXX | Merge remote-tracking branch 'origin/main' into ndhuy *(merge)* | +0 / −0 |
-| 2026-11-12 20:19 | `6c02a5a` | `ndhuy` | SpheraXX | docs(w05): revise presentation slides after instructor feedback | +975 / −0 |
-| 2026-11-12 20:22 | `0968099` | `ndhuy` | SpheraXX | docs(w05): add PowerPoint export of the revised slides | +4 / −0 |
-| 2026-11-12 21:55 | `49a1c70` | `ndhuy` | SpheraXX | docs(w05): move parameter 2 to appendix, widen problem input | +103 / −143 |
-| 2026-11-12 21:59 | `a4ed43b` | `ndhuy` | SpheraXX | docs(w05): clarify cost definition and pattern on slide 14 | +8 / −7 |
-| 2026-11-27 23:52 | `b2f074d` | `ocr-segmenter-profiling` | SpheraXX | feat(profiling): add segmenter and OCR profiling script | +1022 / −0 |
-| 2026-11-27 23:52 | `4547253` | `ocr-segmenter-profiling` | SpheraXX | feat(profiling): add LPM manual slide boundaries for segmenter scoring | +0 / −0 |
+| 2026-11-06 22:44 | `4cfe870` | `main` | SpheraXX | docs(format): add data format spec v0.1, example and H04 plan | +302 / −0 |
+| 2026-11-06 22:44 | `218c3d4` | `main` | SpheraXX | docs(dataset): add dataset candidates for benchmark corpus | +46 / −0 |
+| 2026-11-06 22:44 | `0e28efb` | `main` | SpheraXX | feat(lpm-trial): add LPM preprocessing trial scripts and results | +576 / −0 |
+| 2026-11-06 22:45 | `2de54c8` | `main` | SpheraXX | docs(h04): record git commit log | +437 / −0 |
+| 2026-11-06 22:45 | `72ea0fc` | `main` | SpheraXX | docs(h04): add development report, screenshots and AI usage | +112 / −0 |
+| 2026-11-06 22:45 | `6b91778` | `main` | SpheraXX | feat(preprocessing): add slide video pipeline CLI and validator | +296 / −0 |
+| 2026-11-06 22:59 | `f822269` | `main` | SpheraXX | fixing typo | +6 / −6 |
+| 2026-11-12 20:18 | `a40f7ba` | `main` | SpheraXX | Merge remote-tracking branch 'origin/main' into ndhuy *(merge)* | +0 / −0 |
+| 2026-11-12 20:19 | `6c02a5a` | `main` | SpheraXX | docs(w05): revise presentation slides after instructor feedback | +975 / −0 |
+| 2026-11-12 20:22 | `0968099` | `main` | SpheraXX | docs(w05): add PowerPoint export of the revised slides | +4 / −0 |
+| 2026-11-12 21:55 | `49a1c70` | `main` | SpheraXX | docs(w05): move parameter 2 to appendix, widen problem input | +103 / −143 |
+| 2026-11-12 21:59 | `a4ed43b` | `main` | SpheraXX | docs(w05): clarify cost definition and pattern on slide 14 | +8 / −7 |
+| 2026-11-27 23:52 | `b2f074d` | `main` | SpheraXX | feat(profiling): add segmenter and OCR profiling script | +1022 / −0 |
+| 2026-11-27 23:52 | `4547253` | `main` | SpheraXX | feat(profiling): add LPM manual slide boundaries for segmenter scoring | +0 / −0 |
 | 2026-12-04 23:32 | `501f09e` | `main` | SpheraXX | feat(frontend): add the Local (Hugging Face) choice to Settings | +11 / −6 |
 | 2026-12-04 23:32 | `5c604a2` | `main` | SpheraXX | feat(search): offer Local (Hugging Face) as an AI model choice | +48 / −11 |
 | 2026-12-04 23:32 | `f9ac08f` | `main` | SpheraXX | feat(verifier): add a local Hugging Face cross-encoder verifier | +311 / −0 |
 | 2026-12-04 23:33 | `5e5be04` | `main` | SpheraXX | feat(eval): compare verifiers with --ai-provider and add labelled queries | +12 / −4 |
 | 2026-12-11 22:06 | `ae7db85` | `main` | SpheraXX | docs(ai-usage): add Duc Huy's AI usage folder (summary, weekly logs, demo video slot) | +140 / −0 |
 | 2026-12-11 23:06 | `0d154e5` | `main` | SpheraXX | docs(submission): add draft Git Commit Log (summary, per-member logs, generator scripts) | +1366 / −0 |
+| 2026-12-11 23:26 | `fd7bc88` | `main` | SpheraXX | docs(submission): detect repeated commits by patch-id, not by message | +55 / −32 |
 
 ## Section 5 — Lý Trần Thái
 
-8 commits, 0 merges, +15,435 / −539 lines.
+9 commits, 0 merges, +15,690 / −539 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
@@ -298,6 +394,7 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-01 10:30 | `8b3d481` | `main` | LyTranThai | new model | +788 / −18 |
 | 2026-12-02 13:49 | `1447bcc` | `main` | LyTranThai | Final | +7081 / −430 |
 | 2026-12-04 06:15 | `eb0b25f` | `main` | LyTranThai | docs(asr,chart): finalize handover reports and main convergence notes | +98 / −78 |
+| 2026-12-12 08:59 | `6004da5` | `main` | LyTranThai | docs(ai-usage): add Tran-Thai weekly logs and AI usage declaration | +255 / −0 |
 
 ## Section 6 — Trần Đăng Khoa
 
@@ -310,127 +407,22 @@ Generated 2026-12-11 23:16 from the GitHub repository `callmelucian/cs252-final-
 | 2026-12-01 20:12 | `3da7d46` | `main` | trankhoa8581 | docs(pipeline): add CPU ingestion profiler and document segmenter/OCR tuning vars | +251 / −16 |
 | 2026-12-01 20:12 | `31f0955` | `main` | trankhoa8581 | perf(ocr): use DocLayout-S and tiny tier on CPU, 720p resize, V3 JSON parser, and incremental diff OCR | +748 / −118 |
 | 2026-12-01 20:12 | `5a7d670` | `main` | trankhoa8581 | perf(segmenter): add 1-pass low-res FastVisualSegmenter with grid diff and batch keyframes | +449 / −11 |
-| 2026-12-01 20:12 | `dd54d40` | `feat/cpu-segmenter-ocr-speedup` | trankhoa8581 | docs(pipeline): add CPU ingestion profiler and document segmenter/OCR tuning vars | +251 / −16 |
-| 2026-12-01 20:12 | `2fc4168` | `feat/cpu-segmenter-ocr-speedup` | trankhoa8581 | perf(pipeline): enable global OCR reuse and limit concurrent CPU ingestions | +84 / −18 |
-| 2026-12-01 20:12 | `cc4d36d` | `feat/cpu-segmenter-ocr-speedup` | trankhoa8581 | perf(ocr): use DocLayout-S and tiny tier on CPU, 720p resize, V3 JSON parser, and incremental diff OCR | +748 / −118 |
-| 2026-12-01 20:12 | `bbcb2fd` | `feat/cpu-segmenter-ocr-speedup` | trankhoa8581 | perf(segmenter): add 1-pass low-res FastVisualSegmenter with grid diff and batch keyframes | +449 / −11 |
+| 2026-12-01 20:12 | `dd54d40` | `main` | trankhoa8581 | docs(pipeline): add CPU ingestion profiler and document segmenter/OCR tuning vars | +251 / −16 |
+| 2026-12-01 20:12 | `2fc4168` | `main` | trankhoa8581 | perf(pipeline): enable global OCR reuse and limit concurrent CPU ingestions | +84 / −18 |
+| 2026-12-01 20:12 | `cc4d36d` | `main` | trankhoa8581 | perf(ocr): use DocLayout-S and tiny tier on CPU, 720p resize, V3 JSON parser, and incremental diff OCR | +748 / −118 |
+| 2026-12-01 20:12 | `bbcb2fd` | `main` | trankhoa8581 | perf(segmenter): add 1-pass low-res FastVisualSegmenter with grid diff and batch keyframes | +449 / −11 |
 | 2026-12-01 22:00 | `1633783` | `main` | trankhoa8581 | chore(ocr): update ppstructurev3_fast_cpu benchmark results | +3 / −0 |
 | 2026-12-01 22:00 | `0086195` | `main` | trankhoa8581 | fix(ocr): keep layout accuracy while harvesting table text and inline formulas | +217 / −52 |
-| 2026-12-01 22:00 | `5cc0658` | `feat/cpu-segmenter-ocr-speedup` | trankhoa8581 | chore(ocr): update ppstructurev3_fast_cpu benchmark results | +3 / −0 |
-| 2026-12-01 22:00 | `200d424` | `feat/cpu-segmenter-ocr-speedup` | trankhoa8581 | fix(ocr): keep layout accuracy while harvesting table text and inline formulas | +217 / −52 |
+| 2026-12-01 22:00 | `5cc0658` | `main` | trankhoa8581 | chore(ocr): update ppstructurev3_fast_cpu benchmark results | +3 / −0 |
+| 2026-12-01 22:00 | `200d424` | `main` | trankhoa8581 | fix(ocr): keep layout accuracy while harvesting table text and inline formulas | +217 / −52 |
 
 ## Section 7 — Ngô Tấn Đạt
 
-2 commits, 1 merges, +1,316 / −24 lines.
+3 commits, 1 merges, +1,374 / −24 lines.
 
 | Date | Hash | Branch | Author | Message | +/− |
 |---|---|---|---|---|---|
 | 2026-10-16 20:52 | `bbc7205` | `main` | diamondzone1 | Merge pull request #1 from callmelucian/tandat *(merge)* | +0 / −0 |
 | 2026-10-16 20:52 | `4cbb1bb` | `main` | TanDat | add role in team_contract | +1 / −0 |
 | 2026-12-07 13:47 | `8c9c132` | `main` | TanDat | feat(lecture-outline): add CPU chapter generation and notebook integration | +1315 / −24 |
-
-## Section 8 — AI agent (Claude Code) — to be assigned
-
-94 commits, 5 merges, +12,532 / −2,702 lines.
-
-| Date | Hash | Branch | Author | Message | +/− |
-|---|---|---|---|---|---|
-| 2026-11-20 10:33 | `c65e865` | `main` | Claude | test(embedder): skip torch-dependent SigLIP2 tests when torch is absent | +4 / −1 |
-| 2026-11-20 10:35 | `5bbace5` | `main` | Claude | fix(retrieval): gate out-of-domain queries on content-word matches | +386 / −34 |
-| 2026-11-20 10:37 | `ea45bc3` | `main` | Claude | fix(verifier): reject out-of-domain hits in mock and Gemini verifiers | +241 / −88 |
-| 2026-11-20 10:38 | `9dc05a4` | `main` | Claude | fix(indexing): detect stale 384-d indices and add re-embedding path | +335 / −13 |
-| 2026-11-20 10:39 | `e49bf8e` | `main` | Claude | fix(frontend): only remove a deleted video after the backend confirms | +5 / −2 |
-| 2026-11-20 10:39 | `e4a0ec9` | `main` | Claude | fix(frontend): show real search errors instead of mock results | +60 / −21 |
-| 2026-11-20 10:40 | `3718469` | `main` | Claude | docs(ai-usage): add week 07 AI usage entry | +3 / −0 |
-| 2026-11-20 10:40 | `ca6d99b` | `main` | Claude | feat(retrieval): boost segments whose OCR contains quoted on-screen text | +75 / −3 |
-| 2026-11-21 04:20 | `36422b1` | `main` | Claude | Preload the SigLIP2 embedder when the server starts | +96 / −0 |
-| 2026-11-21 04:20 | `3bcc4a3` | `main` | Claude | Fix concurrent ingestion: serialize the shared PP-StructureV3 model | +176 / −0 |
-| 2026-11-21 04:22 | `9f763f4` | `main` | Claude | Pause a busy Gemini model for BUSY_COOLDOWN_S after 503/504 | +51 / −3 |
-| 2026-11-21 04:22 | `c13af50` | `main` | Claude | Stop ingestion cleanly when its video is deleted mid-run | +196 / −1 |
-| 2026-11-21 04:23 | `54351fb` | `main` | Claude | Reuse OCR/figure results for repeated slides | +159 / −4 |
-| 2026-11-21 04:25 | `b61db9b` | `main` | Claude | Add search evaluation script and a draft query set | +351 / −0 |
-| 2026-11-25 16:43 | `22147f2` | `main` | Claude | fix(search): search all checked videos via target.type "videos" (H1) | +102 / −27 |
-| 2026-11-25 16:44 | `ac79a3e` | `main` | Claude | perf(ingestion): one PP-StructureV3 inference per keyframe (H2) | +52 / −54 |
-| 2026-11-25 16:45 | `d6e2045` | `main` | Claude | fix(ingestion): silent slides keep an empty ASR transcript (H3) | +53 / −2 |
-| 2026-11-25 16:46 | `4483377` | `main` | Claude | fix(ui): truthful upload/indexing state, tracked job pollers, progress (H5) | +304 / −121 |
-| 2026-11-25 16:47 | `bb8e374` | `main` | Claude | fix(ui): preview lists all slide segments; search opens on Matched Moments (H6) | +129 / −118 |
-| 2026-11-25 16:48 | `ba173d9` | `main` | Claude | refactor(api): remove /reprocess and basic/deep PreprocessingMode (H4) | +24 / −110 |
-| 2026-11-25 16:50 | `43b508e` | `main` | Claude | fix(search): real OCR/ASR attribution; enforce temporal, drop visual_attrs (H7) | +277 / −42 |
-| 2026-11-25 16:52 | `e1a9a4e` | `main` | Claude | fix(storage): store media paths relative to their storage dirs (M1) | +209 / −19 |
-| 2026-11-25 16:53 | `7edae7a` | `main` | Claude | fix(media): 416 for unsatisfiable ranges, suffix ranges, keyframe confinement (M3) | +85 / −11 |
-| 2026-11-25 16:53 | `272a286` | `main` | Claude | fix(upload): validate format and size, stream to disk off the event loop (M2) | +90 / −7 |
-| 2026-11-25 16:54 | `c2c7b33` | `main` | Claude | refactor(search): async route awaits the orchestrator directly (M6) | +27 / −33 |
-| 2026-11-25 16:56 | `8d00c52` | `main` | Claude | fix(db): deleting a corpus no longer deletes its videos (M5) | +26 / −1 |
-| 2026-11-25 16:56 | `7e29eab` | `main` | Claude | fix(ui): load every page of the video list (M4) | +14 / −3 |
-| 2026-11-25 16:56 | `299455a` | `main` | Claude | fix(config): env-configurable CORS, gated metadata import, aligned defaults (M7) | +140 / −17 |
-| 2026-11-25 16:57 | `4b3b3a5` | `main` | Claude | fix(ui): stop silently rescaling playback to mismatched timelines (L4) | +19 / −5 |
-| 2026-11-25 16:57 | `ea8d244` | `main` | Claude | chore(ui): enable strict TypeScript (L3) | +0 / −0 |
-| 2026-11-25 16:57 | `5dddd8d` | `main` | Claude | chore(deps): drop unused openai-whisper and easyocr (L2) | +1 / −3 |
-| 2026-11-25 16:57 | `3dab9e2` | `main` | Claude | chore(ui): remove unused ChatStream, chat types/data and video.js (L1) | +2 / −282 |
-| 2026-11-25 16:58 | `e47877a` | `main` | Claude | docs: rewrite AGENT.md for the Python/React stack; README setup (L4) | +124 / −94 |
-| 2026-11-25 17:00 | `f2d2f10` | `main` | Claude | docs: align frontend, keyframe and architecture docs with the code | +171 / −237 |
-| 2026-11-25 17:01 | `b1e510c` | `main` | Claude | docs(api): document reindex, metadata endpoints, multi-video target, limits | +177 / −107 |
-| 2026-11-25 17:02 | `b64962a` | `main` | Claude | docs(docker): data/cache volumes, GPU reservation and env overrides | +43 / −7 |
-| 2026-11-25 17:05 | `2bbab3b` | `main` | Claude | docs(config): list every env var the code reads; relative links | +40 / −18 |
-| 2026-11-25 17:05 | `ef8469f` | `main` | Claude | docs(pipeline): fix model drift and document the real retrieval behaviour | +154 / −123 |
-| 2026-11-27 11:51 | `925eb2b` | `main` | Claude | docs(plans): user management and preprocessing efficiency plan | +387 / −0 |
-| 2026-11-27 11:56 | `d77d149` | `main` | Claude | fix(videos): run the pipeline for reprocess requests | +23 / −2 |
-| 2026-11-27 11:56 | `29052cd` | `main` | Claude | fix(media): serve keyframes from the segment's stored keyframe path | +70 / −4 |
-| 2026-11-27 11:58 | `e323ed7` | `main` | Claude | docs(plans): add progressive stage-by-stage indexing design | +124 / −1 |
-| 2026-11-27 12:55 | `430f7d8` | `main` | Claude | feat(index): publish search indices as atomic versions | +162 / −20 |
-| 2026-11-27 12:55 | `d33989b` | `main` | Claude | refactor(embedder): add fuse_components to combine separately encoded vectors | +50 / −4 |
-| 2026-11-27 13:00 | `a04dc0a` | `main` | Claude | feat(pipeline): index videos stage by stage, searchable after each stage | +561 / −210 |
-| 2026-11-27 13:00 | `5a05ce8` | `main` | Claude | feat(jobs): add per-stage progress model and tracker | +264 / −0 |
-| 2026-11-27 13:02 | `384f556` | `main` | Claude | feat(jobs): stream job progress as Server-Sent Events | +66 / −2 |
-| 2026-11-27 13:02 | `79a2e53` | `main` | Claude | feat(jobs): expose per-stage progress and index state in the API | +208 / −6 |
-| 2026-11-27 13:06 | `1a5062d` | `main` | Claude | feat(search): search videos that are still being indexed | +492 / −24 |
-| 2026-11-27 13:11 | `b1dda8a` | `main` | Claude | docs(api): document progressive indexing, stage progress and the SSE stream | +63 / −0 |
-| 2026-11-27 13:11 | `d7028c7` | `main` | Claude | feat(frontend): live per-stage indexing progress and search on partial indexes | +505 / −91 |
-| 2026-11-27 13:24 | `9a0c999` | `main` | Claude | feat(hardware): let users choose a hardware effort level per job | +520 / −29 |
-| 2026-11-27 13:26 | `ebf8b58` | `main` | Claude | docs(hardware): document effort levels and their settings | +31 / −0 |
-| 2026-11-27 13:26 | `3944ba7` | `main` | Claude | feat(frontend): choose the hardware effort level for uploads | +179 / −2 |
-| 2026-11-28 05:37 | `dff39ff` | `main` | Claude | Merge feature/preprocessing-efficiency into initial-system line *(merge)* | +0 / −0 |
-| 2026-11-28 05:39 | `0e570a1` | `main` | Claude | feat(corpora): persist folder rename, delete, merge and video moves | +514 / −68 |
-| 2026-11-28 05:42 | `21d3346` | `main` | Claude | feat(settings): replace placeholder settings with real ones | +500 / −157 |
-| 2026-11-28 05:44 | `7771866` | `main` | Claude | chore(docker): run on CPU by default, GPU through an override file | +33 / −14 |
-| 2026-11-28 05:44 | `09df77d` | `main` | Claude | feat(frontend): reprocess or rebuild the index of a lecture from the sidebar | +361 / −14 |
-| 2026-11-28 05:54 | `1e2b243` | `main` | Claude | feat(pipeline): integrate the team chart_processor into the figure stage | +608 / −17 |
-| 2026-11-28 05:56 | `57481cc` | `main` | Claude | fix(ui): compact sidebar storage footer; document the chart processor setup | +15 / −3 |
-| 2026-11-30 01:17 | `3389b52` | `main` | Claude | fix(videos): schedule the pipeline when a video is reprocessed | +16 / −2 |
-| 2026-11-30 01:17 | `c244b39` | `main` | Claude | fix(media): serve keyframes from the segment's stored keyframe_path | +85 / −18 |
-| 2026-11-30 01:19 | `141dc78` | `main` | Claude | fix(pipeline): mark the video failed when its ingestion fails | +115 / −5 |
-| 2026-11-30 01:20 | `ca748a2` | `main` | Claude | fix(media): follow HTTP range rules when streaming video | +86 / −12 |
-| 2026-11-30 01:21 | `c0deb7b` | `main` | Claude | fix(pipeline): leave a silent slide's transcript empty | +41 / −2 |
-| 2026-11-30 01:21 | `3571bd9` | `main` | Claude | fix(search): match intent cue words as whole words, quotes as double quotes | +98 / −26 |
-| 2026-11-30 01:22 | `84c88b6` | `main` | Claude | fix(metadata): rebuild the search index properly on import | +129 / −19 |
-| 2026-11-30 01:25 | `6578af1` | `main` | Claude | fix(deps): put the app's startup imports in requirements-base.txt | +7 / −6 |
-| 2026-11-30 01:25 | `c1b44d2` | `main` | Claude | fix(frontend): let large uploads finish and show failed uploads as failed | +14 / −4 |
-| 2026-11-30 01:28 | `a2cf8d5` | `main` | Claude | docs: record the two audit issues that need a team decision | +55 / −0 |
-| 2026-11-30 01:28 | `18bf1cb` | `main` | Claude | fix(chart_processor): fail instead of returning sample chart data | +93 / −4 |
-| 2026-11-30 01:30 | `d54680e` | `main` | Claude | fix(pipeline): resolve videos left "processing" by earlier failures | +32 / −2 |
-| 2026-11-30 07:51 | `f9df801` | `main` | Claude | Merge ccr-f17d76f2-8s4miw into the audit-fix branch *(merge)* | +0 / −0 |
-| 2026-11-30 08:59 | `2a86604` | `main` | Claude | docs(audit): add follow-up code audit with prioritised findings | +213 / −0 |
-| 2026-11-30 09:09 | `bae6564` | `main` | Claude | fix(pipeline): queue ingestion jobs and give them their own thread pool | +230 / −9 |
-| 2026-11-30 09:12 | `3f7bfbd` | `main` | Claude | fix(videos): run reindex off the event loop and refuse it during a job | +152 / −10 |
-| 2026-11-30 09:14 | `4dea8af` | `main` | Claude | perf(search): load each video's index once and reuse it across searches | +122 / −7 |
-| 2026-11-30 09:16 | `70dc205` | `main` | Claude | fix(pipeline): give each ingestion run its own keyframe folder | +115 / −8 |
-| 2026-11-30 09:17 | `98e6f1a` | `main` | Claude | fix(metadata): keep chart_processor's figure text in metadata and exports | +73 / −16 |
-| 2026-11-30 09:18 | `ce56a5b` | `main` | Claude | fix(verifier): stop the mock verifier from describing images it never saw | +27 / −10 |
-| 2026-11-30 09:19 | `1190631` | `main` | Claude | fix(verifier): give the keyframe bonus only when the keyframe file exists | +14 / −2 |
-| 2026-11-30 09:20 | `fb1d207` | `main` | Claude | fix(media): serve the video stream route from the threadpool | +14 / −1 |
-| 2026-11-30 09:20 | `9d3b761` | `main` | Claude | fix(videos): refuse undecodable uploads when a real segmenter runs | +115 / −2 |
-| 2026-11-30 09:21 | `4c24202` | `main` | Claude | chore(docker): publish the API on localhost only, pin uv, keep one worker | +14 / −3 |
-| 2026-11-30 09:21 | `d26a2d0` | `main` | Claude | chore(docker): keep backend/data out of the backend image | +3 / −0 |
-| 2026-11-30 09:22 | `5c200ac` | `main` | Claude | fix(frontend): load every lecture, not only the first 100 | +13 / −5 |
-| 2026-11-30 09:22 | `5166537` | `main` | Claude | fix(frontend): release the upload probe's blob URL when metadata fails | +6 / −0 |
-| 2026-11-30 09:22 | `3f76304` | `main` | Claude | fix(frontend): let a failed upload be removed from the sidebar | +22 / −7 |
-| 2026-11-30 09:22 | `9616d7d` | `main` | Claude | fix(frontend): show a lecture's slides when it is opened | +23 / −13 |
-| 2026-11-30 09:23 | `ac7f788` | `main` | Claude | fix(frontend): keep browser connections free while many lectures index | +38 / −8 |
-| 2026-11-30 09:25 | `56870f3` | `main` | Claude | docs(audit): record which follow-up audit findings are fixed | +30 / −0 |
-| 2026-11-30 09:25 | `7e63a00` | `main` | Claude | fix(frontend): say on the login page that sign-in is a demo | +16 / −0 |
-| 2026-12-10 15:54 | `a30aef8` | `main` | Claude | Merge feat/hf-local-reranker into main *(merge)* | +0 / −0 |
-| 2026-12-10 15:54 | `50dab77` | `main` | Claude | Merge Chart/Graph-Processor into main *(merge)* | +0 / −0 |
-| 2026-12-10 15:55 | `8ef914f` | `main` | Claude | Merge extra-features-lecture-online into main *(merge)* | +0 / −0 |
-| 2026-12-10 15:57 | `c812388` | `main` | Claude | perf(ocr): reuse OCR for a slide shown again later, not only the previous one | +36 / −15 |
-| 2026-12-11 10:02 | `6499f0c` | `main` | Claude | docs(report): sync final report with the final presentation slides | +348 / −207 |
-| 2026-12-11 10:55 | `0e4008e` | `main` | Claude | docs(report): regenerate Word version of the final report from the synced LaTeX source | +0 / −0 |
+| 2026-12-12 03:31 | `1077629` | `main` | TanDat | docs(ai-usage): add Tan-Dat weekly project log | +58 / −0 |

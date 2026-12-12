@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_commit_log import MEMBERS, TASKS, collect, duplicates, git, stats  # noqa: E402
+from gen_commit_log import AGENT_NAMES, CONTRIB, MEMBERS, REASONING, TASKS, VIDEO, collect, git, stats  # noqa: E402
 
 # Roles as printed on the report's cover page.
 ROLES = {
@@ -80,9 +80,10 @@ def tex(s):
 
 
 def md_inline(s):
-    """Escape text and turn `code` into \\texttt{code}."""
+    """Escape text and turn `code` into \\texttt{code} and **bold** into \\textbf{bold}."""
     parts = s.split("`")
-    return "".join(tex(p) if i % 2 == 0 else f"\\texttt{{{tex(p)}}}" for i, p in enumerate(parts))
+    out = "".join(tex(p) if i % 2 == 0 else f"\\texttt{{{tex(p)}}}" for i, p in enumerate(parts))
+    return re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", out)
 
 
 def video_links(repo):
@@ -146,10 +147,11 @@ def main():
     T.append(r"\section*{Section 0 --- Summary}\addcontentsline{toc}{section}{Section 0 --- Summary}")
     T.append(r"\subsection*{0.1 \quad Contribution Overview}")
     T.append(r"\begin{table}[H]\centering\footnotesize")
-    T.append(r"\caption{Commits per member on all GitHub branches. Contribution \% is agreed by the team (total 100\,\%); "
-             r"the share of commits is shown only as a reference.}")
+    T.append(r"\caption{Commits per member on all GitHub branches. Contribution \% was agreed by the team (total 100\,\%); "
+             r"the share of commits is shown only as a reference. Commits authored by \texttt{Claude} were made by "
+             r"Claude Code sessions run by Nguyễn Tấn Minh and count for Tấn Minh.}")
     T.append(r"\renewcommand{\arraystretch}{1.15}")
-    T.append(r"\begin{tabularx}{\textwidth}{@{}l L{2.75cm} Y R{1.05cm} R{1.0cm} R{2.6cm} R{1.3cm} L{1.7cm}@{}}")
+    T.append(r"\begin{tabularx}{\textwidth}{@{}l L{2.6cm} Y R{1.9cm} R{1.0cm} R{2.5cm} R{1.2cm} R{1.3cm}@{}}")
     T.append(r"\toprule")
     T.append(r"\textbf{ID} & \textbf{Full name} & \textbf{Git username(s)} & \textbf{Commits} & \textbf{Merges} & "
              r"\textbf{Lines +/--} & \textbf{Share of commits} & \textbf{Contrib. \%} \\")
@@ -157,37 +159,18 @@ def main():
     for sid, name, names in MEMBERS:
         n, m, a, d = stats(groups[sid])
         used = [x for x in names if any(c["author"] == x for c in groups[sid])]
+        agent = sum(1 for c in groups[sid] if not c["merge"] and c["author"] in AGENT_NAMES)
+        users = ", ".join(f"\\texttt{{{tex(u)}}}" + (" (Claude Code)" if u in AGENT_NAMES else "") for u in used) or "---"
+        cnt = f"{n}\\newline{{\\scriptsize ({n - agent} own + {agent} Claude Code)}}" if agent else str(n)
         share = f"{100 * n / total_nm:.1f}" if total_nm else "0"
-        T.append(f"{sid} & {tex(name)} & {', '.join(f'\\texttt{{{tex(u)}}}' for u in used) or '---'} & {n} & {m} & "
-                 f"+{a:,} / --{d:,} & {share}\\,\\% & \\todo{{TBD}} \\\\")
-    n, m, a, d = stats(groups["AI"])
+        T.append(f"{sid} & {tex(name)} & {users} & {cnt} & {m} & +{a:,} / --{d:,} & {share}\\,\\% & \\textbf{{{CONTRIB[sid]}\\,\\%}} \\\\")
     T.append(r"\midrule")
-    T.append(f"--- & \\textit{{AI agent (Claude Code)}} & \\texttt{{Claude}} & {n} & {m} & +{a:,} / --{d:,} & --- & "
-             r"\todo{assign} \\")
+    T.append(f" & \\textbf{{Total}} & & \\textbf{{{total_nm}}} & & & 100\\,\\% & \\textbf{{{sum(CONTRIB.values())}\\,\\%}} \\\\")
     T.append(r"\bottomrule\end{tabularx}\end{table}")
 
     T.append(r"\subsection*{0.2 \quad Reasoning}")
     T.append(r"\begin{itemize}")
-    T.append(f"\\item \\textbf{{AI-agent commits:}} {stats(groups['AI'])[0]} commits are authored by \\texttt{{Claude}} "
-             r"(Claude Code sessions). Git does not record which member ran each session, so they are counted apart. "
-             r"\todo{Team: assign them to the member who ran each session.}")
-    for sid, name, _ in MEMBERS:
-        nm = [c for c in groups[sid] if not c["merge"]]
-        pairs = duplicates(groups[sid])
-        if pairs:
-            T.append(f"\\item \\textbf{{{tex(name)}:}} {len(pairs)} of {len(nm)} commits contain exactly the same change "
-                     r"as an earlier commit (same \texttt{git patch-id}: committed again on another branch, e.g.\ after a rebase "
-                     r"or cherry-pick). The work is counted twice: "
-                     + ", ".join(f"\\texttt{{{b['hash']}}} = \\texttt{{{a['hash']}}}" for a, b in pairs) + ".")
-    for sid, name, _ in MEMBERS:
-        n, m, a, d = stats(groups[sid])
-        if n and a / n > 1000:
-            T.append(f"\\item \\textbf{{{tex(name)}:}} few commits ({n}) but large ones (+{a:,} lines, about {a // n:,} "
-                     r"per commit): work was committed in large batches.")
-    T.append(r"\item \textbf{Non-code work} (surveys, failure-case collection, slide annotation, slide design, QA testing) "
-             r"does not appear in commit counts. \todo{Team: add per member.}")
-    T.append(r"\item \textbf{Deleted branches:} commits on branches deleted from GitHub and never merged are not counted. "
-             r"\todo{Team: list them if any.}")
+    T.extend(f"\\item {md_inline(r)}" for r in REASONING)
     T.append(r"\end{itemize}")
 
     T.append(r"\subsection*{0.3 \quad Roles, Main Tasks \& Demo Videos}")
@@ -197,7 +180,8 @@ def main():
     T.append(r"\begin{tabularx}{\textwidth}{@{}L{2.8cm} Y L{3.2cm}@{}}")
     T.append(r"\toprule \textbf{Member \& role} & \textbf{Main tasks} & \textbf{Video demo} \\ \midrule")
     for sid, name, _ in MEMBERS:
-        link = f"\\url{{{links[sid]}}}" if sid in links else r"\todo{link}"
+        url = VIDEO.get(sid) or links.get(sid)
+        link = f"\\url{{{url}}}" if url else r"\todo{link}"
         T.append(f"\\textbf{{{tex(name)}}}\\newline{{\\footnotesize\\color{{SlateMuted}}{ROLES.get(sid, '')}}} & "
                  f"{md_inline(TASKS.get(sid, '[TBD]'))} & {link} \\\\")
     T.append(r"\bottomrule\end{tabularx}\end{table}")
@@ -205,7 +189,7 @@ def main():
         T.append(r"\todo{Unmapped authors: " + tex(", ".join(f"{k} ({v})" for k, v in unknown.items())) + "}")
 
     # ---- Sections 1..N -----------------------------------------------------
-    sections = [(sid, name, names) for sid, name, names in MEMBERS] + [("AI", "AI agent (Claude Code) --- to be assigned", ["Claude"])]
+    sections = [(sid, name, names) for sid, name, names in MEMBERS]
     for i, (sid, name, names) in enumerate(sections, 1):
         lst = sorted(groups[sid], key=lambda c: c["date"])
         n, m, a, d = stats(lst)
