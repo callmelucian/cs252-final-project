@@ -1,0 +1,437 @@
+commit 72ea0fc99c5f36ba1c8c3faa19a7ae1c3da6674c (HEAD -> ndhuy)
+Author: SpheraXX <binbo242@gmail.com>
+Date:   Fri Nov 6 22:45:14 2026 +0700
+
+    docs(h04): add development report, screenshots and AI usage
+
+ ai-usage/Duc-Huy/week-04.md        |   8 ++++
+ docs/h04/development-report.md     |  90 +++++++++++++++++++++++++++++++++++++
+ docs/h04/run-log-bio2.txt          |   7 +++
+ docs/h04/screenshots/keyframes.jpg | Bin 0 -> 255248 bytes
+ docs/h04/screenshots/ocr-boxes.jpg | Bin 0 -> 301923 bytes
+ docs/h04/segmenter-f1.txt          |   7 +++
+ 6 files changed, 112 insertions(+)
+
+commit 6b917787cde7440ee504fe7fd73d5faea702a23f
+Author: SpheraXX <binbo242@gmail.com>
+Date:   Fri Nov 6 22:45:06 2026 +0700
+
+    feat(preprocessing): add slide video pipeline CLI and validator
+
+ src/__init__.py                     |   0
+ src/preprocessing/__init__.py       |   0
+ src/preprocessing/eval_segmenter.py |  51 +++++++++++
+ src/preprocessing/pipeline.py       | 173 ++++++++++++++++++++++++++++++++++++
+ src/preprocessing/run.py            |  28 ++++++
+ src/preprocessing/validate.py       |  44 +++++++++
+ 6 files changed, 296 insertions(+)
+
+commit 4cfe87029a7e291139e503b857d6e7cf36270449
+Author: SpheraXX <binbo242@gmail.com>
+Date:   Fri Nov 6 22:44:57 2026 +0700
+
+    docs(format): add data format spec v0.1, example and H04 plan
+
+ docs/data-format-spec.md            | 195 ++++++++++++++++++++++++++++++++++++
+ docs/examples/segments.example.json | 171 +++++++++++++++++++++++++++++++
+ docs/plan-h04-slide-pipeline.md     | 107 ++++++++++++++++++++
+ 3 files changed, 473 insertions(+)
+
+commit 218c3d48a57a882c917f4acd3fa78cc3aa4a0541
+Author: SpheraXX <binbo242@gmail.com>
+Date:   Fri Nov 6 22:44:47 2026 +0700
+
+    docs(dataset): add dataset candidates for benchmark corpus
+
+ docs/dataset-candidates.md | 46 ++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 46 insertions(+)
+
+commit 0e28efbf979a450a8f476b1c70d49ba222158730
+Author: SpheraXX <binbo242@gmail.com>
+Date:   Fri Nov 6 22:44:38 2026 +0700
+
+    feat(lpm-trial): add LPM preprocessing trial scripts and results
+
+ lpm_trial/README.md                 | 108 ++++++++++++++++++++++++++++++++++++
+ lpm_trial/scripts/asr.py            |  71 ++++++++++++++++++++++++
+ lpm_trial/scripts/common.py         |  40 +++++++++++++
+ lpm_trial/scripts/download.py       |  31 +++++++++++
+ lpm_trial/scripts/evaluate.py       |  46 +++++++++++++++
+ lpm_trial/scripts/export_json.py    |  77 +++++++++++++++++++++++++
+ lpm_trial/scripts/ocr_and_spoken.py |  64 +++++++++++++++++++++
+ lpm_trial/scripts/segment.py        |  85 ++++++++++++++++++++++++++++
+ lpm_trial/scripts/sweep.py          |  54 ++++++++++++++++++
+ 9 files changed, 576 insertions(+)
+
+commit 6e99230cc34327f800800cc2eaeb32a7b6b9428e (origin/main, origin/Reasearh_on_ASR, origin/HEAD, main)
+Author: FubuGold <trangiahuy211207@gmail.com>
+Date:   Sat Oct 31 18:50:21 2026 +0700
+
+    chore: extract features from the purposal
+
+ docs/features-specification.md | 101 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 101 insertions(+)
+
+commit 2e740da7a0a9c096930b0a428eca412a65fe23e0
+Author: FubuGold <trangiahuy211207@gmail.com>
+Date:   Sat Oct 31 13:28:58 2026 +0700
+
+    chore: add the current proposal
+
+ docs/current-project-proposal.md | 268 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 268 insertions(+)
+
+commit e5e06d6c2cabc4a26e8b9471f4f9402f56864298
+Author: FubuGold <trangiahuy211207@gmail.com>
+Date:   Tue Oct 27 21:59:40 2026 +0700
+
+    chore: update template to include 4 pillars of computational thinking
+
+ adr/README.txt                        | 5 +++++
+ adr/adr_template_by_michael_nygard.md | 2 ++
+ 2 files changed, 7 insertions(+)
+
+commit adb4da1bb3830e0b1d3bf004b7a38b63323af7b0
+Author: FubuGold <trangiahuy211207@gmail.com>
+Date:   Tue Oct 27 20:34:40 2026 +0700
+
+    chore: add adr template
+
+ adr/README.txt                        | 12 ++++++++++++
+ adr/adr_template_by_michael_nygard.md | 17 +++++++++++++++++
+ 2 files changed, 29 insertions(+)
+
+commit a2817c3afa853582e703df41eccbd0e4fb79006a
+Author: FubuGold <trangiahuy211207@gmail.com>
+Date:   Wed Oct 21 22:21:21 2026 +0700
+
+    chore: add gitignore for latex temp file
+
+ .gitignore                                         |   41 +
+ docs/week-02/slides/topic-selection-slides.aux     |   48 -
+ .../slides/topic-selection-slides.fdb_latexmk      |  219 ----
+ docs/week-02/slides/topic-selection-slides.fls     |  429 -------
+ docs/week-02/slides/topic-selection-slides.log     | 1253 --------------------
+ docs/week-02/slides/topic-selection-slides.nav     |   31 -
+ docs/week-02/slides/topic-selection-slides.out     |    0
+ docs/week-02/slides/topic-selection-slides.snm     |    0
+ docs/week-02/slides/topic-selection-slides.toc     |    0
+ docs/week-02/slides/topic-selection-slides.xdv     |  Bin 108996 -> 0 bytes
+ 10 files changed, 41 insertions(+), 1980 deletions(-)
+
+commit a224d7b8b6f7229b8861b880692bf557aaa6f30e
+Author: GasmaskChan <soratavn@gmail.com>
+Date:   Wed Oct 21 21:34:08 2026 +0700
+
+    docs: update new content
+
+ docs/week-02/submission/Group05.zip                | Bin 198880 -> 1173511 bytes
+ docs/week-02/submission/git-commit.log             | 133 ---------------------
+ docs/week-02/submission/task-distribution.md       |  73 +++++++++++
+ docs/week-02/submission/task_distribution.md       |  74 ------------
+ docs/week-02/submission/topic-selection-report.md  |  74 ++++++++----
+ docs/week-02/submission/topic-selection-report.pdf | Bin 208172 -> 237378 bytes
+ docs/week-02/submission/topic-selection-slides.pdf | Bin 58684 -> 1058256 bytes
+ docs/week-02/topic-selection-report.md             |  74 ++++++++----
+ 8 files changed, 177 insertions(+), 251 deletions(-)
+
+commit 8852a70108c3de1d2dac69ee73f3f74a2119597b
+Author: trankhoa8581 <trankhoa8581@gmail.com>
+Date:   Wed Oct 21 19:54:42 2026 +0700
+
+    docs: add task_distribution.md
+
+ docs/week-02/submission/task_distribution.md | 74 ++++++++++++++++++++++++++++
+ 1 file changed, 74 insertions(+)
+
+commit 467268dc88f8a11ddcb276da8b2ff8e917ab6562
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Wed Oct 21 15:41:58 2026 +0700
+
+    Finalize slide (4)
+
+ .../slides/topic-selection-slides.fdb_latexmk      |  14 +++++++-------
+ docs/week-02/slides/topic-selection-slides.log     |   4 ++--
+ docs/week-02/slides/topic-selection-slides.pdf     | Bin 1058357 -> 1058262 bytes
+ docs/week-02/slides/topic-selection-slides.tex     |   3 +--
+ docs/week-02/slides/topic-selection-slides.xdv     | Bin 109840 -> 108996 bytes
+ 5 files changed, 10 insertions(+), 11 deletions(-)
+
+commit 4a415ad0284575cb577c514dae0abb959a01b94f
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Wed Oct 21 15:24:12 2026 +0700
+
+    Finalize slides (3)
+
+ docs/week-02/slides/image.png                      | Bin 0 -> 823975 bytes
+ docs/week-02/slides/topic-selection-slides.aux     |  15 +++++------
+ .../slides/topic-selection-slides.fdb_latexmk      |  15 ++++++-----
+ docs/week-02/slides/topic-selection-slides.fls     |   6 ++---
+ docs/week-02/slides/topic-selection-slides.log     |  24 +++++++----------
+ docs/week-02/slides/topic-selection-slides.nav     |  12 ++++-----
+ docs/week-02/slides/topic-selection-slides.pdf     | Bin 397846 -> 1058357 bytes
+ docs/week-02/slides/topic-selection-slides.tex     |  29 +++++++++++++--------
+ docs/week-02/slides/topic-selection-slides.xdv     | Bin 113144 -> 109840 bytes
+ docs/week-02/topic-selection-report.md             |   4 +--
+ 10 files changed, 52 insertions(+), 53 deletions(-)
+
+commit 56f84a53c42f8af03ee424d6b2a4eee5fff2761d
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Wed Oct 21 15:07:03 2026 +0700
+
+    Finalize slide (2)
+
+ .../slides/topic-selection-slides.fdb_latexmk      |  14 +++++++-------
+ docs/week-02/slides/topic-selection-slides.log     |   6 +++---
+ docs/week-02/slides/topic-selection-slides.pdf     | Bin 398626 -> 397846 bytes
+ docs/week-02/slides/topic-selection-slides.tex     |  17 +++++++++--------
+ docs/week-02/slides/topic-selection-slides.xdv     | Bin 117416 -> 113144 bytes
+ 5 files changed, 19 insertions(+), 18 deletions(-)
+
+commit 8d818899e5f3424f4f26df3fa5981ea2bb928411
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Wed Oct 21 14:13:47 2026 +0700
+
+    Finalize slide
+
+ docs/week-02/slides/topic-selection-slides.aux     |  21 +-
+ .../slides/topic-selection-slides.fdb_latexmk      |  16 +-
+ docs/week-02/slides/topic-selection-slides.fls     |  41 +++
+ docs/week-02/slides/topic-selection-slides.log     | 289 +++++++++++++--------
+ docs/week-02/slides/topic-selection-slides.nav     |  16 +-
+ docs/week-02/slides/topic-selection-slides.pdf     | Bin 394004 -> 398626 bytes
+ docs/week-02/slides/topic-selection-slides.tex     | 127 ++++++---
+ docs/week-02/slides/topic-selection-slides.xdv     | Bin 94764 -> 117416 bytes
+ 8 files changed, 348 insertions(+), 162 deletions(-)
+
+commit 4f4603c4114f349549b20296c982f6674d563111
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Wed Oct 21 13:16:50 2026 +0700
+
+    docs: Finalize slides
+
+ docs/Logo chinh (Ky hieu nguyen tu mau trang).png  |  Bin 0 -> 376116 bytes
+ docs/week-02/slides/topic-selection-slides.aux     |   42 +
+ .../slides/topic-selection-slides.fdb_latexmk      |  216 ++++
+ docs/week-02/slides/topic-selection-slides.fls     |  388 +++++++
+ docs/week-02/slides/topic-selection-slides.log     | 1196 ++++++++++++++++++++
+ docs/week-02/slides/topic-selection-slides.nav     |   27 +
+ docs/week-02/slides/topic-selection-slides.out     |    0
+ docs/week-02/slides/topic-selection-slides.pdf     |  Bin 58684 -> 394004 bytes
+ docs/week-02/slides/topic-selection-slides.snm     |    0
+ docs/week-02/slides/topic-selection-slides.tex     |  228 ++--
+ docs/week-02/slides/topic-selection-slides.toc     |    0
+ docs/week-02/slides/topic-selection-slides.xdv     |  Bin 0 -> 94764 bytes
+ 12 files changed, 2006 insertions(+), 91 deletions(-)
+
+commit 35eb3a1aacdd99e65c6f60ceb9f78507786b4545
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Mon Oct 19 23:29:33 2026 +0700
+
+    docs: Minor changes
+
+ docs/week-02/slides/topic-selection-slides.pdf     | Bin 58686 -> 58684 bytes
+ docs/week-02/slides/topic-selection-slides.tex     |   2 +-
+ docs/week-02/submission/Group05.zip                | Bin 198887 -> 198880 bytes
+ docs/week-02/submission/topic-selection-slides.pdf | Bin 58686 -> 58684 bytes
+ 4 files changed, 1 insertion(+), 1 deletion(-)
+
+commit 82df5da6eec2d3915054c9876ff3ca5c65724e9f
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Mon Oct 19 23:20:36 2026 +0700
+
+    docs: Finalize week 02 submission
+
+ LyTranThai/ai_usage_declaration.md                 |   34 -
+ LyTranThai/presentation.html                       | 1634 --------------------
+ LyTranThai/presentation.md                         |  384 -----
+ LyTranThai/presentation.pdf                        |  Bin 277332 -> 0 bytes
+ LyTranThai/report.html                             |  882 -----------
+ LyTranThai/report.md                               |  712 ---------
+ LyTranThai/task_distribution.md                    |   53 -
+ docs/week-02/submission/Group05.zip                |  Bin 0 -> 198887 bytes
+ docs/week-02/submission/ai-usage.md                |   13 +
+ docs/week-02/submission/git-commit.log             |  133 ++
+ docs/week-02/submission/topic-selection-report.md  |  258 ++++
+ docs/week-02/submission/topic-selection-report.pdf |  Bin 0 -> 208172 bytes
+ docs/week-02/submission/topic-selection-slides.pdf |  Bin 0 -> 58686 bytes
+ 13 files changed, 404 insertions(+), 3699 deletions(-)
+
+commit 51eb5af81e56bf820cd484be328d44135590f241
+Merge: 896edca b6cd6b6
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Mon Oct 19 23:13:41 2026 +0700
+
+    Merge branch 'main' of https://github.com/callmelucian/cs252-final-project
+
+commit 896edca39d42927ae50c2877ecb995cc49cd5b86
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Mon Oct 19 23:13:10 2026 +0700
+
+    docs: Topic selection report
+
+ ai-usage/week-02.md                            |  13 +
+ docs/week-02/drafts/4Pillar.md                 |  47 ++++
+ docs/week-02/drafts/FoodRecommender_draft.md   |  36 +++
+ docs/week-02/drafts/pillars.md                 |  25 ++
+ docs/week-02/drafts/report.md                  | 260 ++++++++++++++++++++
+ docs/week-02/drafts/topic-selection-draft.md   |  37 +++
+ docs/week-02/slides/topic-selection-slides.pdf | Bin 0 -> 58686 bytes
+ docs/week-02/slides/topic-selection-slides.tex | 328 +++++++++++++++++++++++++
+ docs/week-02/topic-selection-report.md         | 258 +++++++++++++++++++
+ 9 files changed, 1004 insertions(+)
+
+commit b6cd6b611f6d821d7b621427c20001850268fcab (origin/LyTranThai)
+Author: LyTranThai <lytranthai1234@gmail.com>
+Date:   Mon Oct 19 20:09:57 2026 +0700
+
+    Testing
+
+ LyTranThai/ai_usage_declaration.md |   34 +
+ LyTranThai/presentation.html       | 1634 ++++++++++++++++++++++++++++++++++++
+ LyTranThai/presentation.md         |  384 +++++++++
+ LyTranThai/presentation.pdf        |  Bin 0 -> 277332 bytes
+ LyTranThai/report.html             |  882 +++++++++++++++++++
+ LyTranThai/report.md               |  712 ++++++++++++++++
+ LyTranThai/task_distribution.md    |   53 ++
+ 7 files changed, 3699 insertions(+)
+
+commit 1a1abae709654a9905641767de9c848beda282de
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Fri Oct 16 22:04:41 2026 +0700
+
+    docs: Minor changes
+
+ AGENT.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 79f1d8c23e4ce0204466594b4f14e9f2f038a77e
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Fri Oct 16 22:03:54 2026 +0700
+
+    docs: Minor changes
+
+ AGENT.md              | 2 +-
+ docs/team-contract.md | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+commit 43b359a54a6672e3afb1ae2d766f0f607477c8e3
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Fri Oct 16 21:52:00 2026 +0700
+
+    docs(team-contract): Fill in team information
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ docs/team-contract.md | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+commit e74eac2203eaadd1acf9038d88c01aff109e954d
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Fri Oct 16 21:46:07 2026 +0700
+
+    docs(team-contract): Add front-end developer role for Đức Huy
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ docs/team-contract.md | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit b54af0dedc4da87b9f332dc8cea452054f123539
+Author: Lý Trần Thái <145539003+LyTranThai@users.noreply.github.com>
+Date:   Fri Oct 16 21:37:11 2026 +0700
+
+    Update team contract with member roles and guidelines
+
+ docs/team-contract.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 1c3d18ef950ef43f2b653909c37d72cdbec30cfe
+Author: trankhoa8581 <trankhoa8581@gmail.com>
+Date:   Fri Oct 16 20:58:32 2026 +0700
+
+    docs: Update team contract with new member roles
+
+ docs/team-contract.md | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit bbc720565e4d169e0c4716c811561bae54f86c92
+Merge: d360da3 4cbb1bb
+Author: diamondzone1 <161920490+diamondzone1@users.noreply.github.com>
+Date:   Fri Oct 16 20:52:55 2026 +0700
+
+    Merge pull request #1 from callmelucian/tandat
+    
+    add role in team_contract
+
+commit 4cbb1bbe0b5e1505e091ba71d2ec47be776b09f4 (origin/tandat)
+Author: TanDat <lqd.tk22.ngotandat@gmail.com>
+Date:   Fri Oct 16 20:52:26 2026 +0700
+
+    add role in team_contract
+
+ docs/team-contract.md | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit d360da3e701345824ba98f90f5a4f092aaa96a64
+Author: An Thien Bui-Do <soratavn@gmail.com>
+Date:   Fri Oct 16 20:17:51 2026 +0700
+
+    Update team contract with new member roles
+
+ docs/team-contract.md | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+commit 7ecfb9ed032a59a53eb51484102726a27c178e45
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Fri Oct 16 16:29:32 2026 +0700
+
+    docs: Update team contract
+
+ docs/team-contract.md | 77 +++++++++++++++++++++++++++++----------------------
+ 1 file changed, 44 insertions(+), 33 deletions(-)
+
+commit 937d0ebde22a5498d077f32c512ae5c25ce340a9
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Sun Oct 11 22:18:10 2026 +0700
+
+    docs: Create team contract (Week 01 report)
+
+ docs/team-contract.md | 33 +++++++++++++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
+
+commit fcb71e322dc464e745ac1805d68de4b1d7d1ba0f
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Sat Oct 10 14:52:32 2026 +0700
+
+    docs: Edit AGENT.md
+
+ AGENT.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 751f6459866f7d9a9c0d7b79978ad9fc7ae764f0
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Sat Oct 10 14:50:33 2026 +0700
+
+    docs: Edit AGENT.md
+
+ AGENT.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 73c425fa6920dbf8aaf483a84baf503d561edd54
+Author: callmelucian <luciannguyen07@gmail.com>
+Date:   Sat Oct 10 14:48:04 2026 +0700
+
+    docs: Create AGENT.md
+
+ AGENT.md | 143 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 143 insertions(+)
+
+commit a4db5b86184462118fadf52bcb5df963ea0d2d9c
+Author: callmelucian <137084087+callmelucian@users.noreply.github.com>
+Date:   Sat Oct 10 14:08:33 2026 +0700
+
+    Initial commit
+
+ README.md | 2 ++
+ 1 file changed, 2 insertions(+)

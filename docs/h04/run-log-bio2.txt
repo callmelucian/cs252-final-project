@@ -1,0 +1,7 @@
+[segment]  12 slides in 5.0s
+[keyframe] 12 keyframes in 1.3s
+[asr]      1648 words in 23.3s
+[ocr]      75 lines in 13.6s
+[export]   lpm_trial\data\h04\lpm_dEh_Zk9d0sE\segments.json
+[validate] OK
+[total]    43.2s

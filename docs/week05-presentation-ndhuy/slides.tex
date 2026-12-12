@@ -1,0 +1,889 @@
+% Three versions from one source. Compile one of the wrappers inside this folder:
+%   latexmk -pdf -interaction=nonstopmode slides-v1.tex   % instructor feedback only
+%   latexmk -pdf -interaction=nonstopmode slides-v2.tex   % full, one parameter (resolution)
+%   latexmk -pdf -interaction=nonstopmode slides-v3.tex   % full, two parameters (+ segment threshold)
+% Compiling slides.tex directly gives version 3.
+% Clean auxiliary files afterwards:  latexmk -c
+\providecommand{\slidesversion}{3}
+\newcommand{\vfull}[1]{\ifnum\slidesversion>1 #1\fi}
+
+\documentclass[aspectratio=169,11pt,t]{beamer}
+
+\usepackage[T5,T1]{fontenc}   % T5 for Vietnamese names, T1 default
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\graphicspath{{figures/}}
+
+% ---------- Colors ----------
+\definecolor{accent}{HTML}{E0245E}      % pinky red
+\definecolor{accentlight}{HTML}{FCE4EC}
+\definecolor{ink}{HTML}{2B2B2B}
+\definecolor{muted}{HTML}{7A7A7A}
+\definecolor{line}{HTML}{D6D6D6}
+\definecolor{good}{HTML}{2E7D5B}
+
+% ---------- Theme ----------
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{fg=ink,bg=accentlight}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\huge}
+\setbeamertemplate{itemize items}{\color{accent}\textbullet}
+\setbeamertemplate{itemize subitem}{\color{accent}\textendash}
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{blocks}[rounded]
+
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.5em}%
+  \usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par
+  \vspace*{-0.2em}{\color{accent}\rule{2.2cm}{2pt}}\par\vspace*{0.3em}
+}
+
+\setbeamertemplate{footline}{%
+  \hfill{\color{muted}\scriptsize Prompt-Guided Navigation in Lecture Videos\quad
+  \color{accent}\bfseries\insertframenumber}\hspace*{1.2em}\vspace*{0.8em}%
+}
+
+\newcommand{\stepname}[1]{\textcolor{accent}{\textbf{#1}}}
+\newcommand{\bad}[1]{{\color{accent}\bfseries #1}}
+\newcommand{\focusitem}[1]{\textbf{\color{accent}#1}}
+\newcommand{\lateritem}[1]{{\color{muted}#1}}
+\newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}
+\newcommand{\source}[1]{\par\vfill{\tiny\color{muted}#1}\par}
+% Observe -> Pattern -> Decision, used on every pillar slide
+\newcommand{\observe}[1]{\item[\stepname{Observe}] #1}
+\newcommand{\pattern}[1]{\item[\stepname{Pattern}] #1}
+\newcommand{\decision}[1]{\item[\stepname{Decision}] #1}
+\newenvironment{opd}{\small\begin{description}[\stepname{Decision}]\setlength{\itemsep}{0.25em}}{\end{description}}
+
+% \img{file}{width}{height}{label}: the image if it exists, else a labelled grey box
+\newcommand{\img}[4]{%
+  \IfFileExists{figures/#1}%
+    {\includegraphics[width=#2,height=#3,keepaspectratio]{#1}}%
+    {\begin{tikzpicture}
+       \node[draw=line,fill=black!4,minimum width=#2,minimum height=#3,
+             inner sep=0pt,align=center,font=\tiny\color{muted}] {#4};
+     \end{tikzpicture}}%
+}
+
+% TikZ styles shared by the diagrams
+\tikzset{
+  box/.style={draw=accent,fill=accentlight,rounded corners=3pt,align=center,
+              font=\footnotesize,inner sep=4pt},
+  plain/.style={draw=line,rounded corners=3pt,align=center,font=\footnotesize,inner sep=4pt},
+  arr/.style={-{Stealth[length=5pt]},color=muted,thick},
+}
+
+% Shared pgfplots look (same as the resolution slide)
+\pgfplotsset{
+  squarelegend/.style={legend image code/.code={\fill[##1] (0cm,-0.06cm) rectangle (0.16cm,0.10cm);}},
+  slidebars/.style={ybar,bar width=10pt,width=0.47\textwidth,height=3.4cm,
+    tick label style={font=\scriptsize},label style={font=\scriptsize},
+    legend style={font=\tiny,draw=none,fill=none},
+    axis lines=left,ymajorgrids,grid style={line},enlarge x limits=0.4,
+    nodes near coords,every node near coord/.append style={font=\tiny},
+    title style={font=\footnotesize}},
+}
+
+% ---------- Title ----------
+\title{Prompt-Guided Navigation\\in Lecture Videos}
+\subtitle{Computational thinking \& parameter fine-tuning}
+\author{CS252 Computational Thinking \textperiodcentered{} Group 05}
+\date{November 2026}
+
+\setbeamertemplate{title page}{%
+  \vfill
+  {\color{accent}\rule{\textwidth}{3pt}}\par\vspace{1em}
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \vspace{0.6em}
+  {\large\color{muted}\insertsubtitle\par}
+  \vspace{1.5em}
+  {\normalsize\insertauthor\par}
+  {\small\color{muted}\insertdate\par}
+  \vfill
+}
+
+\begin{document}
+
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \titlepage
+\end{frame}}
+
+% =====================================================
+% MOTIVATION
+% =====================================================
+\begin{frame}{Motivation}
+  \begin{itemize}
+    \item Lecture videos, especially \alert{long} ones, are popular today.
+    \item Quickly navigating to the desired frame(s) in a \alert{large lecture corpus} is still hard.
+  \end{itemize}
+  \vspace{1.2em}
+  \centering
+  \img{motivation/popular-1.jpg}{0.31\textwidth}{3.2cm}{Popular lecture\\frame 1}\hfill
+  \img{motivation/popular-2.jpg}{0.31\textwidth}{3.2cm}{Popular lecture\\frame 2}\hfill
+  \img{motivation/popular-3.jpg}{0.31\textwidth}{3.2cm}{Popular lecture\\frame 3}
+\end{frame}
+
+% =====================================================
+\newcommand{\thumb}[2]{\img{motivation/#1-#2.jpg}{1.45cm}{0.82cm}{#1 #2}}
+\newcommand{\thumbgrid}[1]{%
+  \setlength{\tabcolsep}{1pt}\renewcommand{\arraystretch}{0.5}%
+  \begin{tabular}{ccc}
+    \thumb{#1}{1} & \thumb{#1}{2} & \thumb{#1}{3}\\
+    \thumb{#1}{4} & \thumb{#1}{5} & \thumb{#1}{6}\\
+    \thumb{#1}{7} & \thumb{#1}{8} & \thumb{#1}{9}
+  \end{tabular}}
+
+\begin{frame}{Traditional method: scanning thumbnails}
+  \begin{itemize}\small
+    \item We usually browse a video by quickly scanning its \alert{thumbnails} (a very good YouTube feature).
+    \item Limitation 1: across \alert{many long videos}, this costs a lot of time.
+    \item Limitation 2 \textbf{(our main motivation)}: a general frame is easy to guess from a small thumbnail; a lecture frame needs its \alert{details} (text, figures, graphs, audio).
+  \end{itemize}
+  \vspace{0.4em}
+  \centering
+  \begin{tabular}{@{}c@{\hspace{2.5em}}c@{}}
+    \thumbgrid{general} & \thumbgrid{lecture} \\[0.4em]
+    {\footnotesize General videos} & {\footnotesize Lecture videos}
+  \end{tabular}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Existing tools: YouTube Ask Gemini}
+  \begin{itemize}\small
+    \item Frames ($\sim$1\,fps) + audio + metadata go into one multimodal model, which \emph{writes} the answer.
+    \item Only available on some videos, not on user uploads.
+  \end{itemize}
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.92\textwidth]{gemini-fail-01.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{On-screen text ignored:} says the large phrase\\``does not appear anywhere in this video''
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.92\textwidth]{gemini-fail-02.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{Wrong bar graph:} answers 1:03:07\\(expected 12:54, 15:30, 47:24)
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Existing tools: Twelve Labs Search}
+  \begin{itemize}\small
+    \item Each clip gets a 512-d embedding per modality; a query returns the nearest clips.
+  \end{itemize}
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{twelvelabs-fail-01.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{Right answer, wrong rank:}\\correct bar graph only at ranks 2, 5, 9, 25
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{twelvelabs-fail-02.jpeg}\par\vspace{0.2em}
+      \footnotesize \bad{No deep reasoning:}\\only look-alike frames; none of the top 10 correct
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+\begin{frame}{What we learned}
+  \begin{itemize}
+    \item \textbf{Availability.} Ask Gemini only works on some YouTube videos, not on our uploads.
+    \item \textbf{Design.} Gemini and Twelve Labs target \alert{general-purpose} video retrieval.
+    \item \textbf{Visual cues.} Gemini fails on on-screen text, specific charts and shapes.
+    \item \textbf{Reasoning.} Twelve Labs ranks by embedding similarity, so look-alikes beat the right answer.
+    \item \textbf{Maturity.} LECTURE4ALL is lecture-specific but only a research demo.
+  \end{itemize}
+  \vspace{0.6em}
+  \begin{block}{Our direction}
+    Exploit the structure of lecture videos to give \textbf{accurate prompt-guided navigation on user-uploaded videos}.
+  \end{block}
+\end{frame}
+
+% =====================================================
+% PROBLEM DEFINITION
+% =====================================================
+\begin{frame}{Problem definition}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Input  & Lecture material: a video, a slide deck (PDF/PPTX), or a set of images (photos, screenshots); \newline
+             one item or a whole corpus (user-uploaded or our preloaded corpus) \\
+           & A prompt in everyday words, e.g.\ \emph{``the part where the instructor explains how to take a derivative''} \\
+    Output & A ranked list of timestamps pointing to the most relevant moments \\
+    Scope  & Current: English prompts + English video content.\quad Future: Vietnamese \\
+    Goal   & High accuracy while \alert{minimizing processing time} \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+% PILLARS OF CT
+% =====================================================
+\begin{frame}{Decomposition \textperiodcentered{} Structural}
+  Independent modules, each developed by a different subgroup:
+  \par\vspace{0.6em}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{accent}}l X@{}}
+    \toprule
+    Backend, system, storage                & \vn{Gia Huy, Thiên Ân} \\
+    Dataset \& query collection              & \vn{Đăng Khoa, Tuấn Đạt, Đức Huy} \\
+    OCR, visual embedding                   & \vn{Tấn Minh, Gia Huy} \\
+    ASR, graph / chart understanding        & \vn{Trần Thái, Thiên Ân, Đức Huy, Tuấn Đạt} \\
+    Semantic search \& knowledge reasoning  & \vn{TBD} \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Decomposition \textperiodcentered{} Data-driven}
+  Videos fall into categories:
+  \par\vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item \focusitem{Social science slides}: text + images
+        \item \focusitem{Chem / bio slides}: figures + text + speech
+        \item \focusitem{CS slides}: code, network figures, graphs
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}
+        \item \focusitem{Math slides}: complex formulas
+        \item \lateritem{Animation-heavy}
+        \item \lateritem{Screencast / live coding}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{1.0em}
+  \centering\small\color{muted}
+  {\color{accent}\textbf{Bold}} = current focus \quad\textperiodcentered\quad grey = later\par\vspace{0.4em}
+  Later, these categories justify our \textbf{parameter fine-tuning}.
+\end{frame}
+
+% =====================================================
+\vfull{%
+\begin{frame}{Decomposition \textperiodcentered{} Why split by video type?}
+  \begin{opd}
+    \observe{\alert{One} slide-cutting rule, same settings, on 22 videos of our corpus.}
+    \pattern{The number of cuts follows the \alert{video type}: from 1 to 590 per 10 minutes.}
+    \decision{Treat each video type as its own sub-problem.}
+  \end{opd}
+  \vspace{-0.6em}
+  \centering
+  \begin{tikzpicture}
+    \begin{semilogyaxis}[ybar,bar width=9pt,bar shift=0pt,log origin=infty,width=0.95\textwidth,height=3.6cm,
+        ylabel={cuts per 10 min (log)},ymin=0.8,ymax=1500,
+        symbolic x coords={anat,bio,cs231n,mit,eig,att,sp,cls,fun,loop},
+        xtick={anat,bio,cs231n,mit,eig,att,sp,cls,fun,loop},
+        xticklabels={anat.,bio.,CS231n,MIT,Eigen.,Attention,{Smart ptr.},Classes,Functions,Loops},
+        xticklabel style={font=\tiny,align=center},tick label style={font=\scriptsize},
+        label style={font=\scriptsize},axis lines=left,ymajorgrids,grid style={line},
+        nodes near coords,every node near coord/.append style={font=\tiny},
+        point meta=explicit symbolic,enlarge x limits=0.07,squarelegend,
+        legend style={font=\tiny,draw=none,fill=none,
+                      at={(0.5,-0.22)},anchor=north,legend columns=5,
+                      /tikz/every even column/.append style={column sep=5pt}}]
+      \addplot[fill=accentlight,draw=accent] coordinates {
+        (anat,6.2)[6] (bio,11.4)[11] (cs231n,14.4)[14] (mit,13.9)[14]};
+      \addplot[fill=accent,draw=accent] coordinates {(eig,200)[200] (att,130)[130]};
+      \addplot[fill=ink,draw=ink] coordinates {(sp,592)[592] (cls,581)[581]};
+      \addplot[fill=muted!50,draw=muted] coordinates {(fun,1.4)[1.4] (loop,2.9)[2.9]};
+      \addlegendimage{legend image code/.code={\draw[dashed,ink,thick] (0cm,0.02cm) -- (0.35cm,0.02cm);}}
+      \draw[dashed,ink,thick] (axis cs:anat,8.7) -- (axis cs:loop,8.7);
+      \legend{slides,animation,screencast + camera,screencast (editor only),real page turns (human-marked)}
+    \end{semilogyaxis}
+  \end{tikzpicture}
+  \source{Measured on our corpus: PySceneDetect content detector, threshold 8, 2 frames/s. Details: Appendix D.}
+\end{frame}}
+
+% =====================================================
+\begin{frame}{Decomposition \textperiodcentered{} Functional}
+  \vspace{2.2em}
+  \centering
+  \begin{tikzpicture}[node distance=0.45cm]
+    \node[box] (a) {Planning};
+    \node[box,right=of a] (b) {Data};
+    \node[box,right=of b] (c) {Research};
+    \node[box,right=of c] (d) {Offline\\processing};
+    \node[box,right=of d] (e) {App};
+    \node[box,right=of e] (f) {Improve-\\ments};
+    \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\x) -- (\y);
+  \end{tikzpicture}
+  \par\vspace{2.2em}
+  Divides the project into smaller \alert{phases with achievable goals}.
+\end{frame}
+
+% =====================================================
+\begin{frame}[fragile]{Abstraction}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Real world} & \textbf{Our model} & \textbf{Left out} \\
+    \midrule
+    Video        & Ordered segments \texttt{[start, end]}, one per slide & Frames inside a segment \\
+    Slide image  & Keyframe + OCR text + figures (type, text, colors)  & Fonts, logos \\
+    Speech       & ASR words with timestamps                            & Tone, filler words \\
+    Prompt       & \texttt{\{topic, on\_screen\_text, figure\_type, visual\_attrs, temporal\}} & Phrasing, typos \\
+    Answer       & \texttt{(video, timestamp, reason, confidence)}      & Exact frame \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================
+\vfull{%
+\begin{frame}{Abstraction \textperiodcentered{} One real segment}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \img{ocr-boxes.jpg}{\textwidth}{5.6cm}{segment example}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      A 9-minute biology lecture becomes 12 segments. One of them keeps only:
+      \begin{itemize}\small
+        \item \stepname{When}: start and end time
+        \item \stepname{What it looks like}: one keyframe
+        \item \stepname{What is written}: OCR lines + boxes
+        \item \stepname{What is said}: spoken words, each with a time
+      \end{itemize}
+      \vspace{0.3em}
+      {\color{muted}Everything else in the 30 frames per second is left out.}
+    \end{column}
+  \end{columns}
+  \source{Output of our preprocessing pipeline on LPM video dEh\_Zk9d0sE.}
+\end{frame}}
+
+% =====================================================
+\begin{frame}{Pattern recognition \& algorithm design (1)}
+  \relax{\small\textbf{Cost} = \alert{machine time} on a \textbf{CPU}, \textbf{GPU} or paid \textbf{API}, per hour of video or per query.}
+  \par\vspace{0.1em}
+  \begin{opd}
+    \observe{A prompt can be answered from several sources (below).}
+    \pattern{They form a \alert{ladder}: each step reads a \alert{rawer signal} (ready text $\rightarrow$ speech $\rightarrow$ pixels),
+      \alert{costs more}, and finds what the steps before it miss.}
+    \decision{Climb the ladder from the cheapest step; \alert{stop as soon as confidence $\geq \tau$}.}
+  \end{opd}
+  \vspace{-0.5em}
+  \centering
+  \begin{tikzpicture}[node distance=0.25cm,
+      src/.style={box,minimum height=1.0cm,text width=1.45cm,font=\scriptsize},
+      cst/.style={font=\tiny,color=ink,align=center,text width=1.6cm,below=2pt}]
+    \node[src] (s1) {Chapters \&\\metadata};
+    \node[src,right=of s1] (s2) {Transcript\\(captions)};
+    \node[src,right=of s2] (s3) {Slide\\PDF/PPTX};
+    \node[src,right=of s3] (s4) {ASR on\\audio};
+    \node[src,right=of s4] (s5) {OCR on\\keyframes};
+    \node[src,right=of s5] (s6) {Visual\\embedding};
+    \node[src,right=of s6] (s7) {VLM\\verification};
+    \foreach \x/\y in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7} \draw[arr] (\x) -- (\y);
+    \foreach \n/\hw/\t in {s1/{nothing to run}/{$\approx$0 s},s2/{nothing to run}/{$\approx$0 s},
+                           s3/{CPU}/{seconds},s4/{GPU}/{$\sim$2 min/h},
+                           s5/{CPU}/{5--15 min/h},s6/{GPU}/{min/h},
+                           s7/{GPU or API}/{per query}}
+      \node[cst,anchor=north] at ($(\n.south)+(0,-0.05)$) {\hw\\\textbf{\t}};
+    \draw[{Stealth[length=6pt]}-,accent,very thick]
+      ($(s7.south east)+(0,-0.95)$) -- ($(s1.south west)+(0,-0.95)$)
+      node[pos=0.5,below,font=\scriptsize,color=accent] {cost increases};
+    \foreach \n in {s1,s2,s3,s4,s5,s6}
+      \draw[arr,accent] (\n.north) -- ++(0,0.35);
+    \node[above=0.42cm of s4,font=\scriptsize,color=accent] {return early if confidence $\geq \tau$};
+  \end{tikzpicture}
+  \source{ASR measured on an RTX 3060; other values estimated. Details: Appendix B.}
+\end{frame}
+
+% =====================================================
+\vfull{%
+\begin{frame}{Pattern recognition \& algorithm design (1) \textperiodcentered{} Example}
+  \small Two prompts on the same lecture (MIT 6.S191, \emph{Intro to Deep Learning}, from our corpus):
+  \par\vspace{0.6em}
+  \centering
+  \begin{tikzpicture}[node distance=0.22cm,
+      st/.style={plain,minimum height=0.8cm,text width=1.55cm,font=\scriptsize},
+      ok/.style={box,minimum height=0.8cm,text width=1.55cm,font=\scriptsize,draw=good,fill=good!12},
+      skip/.style={plain,minimum height=0.8cm,text width=1.55cm,font=\scriptsize,color=muted,dashed}]
+    % prompt A
+    \node[align=left,font=\scriptsize,text width=3.2cm,anchor=west] (pa) at (0,0)
+      {\textbf{A.} \emph{``the part where the instructor uses the chain rule to get the gradient''}};
+    \node[st,right=0.3cm of pa] (a1) {Chapters\\{\tiny no match}};
+    \node[ok,right=of a1] (a2) {Transcript\\{\tiny ``\ldots gradient \ldots chain rule''}};
+    \node[skip,right=of a2] (a3) {OCR\\{\tiny not needed}};
+    \node[skip,right=of a3] (a4) {VLM\\{\tiny not needed}};
+    \node[font=\scriptsize\bfseries,color=good,right=0.25cm of a4] {50:35};
+    \draw[arr] (a1) -- (a2); \draw[arr,dashed] (a2) -- (a3); \draw[arr,dashed] (a3) -- (a4);
+    % prompt B
+    \node[align=left,font=\scriptsize,text width=3.2cm,anchor=west] (pb) at (0,-1.6)
+      {\textbf{B.} \emph{``the slide that says `repeat this for every weight in the network'\,''}};
+    \node[st,right=0.3cm of pb] (b1) {Chapters\\{\tiny no match}};
+    \node[st,right=of b1] (b2) {Transcript\\{\tiny only similar words}};
+    \node[ok,right=of b2] (b3) {OCR\\{\tiny exact sentence on screen}};
+    \node[skip,right=of b3] (b4) {VLM\\{\tiny not needed}};
+    \node[font=\scriptsize\bfseries,color=good,right=0.25cm of b4] {49:51};
+    \draw[arr] (b1) -- (b2); \draw[arr] (b2) -- (b3); \draw[arr,dashed] (b3) -- (b4);
+  \end{tikzpicture}
+  \par\vspace{0.8em}
+  \raggedright\small
+  Prompt A stops at the \alert{second cheapest} source. Prompt B needs on-screen text, so it goes further, and pays more.
+  \source{Timestamps are real moments of the lecture (speech at 50:35; slide on screen 49:51--52:24). The stop decisions illustrate the search order (other sources skipped for clarity); they are not a measured run.}
+\end{frame}}
+
+% =====================================================
+\begin{frame}{Pattern recognition \& algorithm design (2)}
+  \begin{opd}
+    \observe{Text on lecture slides keeps coming in the same few \alert{types}: titles \& paragraphs, math formulas, tables.}
+    \pattern{Each type needs a different reader. One general model is either \alert{fast but blind to formulas}, or \alert{accurate but slow on every slide}.}
+  \end{opd}
+  \vspace{-0.4em}
+  \centering
+  \begin{tikzpicture}[node distance=0.3cm]
+    % without
+    \node[plain,text width=4.4cm,minimum height=1.8cm,font=\scriptsize] (w) at (0,0)
+      {\textbf{Without the pattern}\\[0.3em]
+       every slide $\rightarrow$ \textbf{one general model}\\[0.3em]
+       {\color{accent}wastes time on plain slides\\or misreads formulas}};
+    % with
+    \node[box,text width=1.9cm,minimum height=1.0cm,font=\scriptsize] (r) at (5.6,0)
+      {recognise the\\text type};
+    \node[box,text width=3.5cm,font=\scriptsize,right=0.9cm of r,yshift=0.7cm] (t1) {text $\rightarrow$ fast text reader};
+    \node[box,text width=3.5cm,font=\scriptsize,right=0.9cm of r] (t2) {formula $\rightarrow$ formula reader};
+    \node[box,text width=3.5cm,font=\scriptsize,right=0.9cm of r,yshift=-0.7cm] (t3) {table $\rightarrow$ table reader};
+    \foreach \n in {t1,t2,t3} \draw[arr] (r.east) -- (\n.west);
+    \node[font=\scriptsize\bfseries,color=accent,anchor=south] at ($(r.north)+(1.8,0.95)$) {With the pattern};
+    \draw[-{Stealth[length=7pt]},accent,very thick] (w.east) -- (r.west);
+  \end{tikzpicture}
+  \par\vspace{-0.2em}
+  \begin{opd}
+    \decision{Slide text repeats in a few types $\Rightarrow$ we choose \alert{the right tool for each type} instead of one general model.}
+  \end{opd}
+  \source{Models and output formats: Appendix A.}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Pattern recognition (2) \textperiodcentered{} Evidence}
+  \small
+  Same slides, two readers: a \textbf{fast general text reader} vs.\ a \textbf{heavy formula-aware pipeline}.
+  \par\vspace{0.1em}
+  \centering
+  \pgfplotsset{every axis/.append style={height=3.3cm,
+      legend style={at={(0.5,1.0)},anchor=south,legend columns=2,yshift=1pt,
+                    /tikz/every even column/.append style={column sep=6pt}},
+      squarelegend}}
+  \begin{tikzpicture}
+    \begin{axis}[slidebars,squarelegend,ylabel={median seconds / slide},ymin=0,ymax=26,
+                 symbolic x coords={text-only slides,formula slides},xtick=data,
+                 title={Time (lower is better)},title style={yshift=14pt}]
+      \addplot[fill=muted!40,draw=muted] coordinates {(text-only slides,2.9) (formula slides,2.7)};
+      \addplot[fill=accent,draw=accent] coordinates {(text-only slides,16.8) (formula slides,21.0)};
+      \legend{general reader,formula-aware}
+    \end{axis}
+  \end{tikzpicture}\hspace{0.6em}
+  \begin{tikzpicture}
+    \begin{axis}[slidebars,squarelegend,ylabel={score (\%)},ymin=0,ymax=115,ytick={0,25,50,75,100},
+                 symbolic x coords={text-only slides,formula slides},xtick=data,
+                 title={Accuracy (higher is better)},title style={yshift=14pt}]
+      \addplot[fill=muted!40,draw=muted] coordinates {(text-only slides,97) (formula slides,0)};
+      \addplot[fill=accent,draw=accent] coordinates {(text-only slides,95) (formula slides,63)};
+      \legend{general reader,formula-aware}
+    \end{axis}
+  \end{tikzpicture}
+  \par\vspace{0.2em}\raggedright
+  \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
+    \item \textbf{Text-only slides:} same accuracy, the general reader is \alert{$\approx$6$\times$ faster}.
+    \item \textbf{Formula slides:} the general reader gets \alert{0\,\%} of the formulas; only the specialist reads them.
+  \end{itemize}
+  \source{OCR benchmark, OmniDocBench lecture slides (14 text-only, 35 formula; clean + video-like), laptop CPU. Accuracy: word F1 (text), formula similarity (formulas).\vfull{ Appendix C.}}
+\end{frame}
+
+% =====================================================
+\vfull{%
+\begin{frame}{Pattern recognition (2) \textperiodcentered{} A real example}
+  \small A slide from our corpus (MIT 6.S191, \emph{Intro to Deep Learning}, 49:51), the \alert{chain rule for a gradient} (a product of partial derivatives):
+  \par\vspace{0.3em}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \img{backprop_slide.jpg}{\textwidth}{4.6cm}{backprop slide}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \stepname{General text reader} {\color{muted}(what it returns)}\par\vspace{0.2em}
+      {\setlength{\fboxsep}{4pt}\colorbox{black!5}{\parbox{0.92\textwidth}{\ttfamily\scriptsize
+        $\partial$J(W)\ \ (M)le\ \ $\partial$y\ \ $\partial$z1\\
+        $\partial$w1\ \ $\partial$\'y\ \ *\ \ $\partial$z1\ \ *\ \ $\partial$w1}}}\par
+      {\color{accent}\scriptsize fractions are lost, ``(M)le'' is noise}\par\vspace{0.6em}
+      \stepname{Formula reader} {\color{muted}(rendered back)}\par\vspace{0.2em}
+      {\setlength{\fboxsep}{4pt}\colorbox{good!10}{\parbox{0.92\textwidth}{\centering
+        \IfFileExists{formula_specialist.tex}{\input{formula_specialist.tex}}{\color{muted}\scriptsize (specialist output not generated)}}}}\par
+      {\color{good}\scriptsize structure kept: three fractions multiplied}
+    \end{column}
+  \end{columns}
+  \source{General reader: our pipeline's output for this keyframe. Formula reader: run on a crop of the formula. Raw outputs: Appendix A.}
+\end{frame}}
+
+% =====================================================
+\vfull{%
+\begin{frame}{Pattern recognition (2) \textperiodcentered{} Choosing the tool}
+  \small Each point is one tool on one type of slide. Best = \alert{top left} (accurate and fast).
+  \par\vspace{0.2em}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[width=0.72\textwidth,height=5.0cm,xmin=0,xmax=25,ymin=-8,ymax=110,
+        xlabel={seconds per slide},ylabel={accuracy (\%)},
+        tick label style={font=\scriptsize},label style={font=\scriptsize},
+        axis lines=left,grid=major,grid style={line}]
+      \addplot[only marks,mark=*,mark size=3pt,color=good] coordinates {(2.9,97)};
+      \addplot[only marks,mark=o,mark size=3pt,color=muted,thick] coordinates {(16.8,95)};
+      \addplot[only marks,mark=square*,mark size=3pt,color=good] coordinates {(21.0,63)};
+      \addplot[only marks,mark=square,mark size=3pt,color=muted,thick] coordinates {(2.7,0)};
+      \node[font=\tiny,anchor=north west,color=good] at (axis cs:2.0,90) {\textbf{text slide: general reader}};
+      \node[font=\tiny,anchor=north,color=muted] at (axis cs:16.8,89) {text slide: formula-aware};
+      \node[font=\tiny,anchor=east,color=good] at (axis cs:20.2,63) {\textbf{formula slide: formula-aware}};
+      \node[font=\tiny,anchor=west,color=muted] at (axis cs:3.4,3) {formula slide: general reader};
+      \node[font=\tiny,anchor=south east,align=right] at (axis cs:25,20)
+        {{\color{good}$\bullet$ green = choose}\\{\color{muted}$\circ$ grey = avoid}};
+    \end{axis}
+  \end{tikzpicture}
+  \par\vspace{0.1em}\raggedright\small
+  The best tool \alert{changes with the slide type}, so we recognise the type first and then pick the tool.
+  \source{Same benchmark numbers as the previous slide.}
+\end{frame}}
+
+% =====================================================
+% SOLUTION OVERVIEW
+% =====================================================
+\begin{frame}{Solution overview}
+  \begin{columns}[T]
+    \begin{column}{0.40\textwidth}
+      \textbf{\color{accent}Baselines}
+      \begin{itemize}\small
+        \item \textbf{Twelve Labs Search} (main)
+        \item YouTube Ask Gemini
+        \item Simple OCR + keyword matching
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \textbf{\color{accent}Offline: preprocessing}
+      \begin{itemize}\small
+        \item Fully preprocessed lecture corpus
+        \item Uploads: basic pipeline now, heavier one on user consent
+      \end{itemize}
+      \textbf{\color{accent}Online: multi-method search}
+      \begin{itemize}\small
+        \item \textbf{OCR/ASR search}: keyword + semantic over slide text and speech
+        \item \textbf{Visual search}: embedded graphs/diagrams, light VLM
+        \item \textbf{Compound search}: split prompt, route, combine per segment
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================
+% PARAMETER FINE-TUNING
+% =====================================================
+\newcommand{\restile}[3]{%
+  \begin{minipage}[t]{0.3\textwidth}\centering
+    {\color{line}\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.98\textwidth]{res_#1.png}}}\par\vspace{0.2em}
+    {\scriptsize\textbf{#1}}\ {\tiny\color{muted}#2 \textperiodcentered{} #3}
+  \end{minipage}}
+
+\vfull{%
+\begin{frame}{Parameter 1: input resolution \textperiodcentered{} What it is}
+  \begin{itemize}\small
+    \item Smaller keyframe $\rightarrow$ \alert{less work} for OCR, but \alert{blurrier} text.
+    \item \textbf{Question:} how small before OCR starts misreading?
+  \end{itemize}
+  \vspace{0.8em}
+  \centering
+  \restile{Original}{2000$\times$1500}{3.00 MP}\hfill
+  \restile{720p}{960$\times$720}{0.69 MP}\hfill
+  \restile{240p}{320$\times$240}{0.08 MP}
+\end{frame}}
+
+\begin{frame}{Parameter fine-tuning: input resolution}
+  \relax{\small We tried \alert{5 resolutions} on 49 slides (14 text-only, 35 with formulas).}
+  \par\vspace{0.4em}
+  \centering
+  \pgfplotsset{
+    every axis/.style={width=0.47\textwidth,height=3.6cm,
+      symbolic x coords={240p,480p,720p,1080p,Orig.},xtick=data,
+      tick label style={font=\scriptsize},label style={font=\scriptsize},
+      legend style={font=\tiny,draw=none,fill=none},
+      axis lines=left,ymajorgrids,grid style={line},
+      every axis plot/.append style={thick,mark size=1.6pt}},
+  }
+  \begin{tikzpicture}
+    \begin{axis}[ylabel={median seconds / slide},ymin=0,ymax=30,
+                 legend pos=north west,title={\footnotesize Time}]
+      \addplot[accent,mark=*] coordinates {(240p,5.50) (480p,5.40) (720p,5.62) (1080p,6.62) (Orig.,20.52)};
+      \addplot[ink,mark=square*] coordinates {(240p,9.38) (480p,10.29) (720p,10.23) (1080p,12.16) (Orig.,25.41)};
+      \legend{text-only slides,formula slides}
+    \end{axis}
+  \end{tikzpicture}\hspace{0.6em}
+  \begin{tikzpicture}
+    \begin{axis}[ylabel={score (\%)},ymin=0,ymax=100,ytick={0,25,50,75,100},
+                 legend pos=south east,title={\footnotesize Accuracy}]
+      \addplot[accent,mark=*] coordinates {(240p,96.7) (480p,95.5) (720p,95.5) (1080p,95.9) (Orig.,95.6)};
+      \addplot[ink,mark=square*] coordinates {(240p,80.6) (480p,82.0) (720p,81.5) (1080p,81.4) (Orig.,81.3)};
+      \addplot[ink,mark=square,dashed] coordinates {(240p,59.4) (480p,66.8) (720p,65.2) (1080p,63.2) (Orig.,65.5)};
+      \legend{text-only: text F1,formula: text F1,formula: formula sim.}
+    \end{axis}
+  \end{tikzpicture}
+  \par\vspace{0.3em}
+  {\setlength{\fboxsep}{5pt}\colorbox{accentlight}{\parbox{0.96\textwidth}{\footnotesize
+    \textbf{Pattern recognition:} smaller image $\rightarrow$ much faster, same accuracy.\\
+    \textbf{Inductive reasoning:} 5 resolutions $\times$ 49 slides $\Rightarrow$ use \alert{720p} {\color{muted}(typed slides only)}.}}}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Justification: time}
+  \begin{itemize}\small
+    \item Model speed scales with the \alert{input image size}; lowering the resolution shrinks it a lot.
+    \item Below \alert{720p} the time hits a floor: image size is \emph{no longer the bottleneck}.
+  \end{itemize}
+  \vspace{0.6em}
+  \centering
+  \restile{Original}{2000$\times$1500}{3.00 MP}\hfill
+  \restile{1080p}{1440$\times$1080}{1.56 MP}\hfill
+  \restile{720p}{960$\times$720}{0.69 MP}\par\vspace{0.6em}
+  \restile{480p}{640$\times$480}{0.31 MP}\hspace{0.05\textwidth}
+  \restile{240p}{320$\times$240}{0.08 MP}
+\end{frame}
+
+% =====================================================
+\newcommand{\glyph}[2]{\begin{minipage}[t]{0.22\textwidth}\centering
+    \includegraphics[width=0.85\textwidth]{glyph_#1.png}\par\vspace{0.2em}
+    {\scriptsize #2}\end{minipage}}
+
+\begin{frame}{Justification: accuracy}
+  \begin{itemize}\small
+    \item Text has high \alert{visual \& linguistic redundancy}; the model relies on \alert{coarse geometry}, not fine pixels.
+    \item As humans, we can still see the contours / edges of a blurred character.
+  \end{itemize}
+  \vspace{1.0em}
+  \centering
+  \glyph{64}{64$\times$64 px}\hspace{1.5em}
+  \glyph{16}{16$\times$16 px}\hspace{1.5em}
+  \glyph{8}{8$\times$8 px}
+  \ifnum\slidesversion>2\source{A second parameter we tuned (segment threshold $t$): Appendix E.}\fi
+\end{frame}
+
+
+% =====================================================
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \centering
+  {\color{accent}\rule{0.5\textwidth}{3pt}}\par\vspace{1em}
+  {\Huge\bfseries\color{accent} Thanks for listening}\par\vspace{0.6em}
+  {\large\color{muted} Questions \& feedback}
+\end{frame}}
+
+% =====================================================
+% APPENDIX
+% =====================================================
+{\setbeamertemplate{footline}{}
+\begin{frame}[c]
+  \centering
+  {\Huge\bfseries\color{accent} Appendix}\par\vspace{0.6em}
+  {\large\color{muted} Details behind the slides}
+\end{frame}}
+
+\begin{frame}{Appendix A \textperiodcentered{} OCR module details}
+  \small Each text type goes to a \alert{specialised PaddleOCR model}:
+  \par\vspace{0.3em}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm and 0.5cm,
+      m/.style={box,font=\scriptsize,text width=2.6cm}]
+    \node[plain,font=\scriptsize] (slide) {Keyframe};
+    \node[m,right=0.5cm of slide] (lay) {Layout detection\\\texttt{\tiny PP-DocLayout\_plus-L}};
+    \node[m,right=1.0cm of lay] (form) {Formula $\to$ LaTeX\\\texttt{\tiny PP-FormulaNet\_plus-S}};
+    \node[m,above=of form] (text) {Titles \& text $\to$ plain text\\\texttt{\tiny PP-OCRv6 det + rec}};
+    \node[m,below=of form] (tab) {Table $\to$ HTML\\\texttt{\tiny SLANet + RT-DETR cells}};
+    \node[plain,font=\scriptsize,right=1.0cm of form] (out) {Markdown / JSON\\per slide};
+    \draw[arr] (slide) -- (lay);
+    \foreach \n in {text,form,tab} { \draw[arr] (lay.east) -- (\n.west); \draw[arr] (\n.east) -- (out.west); }
+  \end{tikzpicture}
+  \par\vspace{0.4em}\raggedright
+  {\scriptsize\color{muted} Text models $\approx$30 MB in total, so the pipeline runs on a CPU (8--23 s per slide).
+   General text reader in the comparisons: PP-OCRv6 (text only). Formula-aware pipeline: PP-StructureV3 with PP-FormulaNet\_plus-S.}
+\end{frame}
+
+\vfull{%
+\begin{frame}{Appendix A \textperiodcentered{} Raw outputs of the real example}
+  \small
+  Keyframe of MIT 6.S191 \emph{Intro to Deep Learning} at 49:51, from our corpus.
+  \begin{itemize}\small
+    \item \textbf{General text reader} (RapidOCR, PP-OCRv6 small, whole keyframe), lines in reading order:\par
+          \texttt{\scriptsize $\partial$J(W) | (M)le | $\partial$y | $\partial$z1 | $\partial$w1 | $\partial$\'y | * | $\partial$z1 | * | $\partial$w1}
+    \item \textbf{Formula reader} (PP-FormulaNet\_plus-S, crop of the formula, 1.2 s on CPU), LaTeX string:\par
+          \IfFileExists{formula_specialist_raw.tex}{\input{formula_specialist_raw.tex}}{\texttt{\tiny (not generated)}}
+  \end{itemize}
+\end{frame}}
+
+\begin{frame}{Appendix B \textperiodcentered{} Cost of each source}
+  \renewcommand{\arraystretch}{1.3}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l l l X@{}}
+    \toprule
+    \textbf{Source} & \textbf{When paid} & \textbf{Cost} & \textbf{Note} \\
+    \midrule
+    Chapters \& metadata & once per video & $\approx$0 s & read from the page \\
+    Transcript (captions) & once per video & $\approx$0 s & when the video has captions \\
+    Slide PDF / PPTX & once per video & seconds & when the lecturer shares the file \\
+    ASR on audio & once per video & $\sim$2--4 min / h & measured: faster-whisper large-v3-turbo, RTX 3060, $\approx$2 min / h \\
+    OCR on keyframes & once per video & $\sim$5--15 min / h & depends on the number of keyframes and the OCR pipeline \\
+    Visual embedding & once per video & minutes / h & estimated \\
+    VLM verification & \alert{every query} & per query & estimated \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\vfull{%
+\begin{frame}{Appendix C \textperiodcentered{} OCR benchmark setup}
+  \begin{itemize}\small
+    \item \textbf{Data:} 50 lecture-slide pages from OmniDocBench (\texttt{PPT2PDF}) with ground truth:
+          35 with formulas, 14 text-only, 1 table. Each page also has a \alert{video-like copy}
+          (480p, slight perspective, blur, JPEG quality 35).
+    \item \textbf{Tools:} general text reader = PP-OCRv6 (text only); formula-aware pipeline = PP-StructureV3
+          (layout + PP-FormulaNet\_plus-S). Laptop CPU, median time per slide.
+    \item \textbf{Metrics:} word F1 (bag of words) for text; formula similarity = token edit distance on normalised LaTeX.
+    \item \textbf{Caveats:} ground truth skips text inside figures (axes, legends) but OCR reads it; one table page only,
+          so we make no claim about tables.
+  \end{itemize}
+  \source{Benchmark by the OCR subgroup, branch \texttt{ocr-dev}, \texttt{src/ocr/benchmark/results}.}
+\end{frame}
+
+\begin{frame}{Appendix D \textperiodcentered{} Segmentation details}
+  \begin{itemize}\footnotesize
+    \item \textbf{Cutting rule:} PySceneDetect content detector (colour/edge change between frames), threshold 8,
+          frames sampled at 2 per second, minimum segment 2 s. One keyframe 1 s before each segment ends.
+    \item \textbf{Corpus:} 22 lecture videos, 12 h: 9 slide lectures (LPM, CS231n, MIT 6.S191), 5 animation (3Blue1Brown),
+          8 screencasts (The Cherno, Corey Schafer).
+  \end{itemize}
+  \renewcommand{\arraystretch}{1.1}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{@{}l r X r@{}}
+    \toprule
+    \textbf{Video type} & \textbf{videos} & \textbf{median segment} & \textbf{cuts / 10 min} \\
+    \midrule
+    Slides (bio/chem, CS) & 9 & 13--73 s (bullet-by-bullet slides: 0.5--3 s) & 6--25 \\
+    Animation (3Blue1Brown) & 5 & 0.5--6 s & 53--200 \\
+    Screencast, speaker on camera (The Cherno) & 6 & 0.5--1 s & 112--592 \\
+    Screencast, editor only (Corey Schafer) & 2 & one segment of 10--22 min & 1--3 \\
+    \bottomrule
+  \end{tabularx}
+  \ifnum\slidesversion>2
+  \par\vspace{0.4em}
+  {\scriptsize\textbf{Trial and error:} checking these outputs showed that the 2 s minimum was not applied at 2 frames/s
+   (segments of 0.1 s existed). Applying it raises F1 on the LPM slides from 0.80 to 0.89 (0.91 with 5 s).}
+  \fi
+\end{frame}}
+
+% Second parameter, moved out of the main deck (version 3 only)
+\ifnum\slidesversion>2
+\begin{frame}{Appendix E \textperiodcentered{} Second parameter: segment threshold $t$}
+  \begin{itemize}\small
+    \item We cut each video into \alert{segments}, one per slide: the system guesses \alert{when the page turns}.
+    \item $t$ = \alert{how big a change} between two frames counts as a page turn (the detector's \textbf{sensitivity}).
+  \end{itemize}
+  \vspace{0.5em}
+  \centering
+  \begin{tikzpicture}[x=0.72cm,y=0.75cm]
+    \foreach \row/\lab/\col in {0/{real page turns}/ink,1/{too sensitive (low $t$)}/accent,
+                                2/{balanced}/good,3/{too stubborn (high $t$)}/muted} {
+      \node[anchor=east,font=\scriptsize,color=\col] at (-0.15,-\row) {\lab};
+      \draw[line,thick] (0,-\row) -- (11,-\row);
+    }
+    \foreach \x in {1.5,4.2,6.0,9.1} \draw[ink,very thick] (\x,0.25) -- (\x,-0.25);
+    \foreach \x in {0.6,1.5,2.1,2.8,3.3,4.2,4.9,5.3,6.0,6.7,7.4,8.0,8.6,9.1,9.8,10.4}
+      \draw[accent,very thick] (\x,-0.75) -- (\x,-1.25);
+    \foreach \x in {1.5,4.2,6.0,9.1} \draw[good,very thick] (\x,-1.75) -- (\x,-2.25);
+    \foreach \x in {6.0} \draw[muted,very thick] (\x,-2.75) -- (\x,-3.25);
+    \node[font=\tiny,color=accent,anchor=west,text width=2.4cm] at (11.15,-1) {a mouse move or a hand wave: ``new slide!''};
+    \node[font=\tiny,color=good,anchor=west,text width=2.4cm] at (11.15,-2) {matches the real turns};
+    \node[font=\tiny,color=muted,anchor=west,text width=2.4cm] at (11.15,-3) {real page turns are missed};
+    \draw[->,muted] (0,-3.7) -- (11,-3.7) node[right,font=\tiny] {time};
+  \end{tikzpicture}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Appendix E \textperiodcentered{} What the score tells us}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=\textwidth,height=5.0cm,xmin=0,xmax=29,ymin=0,ymax=1.05,
+            xlabel={threshold $t$},ylabel={F1 (page turns found)},
+            xtick={2,4,6,8,10,15,20,27},tick label style={font=\scriptsize},label style={font=\scriptsize},
+            axis lines=left,ymajorgrids,grid style={line}]
+          \addplot[accent,thick,mark=*,mark size=1.6pt] coordinates
+            {(2,0.28) (4,0.46) (6,0.86) (8,0.91) (10,0.91) (15,0.85) (20,0.68) (27,0.43)};
+          \node[font=\tiny,anchor=west] at (axis cs:2.3,0.24) {LPM's suggestion};
+          \node[font=\tiny,anchor=south] at (axis cs:8,0.94) {\textbf{our choice}};
+          \node[font=\tiny,anchor=east] at (axis cs:26.6,0.40) {library default};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \small
+      \textbf{F1} $\approx$ share of page turns guessed right, punishing both \alert{extra cuts} and \alert{missed turns}.
+      \par\vspace{0.5em}
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabular}{@{}l l@{}}
+        $t=2$  & 5 of 6 cuts are wrong \\
+        $t=8$  & \textbf{about 9 of 10 right} \\
+        $t=27$ & misses 7 of 10 real turns \\
+      \end{tabular}
+      \par\vspace{0.6em}
+      \textbf{So:} both ready-made values are wrong; the good value only shows up when we \alert{measure}.
+    \end{column}
+  \end{columns}
+  \source{5 LPM slide lectures (3.6 h) with page turns marked by humans; a cut counts as right within $\pm$3 s. Measured on every frame.}
+\end{frame}
+
+% =====================================================
+\begin{frame}{Appendix E \textperiodcentered{} Same $t$, opposite failures}
+  \small The same $t = 8$ on two screencasts (no human labels here, so we count segments):
+  \par\vspace{0.2em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \img{cherno.jpg}{\textwidth}{2.7cm}{The Cherno}\par\vspace{0.1em}
+      \footnotesize The Cherno, \emph{Smart Pointers} (12 min)\par
+      {\Large\bfseries\color{accent} 688} segments\par
+      {\scriptsize\color{accent} too sensitive: gestures look like page turns}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \img{corey_mid.jpg}{\textwidth}{2.7cm}{Corey Schafer}\par\vspace{0.1em}
+      \footnotesize Corey Schafer, \emph{Functions} (22 min)\par
+      {\Large\bfseries\color{muted} 3} segments\par
+      {\scriptsize\color{muted} too stubborn: typing is too small a change}
+    \end{column}
+  \end{columns}
+  \par\vspace{0.5em}\raggedright\small
+  \textbf{So:} the best $t$ \alert{depends on the video type}; for some types no $t$ works $\Rightarrow$ change the rule
+  (e.g.\ cut at spoken sentences).
+  \source{Our corpus, 2 frames/s. Corey Schafer: code editor only, no camera.}
+\end{frame}
+\fi
+
+\end{document}

@@ -1,0 +1,171 @@
+{
+  "version": "0.1",
+  "video_id": "lpm_DM4MWxnXOzM",
+  "category": "bio_chem_slide",
+  "duration": 2626.0,
+  "fps": 25.0,
+  "resolution": [
+    1280,
+    720
+  ],
+  "conventions": {
+    "time": "seconds",
+    "span": "[start, end)",
+    "bbox": "normalized [x1, y1, x2, y2]"
+  },
+  "pipeline": {
+    "segmenter": "pyscenedetect content t=8 min_len=2s",
+    "keyframe": "1 s before segment end",
+    "hash": "dhash64",
+    "asr": "faster-whisper large-v3-turbo",
+    "ocr": "rapidocr PP-OCRv6 small (ch)",
+    "figures": "not run"
+  },
+  "segments": [
+    {
+      "segment_id": "lpm_DM4MWxnXOzM_s0007",
+      "index": 7,
+      "kind": "slide",
+      "start": 1092.16,
+      "end": 1186.0,
+      "keyframe": "keyframes/s0007.jpg",
+      "keyframe_hash": "0c63332f0f377373",
+      "ocr": [
+        {
+          "text": "Pituitary Gland- aka Hypophysis",
+          "bbox": [
+            0.3141,
+            0.0208,
+            0.5781,
+            0.0653
+          ],
+          "confidence": 0.972,
+          "kind": "text"
+        },
+        {
+          "text": "Adeno-hypophysis (Anterior)",
+          "bbox": [
+            0.1055,
+            0.1333,
+            0.35,
+            0.1694
+          ],
+          "confidence": 0.997,
+          "kind": "text"
+        },
+        {
+          "text": "Neuro-hypophysis (Posterior)",
+          "bbox": [
+            0.5844,
+            0.1319,
+            0.8289,
+            0.1694
+          ],
+          "confidence": 0.988,
+          "kind": "text"
+        }
+      ],
+      "figures": [],
+      "asr_words": [
+        {
+          "word": "So",
+          "start": 1092.34,
+          "end": 1093.02,
+          "confidence": null
+        },
+        {
+          "word": "I",
+          "start": 1093.02,
+          "end": 1093.18,
+          "confidence": null
+        },
+        {
+          "word": "just",
+          "start": 1093.18,
+          "end": 1093.4,
+          "confidence": null
+        },
+        {
+          "word": "want",
+          "start": 1093.4,
+          "end": 1093.7,
+          "confidence": null
+        }
+      ],
+      "flags": []
+    },
+    {
+      "segment_id": "lpm_DM4MWxnXOzM_s0008",
+      "index": 8,
+      "kind": "slide",
+      "start": 1186.0,
+      "end": 1302.52,
+      "keyframe": "keyframes/s0008.jpg",
+      "keyframe_hash": "e6ad2c746f6f2e26",
+      "ocr": [
+        {
+          "text": "Posterior Pituitary Gland-Two Hormones",
+          "bbox": [
+            0.0156,
+            0.0431,
+            0.3484,
+            0.0819
+          ],
+          "confidence": 1.0,
+          "kind": "text"
+        },
+        {
+          "text": "Neurosecretory Cells (NEURONS)",
+          "bbox": [
+            0.4969,
+            0.0681,
+            0.7344,
+            0.1028
+          ],
+          "confidence": 0.985,
+          "kind": "text"
+        },
+        {
+          "text": "1. Oxytocin",
+          "bbox": [
+            0.0078,
+            0.1028,
+            0.1109,
+            0.1403
+          ],
+          "confidence": 0.954,
+          "kind": "text"
+        }
+      ],
+      "figures": [],
+      "asr_words": [
+        {
+          "word": "let's",
+          "start": 1187.1,
+          "end": 1187.74,
+          "confidence": null
+        },
+        {
+          "word": "concentrate",
+          "start": 1187.74,
+          "end": 1188.5,
+          "confidence": null
+        },
+        {
+          "word": "just",
+          "start": 1188.5,
+          "end": 1189.18,
+          "confidence": null
+        },
+        {
+          "word": "on",
+          "start": 1189.18,
+          "end": 1190.0,
+          "confidence": null
+        }
+      ],
+      "flags": []
+    }
+  ],
+  "_note": "Trimmed: 2 of 25 segments, first 3 OCR lines and first 4 words each. Generated from real pipeline output."
+}
