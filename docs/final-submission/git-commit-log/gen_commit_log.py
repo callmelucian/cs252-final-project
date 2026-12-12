@@ -34,6 +34,13 @@ CONTRIB = {"25125027": 25, "25125084": 27, "25125050": 13, "25125014": 11,
 assert sum(CONTRIB.values()) == 100
 
 # Demo video link per member. Empty = not given yet.
+FEATURE = {"25125027": "Study Notebooks & AI Study Notes Generation",
+           "25125084": "User AuthN and Account Management",
+           "25125050": "Feature 4: Interactive YouTube-Style Video Preview & Timeline Navigation",
+           "25125014": "Corpus (Folder) Management & Video Organization",
+           "25125048": "Search Preference Settings and Diagnostics",
+           "25125056": "Multimodal Prompt-Guided Search & Ranking",
+           "23125054": "Video Upload, Progressive Indexing & Video Lifecycle"}
 VIDEO = {"25125027": "https://youtu.be/PWYte0NFE5k", "25125084": "https://youtu.be/2sMBQ8-661o",
          "25125050": "https://youtu.be/isJYgm5Ij1k", "25125014": "https://youtu.be/3OCgkqHsfko",
          "25125048": "https://youtu.be/cmSktODRuuc", "25125056": "https://youtu.be/Iq9fwuRbXI4", "23125054": "https://youtu.be/YwnoakKW_vM"}
@@ -172,7 +179,7 @@ def main():
     L.append("- **Branch** = `main` if the commit is on `main`; otherwise one feature branch that contains it.\n")
 
     L.append("## Section 0 — Summary\n")
-    L.append("| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Video demo |")
+    L.append("| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Demo video (feature) |")
     L.append("|---|---|---|---|---|---|---|---|---|---|")
     for i, (sid, name, names) in enumerate(MEMBERS, 1):
         n, m, a, d = stats(groups[sid])
@@ -181,7 +188,7 @@ def main():
         users = ", ".join(f"`{u}`" + (" (Claude Code)" if u in AGENT_NAMES else "") for u in used) or "—"
         cnt = f"{n} ({n - agent} own + {agent} Claude Code)" if agent else str(n)
         share = f"{100 * n / total_nm:.1f} %" if total_nm else "0 %"
-        L.append(f"| {i} | {sid} | {name} | {users} | {cnt} | {m} | +{a:,} / −{d:,} | {share} | **{CONTRIB[sid]} %** | {VIDEO.get(sid) or '**[link]**'} |")
+        L.append(f"| {i} | {sid} | {name} | {users} | {cnt} | {m} | +{a:,} / −{d:,} | {share} | **{CONTRIB[sid]} %** | {(FEATURE[sid] + ': ' if sid in FEATURE else '') + (VIDEO.get(sid) or '**[link]**')} |")
     L.append(f"| | | **Total** | | **{total_nm}** | | | **100 %** | **{sum(CONTRIB.values())} %** | |")
     L.append("")
     L.append("**Contribution %** was agreed by the team (total 100 %). *Share of commits* is shown only for reference. "

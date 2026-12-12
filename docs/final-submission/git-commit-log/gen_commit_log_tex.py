@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_commit_log import AGENT_NAMES, CONTRIB, MEMBERS, REASONING, TASKS, VIDEO, collect, git, stats  # noqa: E402
+from gen_commit_log import AGENT_NAMES, CONTRIB, MEMBERS, REASONING, TASKS, VIDEO, FEATURE, collect, git, stats  # noqa: E402
 
 # Roles as printed on the report's cover page.
 ROLES = {
@@ -182,6 +182,8 @@ def main():
     for sid, name, _ in MEMBERS:
         url = VIDEO.get(sid) or links.get(sid)
         link = f"\\url{{{url}}}" if url else r"\todo{link}"
+        if sid in FEATURE:
+            link = f"{{\\footnotesize {tex(FEATURE[sid])}}}\\newline " + link
         T.append(f"\\textbf{{{tex(name)}}}\\newline{{\\footnotesize\\color{{SlateMuted}}{ROLES.get(sid, '')}}} & "
                  f"{md_inline(TASKS.get(sid, '[TBD]'))} & {link} \\\\")
     T.append(r"\bottomrule\end{tabularx}\end{table}")

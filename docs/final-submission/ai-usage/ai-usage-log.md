@@ -1,6 +1,6 @@
 # AI Usage Log — CS252 Group 05
 
-Compiled 2026-12-12 14:15 from the `ai-usage/` folder of `callmelucian/cs252-final-project`. Each member's logs are copied unchanged in Sections 1–7; only their headings are moved down so they fit under the section.
+Compiled 2026-12-12 14:42 from the `ai-usage/` folder of `callmelucian/cs252-final-project`. Each member's logs are copied unchanged in Sections 1–7; only their headings are moved down so they fit under the section.
 
 ## Section 0 — Summary
 
@@ -12,9 +12,11 @@ Compiled 2026-12-12 14:15 from the `ai-usage/` folder of `callmelucian/cs252-fin
 | 4 | Nguyễn Đức Huy (25125014) | Claude Code (Anthropic), Claude Opus 5.5 in the Claude desktop app. No other AI tool. | 4 Nov – 11 Dec 2026 | 23 |
 | 5 | Lý Trần Thái (25125048) | Google Antigravity with Gemini 2.5, Gemini 3.8 Flash and Gemini 4. | 10 Nov – 12 Dec 2026 | 93 |
 | 6 | Trần Đăng Khoa (25125056) | Google Antigravity with Gemini 4 Hydrogen. No other AI tool. | 1 – 12 Dec 2026 | 10 |
-| 7 | Ngô Tấn Đạt (23125054) | OpenAI Codex (Codex desktop app, GPT-6 model family). | 1 – 7 Dec 2026 | 14 |
+| 7 | Ngô Tấn Đạt (23125054) | OpenAI Codex (Codex desktop app, GPT-6 model family). | 1 – 12 Dec 2026 | 14 |
 
 *Logged entries* = entries in the member's weekly logs (one entry per prompt or session, as each member recorded them).
+
+*Week numbers:* Tấn Minh's files use calendar weeks (Monday–Sunday, Week 03 = 26 Oct – 1 Nov), so 9–12 Dec is in `Tan-Minh/week-09.md`. Other members number weeks from the course schedule, so the same days are in their `week-10.md`. The dates in each entry are the same either way.
 
 ### 0.1 Nguyễn Tấn Minh — Team Leader & OCR / Integration Lead
 

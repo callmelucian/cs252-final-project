@@ -95,7 +95,7 @@ SUMMARY = {
             "to run controlled comparisons of model settings with regression tests."),
     "23125054": dict(
         tools="OpenAI Codex (Codex desktop app, GPT-6 model family).",
-        period="1 – 7 Dec 2026",
+        period="1 – 12 Dec 2026",
         purpose="Tracing the upload-to-search pipeline; diagnosing OCR / ASR runtime failures and partial indexing; "
                 "checking the stored SigLIP 2 embeddings against search results; Lecture outline (automatic "
                 "chapters) feature and its Notebook integration; demo preparation.",
@@ -147,6 +147,9 @@ def main():
             L.append(f"| {i} | {name} ({sid}) | {s['tools']} | {s['period']} | {entries} |")
     L.append("\n*Logged entries* = entries in the member's weekly logs (one entry per prompt or session, "
              "as each member recorded them).\n")
+    L.append("*Week numbers:* Tấn Minh's files use calendar weeks (Monday–Sunday, Week 03 = 26 Oct – 1 Nov), "
+             "so 9–12 Dec is in `Tan-Minh/week-09.md`. Other members number weeks from the course schedule, so the same "
+             "days are in their `week-10.md`. The dates in each entry are the same either way.\n")
 
     for i, (sid, name, role, texts, missing, entries) in enumerate(data, 1):
         s = SUMMARY.get(sid)
