@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Group 05 · Project Work Schedule (Task Assignment)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Standalone export of the team's Project Work Schedule. Statuses are frozen at the export date; no server needed. */
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #1b2230; --muted: #5d6779; --line: #dfe3ea;
+  --accent: #1f6feb; --accent-soft: #e5efff; --todo: #8a94a6; --doing: #c27a00; --doing-soft: #fff3dc;
+  --done: #1f8a4c; --done-soft: #e3f5ea; --postponed: #c93a3a; --postponed-soft: #fde8e8; --weekend: #eef0f4;
+  --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --postponed: #ff7a7a; --postponed-soft: #3a1a1c; --bg: #12161d; --surface: #1a2029; --fg: #e6e9ef; --muted: #98a2b3; --line: #2b3340;
+    --accent: #5b9dff; --accent-soft: #1d2a40; --todo: #7d8799; --doing: #e8a43a; --doing-soft: #33280f;
+    --done: #4cc27e; --done-soft: #14301f; --weekend: #161b23; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 28px 16px 48px; }
+header h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.summary { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.summary b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.toolbar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 14px 0 12px; margin-top: 18px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+.tabs button { border: 0; background: none; font: inherit; font-weight: 500; color: var(--muted); padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.filters label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.filters label.check { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--fg); padding-bottom: 6px; }
+select { font: inherit; font-size: 13px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; text-transform: none; letter-spacing: 0; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.reset { font: inherit; font-size: 13px; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 6px 2px; }
+.empty { padding: 32px 0; color: var(--muted); text-align: center; }
+.phase { margin-top: 28px; break-inside: avoid-page; }
+.phase h2 { font-size: 1.1rem; margin: 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.phase h2 .range { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--muted); }
+.phase-note { margin: 6px 0 0; color: var(--muted); max-width: 70ch; font-size: 13px; }
+.tasks { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.task { display: grid; grid-template-columns: minmax(0, 1fr) 150px 120px; gap: 6px 18px; padding: 14px 16px; border-top: 1px solid var(--line); align-items: start; break-inside: avoid; }
+.task:first-child { border-top: 0; }
+.team { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.task h3 { font-size: 14.5px; font-weight: 600; margin: 1px 0 2px; }
+.detail { margin: 0; font-size: 13px; color: var(--muted); max-width: 70ch; white-space: pre-line; }
+.people { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--weekend); border: 1px solid var(--line); }
+.dates { font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dates small { display: block; font-family: var(--font-body); color: var(--muted); font-size: 12px; }
+.status { display: inline-block; font-size: 12.5px; font-weight: 500; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--todo); text-align: center; }
+.status.s-doing { color: var(--doing); background: var(--doing-soft); }
+.status.s-done { color: var(--done); background: var(--done-soft); }
+.status.s-postponed { color: var(--postponed); background: var(--postponed-soft); }
+.tl-scroll { margin-top: 20px; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.tl { display: grid; min-width: max-content; font-size: 12px; }
+.tl-label { position: sticky; left: 0; z-index: 2; background: var(--surface); border-right: 1px solid var(--line); padding: 6px 12px; width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-top: 1px solid var(--line); }
+.tl-label small { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; }
+.tl-phase { position: sticky; left: 0; background: var(--bg); font-weight: 600; padding: 6px 12px; border-top: 1px solid var(--line); }
+.tl-head { font-family: var(--font-mono); color: var(--muted); text-align: center; padding: 6px 0; border-left: 1px solid transparent; }
+.tl-head.mon { border-left-color: var(--line); color: var(--fg); }
+.tl-head .dow { display: block; font-family: var(--font-body); font-size: 10px; }
+.tl-cell { border-top: 1px solid var(--line); }
+.tl-cell.we { background: var(--weekend); }
+.tl-cell.mon { border-left: 1px solid var(--line); }
+.bar { align-self: center; height: 18px; border-radius: 4px; margin: 0 2px; background: var(--todo); position: relative; z-index: 1; }
+.bar.s-doing { background: var(--doing); }
+.bar.s-done { background: var(--done); }
+.bar.s-postponed { background: repeating-linear-gradient(135deg, var(--postponed) 0 4px, transparent 4px 8px); border: 1px solid var(--postponed); }
+.bar.milestone { width: 14px; height: 14px; border-radius: 2px; transform: rotate(45deg); justify-self: center; margin: 0; background: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+@media (max-width: 720px) {
+  .task { grid-template-columns: minmax(0, 1fr) 1fr; }
+  .task-main { grid-column: 1 / -1; }
+  .tl-label { width: 150px; }
+}
+@media print {
+  .toolbar { display: none; }
+  body { background: #fff; }
+  .wrap { padding-top: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Project Work Schedule</h1>
+    <p>CS252 Group 05 · Prompt-Guided Navigation in Lecture Videos. Who did what from 27 Oct to 12 Dec 2026. Tasks from 18 Nov onward were filled in from the Git commit history. Exported on 12 Dec 2026 from the team's shared schedule page; statuses are as of that date.</p>
+    <div class="summary" id="summary"></div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-tasks" aria-selected="true" data-view="tasks">Task list</button>
+      <button role="tab" id="tab-timeline" aria-selected="false" data-view="timeline">Timeline</button>
+    </div>
+    <div class="filters">
+      <label>Person in charge
+        <select id="f-pic"><option value="">Everyone</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="f-hide"> Hide done &amp; postponed</label>
+      <button class="reset" id="f-reset" type="button">Clear filters</button>
+    </div>
+  </div>
+
+  <section id="view-tasks" role="tabpanel" aria-labelledby="tab-tasks"></section>
+  <section id="view-timeline" role="tabpanel" aria-labelledby="tab-timeline" hidden>
+    <div class="legend">
+      <span style="--c: var(--todo)">To do</span>
+      <span style="--c: var(--doing)">In progress</span>
+      <span style="--c: var(--done)">Done</span>
+      <span style="--c: var(--postponed)">Postponed</span>
+      <span style="--c: var(--accent)">Meeting</span>
+      <span style="--c: var(--weekend)">Weekend</span>
+    </div>
+    <div class="tl-scroll"><div class="tl" id="tl"></div></div>
+  </section>
+</div>
+
+<script>
+const PEOPLE = {
+  GHuy: "Trần Gia Huy", TMinh: "Nguyễn Tấn Minh", DHuy: "Nguyễn Đức Huy", An: "Bùi Đỗ Thiên Ân",
+  Dat: "Ngô Tấn Đạt", Thai: "Lý Trần Thái", Khoa: "Trần Đăng Khoa"
+};
+const ALL = Object.keys(PEOPLE);
+
+const PHASES = [
+  { id: "p1", name: "Phase 1 · Planning & preparation", note: "" },
+  { id: "p2", name: "Phase 2 · Implementation & improvement ideas",
+    note: "Team A should look for existing open-source implementations and adapt or optimize them rather than writing modules from scratch. Everything in this phase runs on the processed dataset from Team B." },
+  { id: "p3", name: "Phase 3 · First solution", note: "Integrate the modules into one working system for the MVP demo on 21 Nov, then fix the issues found in the code audit." },
+  { id: "p4", name: "Phase 4 · Third improvement round", note: "Redesign the UI for end users, make indexing faster on CPU and visible while it runs, and write the final report." },
+  { id: "p5", name: "Phase 5 · Final features & submission", note: "Last features, final slides, and the final submission items: demo videos, Git commit log, AI usage logs and source code." }
+];
+
+const RESEARCH_Q = "Report the state-of-the-art options and which works best per scenario: English vs. Vietnamese content, online vs. offline inference. Also note possible improvements and whether fine-tuning is worth it.";
+
+const TASKS = [
+  { id: "p1-a1", phase: "p1", team: "Team A · System design & baseline", title: "Build the initial system",
+    detail: "Core features: video upload, input/output handling, user interface and other basic functions.",
+    pic: ["GHuy", "An"], start: "2026-10-27", end: "2026-11-07" },
+  { id: "p1-a2", phase: "p1", team: "Team A · System design & baseline", title: "Implement chart/graph processing, ASR module and preprocessing",
+    detail: "Turn the Team C research on charts/graphs and speech recognition into working modules, plus the preprocessing pipeline.",
+    pic: ["Thai", "DHuy", "Dat"], start: "2026-11-02", end: "2026-11-07" },
+  { id: "p1-b1", phase: "p1", team: "Team B · Dataset", title: "Collect and preprocess the video corpus",
+    detail: "", pic: ["Khoa", "Dat", "DHuy"], start: "2026-10-27", end: "2026-10-30" },
+  { id: "p1-b2", phase: "p1", team: "Team B · Dataset", title: "Write pilot queries (15 total)",
+    detail: "5 queries per person, used for initial testing.", pic: ["Khoa", "Dat", "DHuy"], start: "2026-10-31", end: "2026-11-02" },
+  { id: "p1-b3", phase: "p1", team: "Team B · Dataset", title: "Write benchmark queries (150 total)",
+    detail: "50 queries per person, used for benchmarking.", pic: ["Khoa", "Dat", "DHuy"], start: "2026-11-03", end: "2026-11-06" },
+  { id: "p1-b4", phase: "p1", team: "Team B · Dataset", title: "Finalize the query set",
+    detail: "Final review, cleanup and formatting of all queries.", pic: ["Khoa", "Dat"], start: "2026-11-07", end: "2026-11-08" },
+  { id: "p1-c1", phase: "p1", team: "Team C · Research", title: "Research and implement OCR methods",
+    detail: RESEARCH_Q, pic: ["TMinh"], start: "2026-10-27", end: "2026-11-01" },
+  { id: "p1-c2", phase: "p1", team: "Team C · Research", title: "Research chart/graph processing methods",
+    detail: "Cover detection, information extraction and embedding of charts and graphs.", pic: ["Thai"], start: "2026-10-27", end: "2026-11-01" },
+  { id: "p1-c3", phase: "p1", team: "Team C · Research", title: "Research image embedding methods",
+    detail: "", pic: ["TMinh"], start: "2026-11-02", end: "2026-11-07" },
+  { id: "p1-c4", phase: "p1", team: "Team C · Research", title: "Research automatic speech recognition (ASR)",
+    detail: RESEARCH_Q, pic: ["Thai"], start: "2026-11-02", end: "2026-11-07" },
+  { id: "p1-m", phase: "p1", team: "All teams", title: "Team meeting: Phase 1 report",
+    detail: "Each team reports what it has done.", pic: ALL, start: "2026-11-07", end: "2026-11-07", milestone: true },
+
+  { id: "p2-a1", phase: "p2", team: "Team A · Module implementation", title: "Implement OCR and image embedding modules",
+    detail: "", pic: ["TMinh", "GHuy"], start: "2026-11-09", end: "2026-11-13" },
+  { id: "p2-a2", phase: "p2", team: "Team A · Module implementation", title: "Implement chart/graph processing and ASR modules",
+    detail: "", pic: ["Thai", "An"], start: "2026-11-09", end: "2026-11-13" },
+  { id: "p2-b1", phase: "p2", team: "Team B · Improvements", title: "Propose improvements",
+    detail: "", pic: ["Khoa", "Dat", "DHuy"], start: "2026-11-09", end: "2026-11-13" },
+  { id: "c-merge", phase: "p2", team: "", title: "Merge existing modules", detail: "", pic: ["GHuy"], start: "2026-11-14", end: "2026-11-15" },
+  { id: "c-mvp-slides", phase: "p2", team: "", title: "Prepare MVP presentation", detail: "", pic: ["TMinh"], start: "2026-11-16", end: "2026-11-18" },
+  { id: "c-ocr", phase: "p2", team: "", title: "Improve OCR module", detail: "", pic: ["DHuy"], start: "2026-11-16", end: "2026-11-20" },
+  { id: "c-chart", phase: "p2", team: "", title: "Implement graphs/charts processing module",
+    detail: "Input: Selected keyframes\nOutput: Detect the position of graphs/charts within that keyframe + the text description of the graphs/charts", pic: ["Thai"], start: "2026-11-18", end: "2026-11-21" },
+  { id: "c-image", phase: "p2", team: "", title: "Implement image embedding module",
+    detail: "Input: Selected keyframes\nOutput: Detect the position of the images within slides + embedding that can be searched using a natural language prompt", pic: ["Dat", "Khoa"], start: "2026-11-18", end: "2026-11-21" },
+  { id: "c-slides", phase: "p2", team: "", title: "Finalize presentation slides", detail: "", pic: ["DHuy", "An"], start: "2026-11-19", end: "2026-11-20" },
+  { id: "c-pipeline", phase: "p2", team: "", title: "Pipeline processing", detail: "", pic: ["GHuy", "TMinh"], start: "2026-11-19", end: "2026-11-20" },
+
+  { id: "p3-a1", phase: "p3", team: "Backend", title: "Upgrade the embedder to SigLIP 2",
+    detail: "768-d multimodal embeddings with OCR-weighted chunked mean pooling and text truncation.", pic: ["GHuy"], start: "2026-11-19", end: "2026-11-20" },
+  { id: "p3-a2", phase: "p3", team: "Backend", title: "Fix demo-critical defects before the MVP demo",
+    detail: "Out-of-domain gate, Gemini verifier with batching and retry on the next candidates, stale 384-d indices, mock search results, failed deletes; OCR LaTeX formulas made searchable.", pic: ["TMinh"], start: "2026-11-20", end: "2026-11-21" },
+  { id: "p3-a3", phase: "p3", team: "Frontend", title: "Polish the frontend for the MVP demo",
+    detail: "Byte-range video streaming, collapsible video input, preview sidebar scoped to the video's hits, indexing indicators, typography and responsive layout.", pic: ["An"], start: "2026-11-11", end: "2026-11-21" },
+  { id: "p3-a4", phase: "p3", team: "Chart processor", title: "Finish single-image chart processing and merge it into main",
+    detail: "", pic: ["Thai"], start: "2026-11-21", end: "2026-11-25" },
+  { id: "p3-m", phase: "p3", team: "All teams", title: "MVP demo",
+    detail: "", pic: ALL, start: "2026-11-21", end: "2026-11-21", milestone: true },
+  { id: "p3-a5", phase: "p3", team: "Backend", title: "Fix the code-audit findings (H1–H4, M1–M6, L1–L4)",
+    detail: "Multi-video search, upload validation, HTTP range streaming, relative media paths, corpus delete, strict TypeScript, unused dependencies, and docs aligned with the code.", pic: ["GHuy"], start: "2026-11-25", end: "2026-11-27" },
+
+  { id: "p4-a1", phase: "p4", team: "Frontend", title: "Build the Figma UI: upload, prompting, corpus drawer, login, settings",
+    detail: "Includes the processing timer, guest preview gate and Settings & Preferences modal.", pic: ["GHuy"], start: "2026-11-27", end: "2026-11-27" },
+  { id: "p4-a2", phase: "p4", team: "Frontend", title: "Redesign the video preview",
+    detail: "YouTube-style overlay controls, scrubbing, gestures, speed slider and offline fallback.", pic: ["An"], start: "2026-11-27", end: "2026-11-27" },
+  { id: "p4-a3", phase: "p4", team: "Backend", title: "Progressive indexing and live progress",
+    detail: "Index each video stage by stage so it is searchable after each stage; per-stage progress over Server-Sent Events; hardware effort level per upload.", pic: ["TMinh"], start: "2026-11-27", end: "2026-11-28" },
+  { id: "p4-a4", phase: "p4", team: "Backend", title: "Follow-up code audit and fixes",
+    detail: "Ingestion job queue, failed and stuck videos, reindex, chart processor in the figure stage, corpus rename/merge/move, real settings, Docker on CPU by default.", pic: ["TMinh"], start: "2026-11-28", end: "2026-11-30" },
+  { id: "p4-b1", phase: "p4", team: "Performance", title: "Profile OCR and slide segmentation",
+    detail: "Profiling script and manual LPM slide boundaries for scoring the segmenter.", pic: ["DHuy"], start: "2026-11-27", end: "2026-11-29" },
+  { id: "p4-b2", phase: "p4", team: "Performance", title: "Speed up OCR and segmentation on CPU",
+    detail: "One-pass low-res FastVisualSegmenter, DocLayout-S and tiny OCR tier, 720p resize, incremental and global OCR reuse, CPU ingestion profiler.", pic: ["Khoa"], start: "2026-12-01", end: "2026-12-01" },
+  { id: "p4-b3", phase: "p4", team: "Performance", title: "Integrate the CPU speed-up and faster ASR into main",
+    detail: "Segmenter backend setting, non-ASCII keyframe paths, re-OCR on in-place slide edits, distil-small.en ASR for English, models loaded in the background at start.", pic: ["TMinh"], start: "2026-12-01", end: "2026-12-02" },
+  { id: "p4-c1", phase: "p4", team: "Deliverables", title: "Write the final report",
+    detail: "LaTeX, PDF and Word versions.", pic: ["GHuy", "TMinh"], start: "2026-12-01", end: "2026-12-02" },
+
+  { id: "p5-a1", phase: "p5", team: "Backend", title: "Add a local Hugging Face verifier",
+    detail: "Cross-encoder verifier as an AI model choice in Settings; evaluation comparing verifiers on labelled queries.", pic: ["DHuy"], start: "2026-12-04", end: "2026-12-04" },
+  { id: "p5-a2", phase: "p5", team: "Frontend", title: "Sidebar, storage quota and player polish",
+    detail: "Left-edge hover sidebar, 5 GiB storage quota, idle cursor hidden, shorter control hide delay.", pic: ["An"], start: "2026-12-04", end: "2026-12-09" },
+  { id: "p5-a3", phase: "p5", team: "ASR & charts", title: "Finalize the ASR and chart processor handover reports",
+    detail: "", pic: ["Thai"], start: "2026-12-01", end: "2026-12-04" },
+  { id: "p5-a4", phase: "p5", team: "Feature", title: "Lecture outline (automatic chapters)",
+    detail: "CPU chapter generation and notebook integration.", pic: ["Dat"], start: "2026-12-07", end: "2026-12-07" },
+  { id: "p5-a5", phase: "p5", team: "Backend", title: "User accounts and access control",
+    detail: "Authentication, roles, admin user management, self-service account removal, upload queue cleared across sessions.", pic: ["GHuy"], start: "2026-12-08", end: "2026-12-10" },
+  { id: "p5-a6", phase: "p5", team: "Performance", title: "Reuse OCR for a slide shown again later",
+    detail: "", pic: ["TMinh"], start: "2026-12-10", end: "2026-12-10" },
+  { id: "p5-c1", phase: "p5", team: "Deliverables", title: "Final presentation slides",
+    detail: "", pic: ["TMinh", "An"], start: "2026-12-02", end: "2026-12-11" },
+  { id: "p5-c2", phase: "p5", team: "Deliverables", title: "Sync the final report with the final slides",
+    detail: "", pic: ["TMinh", "An"], start: "2026-12-11", end: "2026-12-11" },
+  { id: "p5-c3", phase: "p5", team: "Final submission", title: "Record the feature demo videos",
+    detail: "One video per member, end to end, with the main and error flows.", pic: ALL, start: "2026-12-05", end: "2026-12-12" },
+  { id: "p5-c4", phase: "p5", team: "Final submission", title: "Git commit log",
+    detail: "Generator scripts and draft (Section 0 summary and one section per member); contribution % agreed by the team.", pic: ["DHuy", "TMinh"], start: "2026-12-11", end: "2026-12-12" },
+  { id: "p5-c5", phase: "p5", team: "Final submission", title: "AI usage logs",
+    detail: "Each member's weekly logs and declaration, combined into one file with a summary.", pic: ALL, start: "2026-12-11", end: "2026-12-12" },
+  { id: "p5-c6", phase: "p5", team: "Final submission", title: "Package the source code and submission zip",
+    detail: "Without node_modules, venv, .git, uploads and caches.", pic: ["TMinh"], start: "2026-12-12", end: "2026-12-12" }
+];
+
+// Status of each task on 12 Dec 2026; tasks not listed were "To do".
+const POSTPONED = ["p1-a2", "p1-c2", "p1-c4", "p2-a1", "p2-a2", "p2-b1", "c-ocr", "c-image"];
+const STATUS = {};
+TASKS.forEach(t => STATUS[t.id] = POSTPONED.includes(t.id) ? "postponed" : "done");
+
+const STATUS_LABEL = { todo: "To do", doing: "In progress", done: "Done", postponed: "Postponed" };
+const DAY = 86400000;
+const toDate = s => new Date(s + "T00:00:00");
+const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmt = s => { const d = toDate(s); return d.getDate() + " " + MONTHS[d.getMonth()]; };
+const statusOf = t => STATUS[t.id] || "todo";
+const state = { view: "tasks", pic: "", hideClosed: false };
+const byStart = (a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function matches(t) {
+  if (state.pic && !t.pic.includes(state.pic)) return false;
+  if (state.hideClosed && (statusOf(t) === "done" || statusOf(t) === "postponed")) return false;
+  return true;
+}
+const names = t => t.pic === ALL ? ["Everyone"] : t.pic.map(k => PEOPLE[k]);
+
+function renderSummary(list) {
+  const s = document.getElementById("summary");
+  s.textContent = "";
+  const counts = { todo: 0, doing: 0, done: 0, postponed: 0 };
+  list.forEach(t => counts[statusOf(t)]++);
+  [["Showing", list.length + " of " + TASKS.length + " tasks"], ["To do", counts.todo], ["In progress", counts.doing], ["Done", counts.done], ["Postponed", counts.postponed]]
+    .forEach(([k, v]) => { const sp = el("span", null, k + " "); sp.appendChild(el("b", null, String(v))); s.appendChild(sp); });
+}
+
+function renderTasks(list) {
+  const root = document.getElementById("view-tasks");
+  root.textContent = "";
+  if (!list.length) { root.appendChild(el("p", "empty", "No tasks match these filters.")); return; }
+  PHASES.forEach(p => {
+    const items = list.filter(t => t.phase === p.id).sort(byStart);
+    if (!items.length) return;
+    const all = TASKS.filter(t => t.phase === p.id);
+    const sec = el("div", "phase");
+    const h = el("h2", null, p.name);
+    h.appendChild(el("span", "range", fmt(all.reduce((m, t) => t.start < m ? t.start : m, "9999-12-31")) + " – " + fmt(all.reduce((m, t) => t.end > m ? t.end : m, ""))));
+    sec.appendChild(h);
+    if (p.note) sec.appendChild(el("p", "phase-note", p.note));
+    const box = el("div", "tasks");
+    items.forEach(t => {
+      const st = statusOf(t);
+      const row = el("div", "task");
+      const main = el("div", "task-main");
+      if (t.team) main.appendChild(el("div", "team", t.team));
+      main.appendChild(el("h3", null, t.title));
+      if (t.detail) main.appendChild(el("p", "detail", t.detail));
+      const ppl = el("div", "people");
+      names(t).forEach(n => ppl.appendChild(el("span", "chip", n)));
+      main.appendChild(ppl);
+      row.appendChild(main);
+      const dates = el("div", "dates", t.start === t.end ? fmt(t.start) : fmt(t.start) + " → " + fmt(t.end));
+      const days = Math.round((toDate(t.end) - toDate(t.start)) / DAY) + 1;
+      dates.appendChild(el("small", null, days === 1 ? "1 day" : days + " days"));
+      row.appendChild(dates);
+      row.appendChild(el("span", "status s-" + st, STATUS_LABEL[st]));
+      box.appendChild(row);
+    });
+    sec.appendChild(box);
+    root.appendChild(sec);
+  });
+}
+
+function renderTimeline(list) {
+  const tl = document.getElementById("tl");
+  tl.textContent = "";
+  let first = toDate("2026-10-26"), last = toDate("2026-12-13");
+  first = new Date(first.getFullYear(), first.getMonth(), first.getDate() - (first.getDay() + 6) % 7);
+  const n = Math.round((last - first) / DAY) + 1;
+  const narrow = window.matchMedia("(max-width: 720px)").matches;
+  tl.style.gridTemplateColumns = (narrow ? "150px" : "230px") + " repeat(" + n + ", 28px)";
+  const dayInfo = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
+    dayInfo.push({ iso: iso(d), dow: d.getDay(), d });
+  }
+  const corner = el("div", "tl-label", "");
+  corner.style.borderTop = "0";
+  tl.appendChild(corner);
+  dayInfo.forEach(x => {
+    const h = el("div", "tl-head" + (x.dow === 1 ? " mon" : ""), String(x.d.getDate()));
+    h.appendChild(el("span", "dow", "SMTWTFS"[x.dow]));
+    if (x.dow === 1 || x.d.getDate() === 1) h.title = fmt(x.iso);
+    tl.appendChild(h);
+  });
+  if (!list.length) { const e = el("div", "empty", "No tasks match these filters."); e.style.gridColumn = "1 / -1"; tl.appendChild(e); return; }
+  let row = 2;
+  PHASES.forEach(p => {
+    const items = list.filter(t => t.phase === p.id).sort(byStart);
+    if (!items.length) return;
+    const ph = el("div", "tl-phase", p.name);
+    ph.style.gridRow = row; ph.style.gridColumn = "1 / -1";
+    tl.appendChild(ph);
+    row++;
+    items.forEach(t => {
+      const lab = el("div", "tl-label", t.title);
+      lab.title = t.title;
+      lab.appendChild(el("small", null, names(t).join(", ")));
+      lab.style.gridRow = row; lab.style.gridColumn = "1";
+      tl.appendChild(lab);
+      dayInfo.forEach((x, i) => {
+        const c = el("div", "tl-cell" + (x.dow === 0 || x.dow === 6 ? " we" : "") + (x.dow === 1 ? " mon" : ""));
+        c.style.gridRow = row; c.style.gridColumn = String(i + 2);
+        tl.appendChild(c);
+      });
+      const s = dayInfo.findIndex(x => x.iso === t.start), e = dayInfo.findIndex(x => x.iso === t.end);
+      const bar = el("div", "bar s-" + statusOf(t) + (t.milestone ? " milestone" : ""));
+      bar.style.gridRow = row; bar.style.gridColumn = (s + 2) + " / " + (e + 3);
+      bar.title = t.title + " · " + fmt(t.start) + (t.start !== t.end ? " – " + fmt(t.end) : "") + " · " + STATUS_LABEL[statusOf(t)];
+      tl.appendChild(bar);
+      row++;
+    });
+  });
+}
+
+function render() {
+  const list = TASKS.filter(matches);
+  renderSummary(list);
+  if (state.view === "tasks") renderTasks(list); else renderTimeline(list);
+}
+function setView(v) {
+  state.view = v;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  document.getElementById("view-tasks").hidden = v !== "tasks";
+  document.getElementById("view-timeline").hidden = v !== "timeline";
+  try { history.replaceState(null, "", "#" + v); } catch (e) {}
+  render();
+}
+
+const picSel = document.getElementById("f-pic"), hideChk = document.getElementById("f-hide");
+ALL.forEach(k => { const o = el("option", null, PEOPLE[k]); o.value = k; picSel.appendChild(o); });
+function syncFilters() { state.pic = picSel.value; state.hideClosed = hideChk.checked; render(); }
+[picSel, hideChk].forEach(x => x.addEventListener("change", syncFilters));
+document.getElementById("f-reset").addEventListener("click", () => { picSel.value = ""; hideChk.checked = false; syncFilters(); });
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+window.addEventListener("resize", () => { if (state.view === "timeline") render(); });
+setView(location.hash === "#timeline" ? "timeline" : "tasks");
+</script>
+</body>
+</html>

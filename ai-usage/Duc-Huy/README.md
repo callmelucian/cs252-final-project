@@ -9,7 +9,7 @@
 
 | Feature | Link |
 |---|---|
-| 5. Corpus (Folder) Management & Video Organization | *(to add after recording)* |
+| 5. Corpus (Folder) Management & Video Organization | https://youtu.be/3OCgkqHsfko |
 
 ## Where the work referenced in the log lives
 

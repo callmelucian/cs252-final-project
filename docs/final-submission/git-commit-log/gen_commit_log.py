@@ -15,7 +15,7 @@ from pathlib import Path
 
 # Member -> git author names used by that member. Edit here if someone has another handle.
 MEMBERS = [
-    ("25125027", "Nguyễn Tấn Minh", ["callmelucian"]),
+    ("25125027", "Nguyễn Tấn Minh", ["callmelucian", "Claude"]),  # "Claude" = Tấn Minh's Claude Code sessions
     ("25125084", "Trần Gia Huy", ["FubuGold"]),
     ("25125050", "Bùi Đỗ Thiên Ân", ["GasmaskChan", "Gasmask-Chan", "An Thien Bui-Do"]),
     ("25125014", "Nguyễn Đức Huy", ["SpheraXX"]),
@@ -23,18 +23,66 @@ MEMBERS = [
     ("25125056", "Trần Đăng Khoa", ["trankhoa8581"]),
     ("23125054", "Ngô Tấn Đạt", ["TanDat", "diamondzone1"]),
 ]
-# Commits whose author is an AI agent. They are listed apart until the team assigns them.
-AI_AUTHORS = {"Claude"}
+# Author names that are an AI agent run by a member. Their commits count for that member (above),
+# and are marked "(Claude Code)" in the summary.
+AI_AUTHORS = set()
+AGENT_NAMES = {"Claude"}
+
+# Contribution % agreed by the team (total 100).
+CONTRIB = {"25125027": 25, "25125084": 27, "25125050": 13, "25125014": 11,
+           "25125048": 11, "25125056": 8, "23125054": 5}
+assert sum(CONTRIB.values()) == 100
+
+# Demo video link per member. Empty = not given yet.
+FEATURE = {"25125027": "Study Notebooks & AI Study Notes Generation",
+           "25125084": "User AuthN and Account Management",
+           "25125050": "Feature 4: Interactive YouTube-Style Video Preview & Timeline Navigation",
+           "25125014": "Corpus (Folder) Management & Video Organization",
+           "25125048": "Search Preference Settings and Diagnostics",
+           "25125056": "Multimodal Prompt-Guided Search & Ranking",
+           "23125054": "Video Upload, Progressive Indexing & Video Lifecycle"}
+VIDEO = {"25125027": "https://youtu.be/PWYte0NFE5k", "25125084": "https://youtu.be/2sMBQ8-661o",
+         "25125050": "https://youtu.be/isJYgm5Ij1k", "25125014": "https://youtu.be/3OCgkqHsfko",
+         "25125048": "https://youtu.be/cmSktODRuuc", "25125056": "https://youtu.be/Iq9fwuRbXI4", "23125054": "https://youtu.be/YwnoakKW_vM"}
+
+# Reasoning for each member whose % differs from their share of commits (Section 0).
+REASONING = [
+    "**Nguyễn Tấn Minh: about 54 % of commits, 25 %.** 95 of Tấn Minh's commits were made by Claude Code sessions "
+    "Tấn Minh ran (code audits and fixes done by an AI agent and reviewed by Tấn Minh; logged in Tấn Minh's AI usage "
+    "file, weeks 06–09), and the merge commits (counted separately) are integration work. Many of the other "
+    "commits are documents and slides. The share is set below Gia Huy's because Gia Huy designed and built most of "
+    "the system these fixes apply to.",
+    "**Trần Gia Huy: about 21 % of commits, 27 % (highest).** System architect: designed and built the backend, "
+    "the 10-stage pipeline, storage and search, SigLIP 2, Docker, authentication, and most tests. Most of the "
+    "running system is Gia Huy's work. 1 of the 60 commits repeats an earlier one (same `git patch-id`: `8e35b11` = `593a5f2`).",
+    "**Bùi Đỗ Thiên Ân: about 9 % of commits, 13 %.** The Figma design work happened outside Git, and the frontend "
+    "commits are large and grouped (+7,960 lines).",
+    "**Nguyễn Đức Huy: about 7 % of commits, 11 %.** Segmentation threshold study (F1 0.91), OCR/segmenter "
+    "profiling, the Local Hugging Face verifier, the final-slide review and speaking script, and the commit-log "
+    "generator. The Week 04–05 work was on the `ndhuy` branch, which was deleted and later restored and merged.",
+    "**Lý Trần Thái: about 3 % of commits, 11 %.** Few commits but large ones (+15,690 lines, about 1,743 per "
+    "commit): two whole modules (the `lecture_stt` ASR package with its benchmarks, and the chart processor) were "
+    "built on separate branches and committed in batches. The research and handover reports for both are also Trần Thái's work.",
+    "**Trần Đăng Khoa: about 5 % of commits, 8 %.** 5 of Đăng Khoa's commits repeat an earlier commit (same "
+    "`git patch-id`: `dd54d40` = `3da7d46`, `cc4d36d` = `31f0955`, `bbcb2fd` = `5a7d670`, `5cc0658` = `1633783`, "
+    "`200d424` = `0086195`), so they count the same work twice. Raised for work that is not in Git: collecting the "
+    "video corpus and writing pilot and benchmark queries (Team B), plus the CPU OCR/segmenter speed-up.",
+    "**Ngô Tấn Đạt: about 1 % of commits, 5 %.** The Lecture outline feature was committed as one commit "
+    "(`8c9c132`). Raised for work that is not in Git: the Team B video corpus and queries, and pipeline checks on "
+    "real videos (Tấn Đạt's AI usage log, weeks 08–10).",
+    "**Deleted branches:** every feature branch was merged into `main` before it was deleted on GitHub, so all "
+    "commits are on `main` and counted. The `Branch` column therefore shows `main` for every commit.",
+]
 
 # Main tasks per member (from the report, Appendix D). Edit before submitting.
 TASKS = {
-    "25125027": "Team leader; Week 3–6 proposals and slides; OmniDocBench OCR benchmark and Kaggle GPU notebook; `src/ocr/`; image-embedding plan; integration PRs and final report.",
-    "25125084": "Main system design: FastAPI backend, SQLite/FAISS/BM25, 10-stage orchestrator, SigLIP 2, Docker CUDA, ADRs, pytest suite.",
-    "25125050": "Frontend: Figma UI, frontend–backend wiring, YouTube-style video preview, speed-drag UX, offline preview fallback.",
-    "25125014": "H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier.",
-    "25125048": "ASR benchmarking (faster-whisper vs PhoWhisper); chart de-rendering research; `lecture_stt` CLI; chart processor and ASR reports.",
-    "25125056": "Dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.",
-    "23125054": "Team contract setup; data and testing support; Lecture outline (automatic chapters) feature.",
+    "25125027": "Team leader; Week 2–6 proposals and slides; OCR research, OmniDocBench benchmark and Kaggle GPU notebook; OCR resolution experiment; demo-critical fixes and Gemini verifier for the MVP demo; code audits and fixes, progressive indexing (Claude Code sessions); integrating the CPU speed-up and faster ASR; final report, slides and submission.",
+    "25125084": "System design and backend: FastAPI, SQLite/FAISS/BM25, 10-stage orchestrator, OCR/ASR/segmenter integration, SigLIP 2, Docker CUDA, ADRs, pytest suite; Figma UI wiring; authentication and user management; final report draft.",
+    "25125050": "Frontend: Figma UI, React + Vite, frontend–backend wiring, byte-range streaming, YouTube-style video preview, speed-drag UX, offline fallback, sidebar and storage quota; final slides fixes.",
+    "25125014": "H04 slide-pipeline CLI and LPM trial; data-format spec; segmenter F1 sweep (t = 8); revised Week 05 CT deck; OCR/segmenter profiling; Local Hugging Face verifier; final-slide review; commit-log generator.",
+    "25125048": "ASR research and benchmarks (faster-whisper vs PhoWhisper, English-only models, OCR-assisted ASR); `lecture_stt` CLI; chart processor; ASR and chart handover reports.",
+    "25125056": "Week 02 task distribution and report sections 4.2 and 5.2–5.3; video corpus and queries (Team B); dual-trigger segmentation prototype; ingestion pipeline scaffolding; ASR/OCR wrapper research; CPU OCR/segmenter speed-up.",
+    "23125054": "Team contract setup; video corpus and queries (Team B); pipeline checks on real videos; Lecture outline (automatic chapters) feature.",
 }
 
 SKIP_EXT = (".pdf", ".docx", ".pptx", ".png", ".jpg", ".jpeg", ".mp4", ".zip", ".json", ".csv", ".lock", ".svg", ".ipynb", ".pt")
@@ -131,34 +179,24 @@ def main():
     L.append("- **Branch** = `main` if the commit is on `main`; otherwise one feature branch that contains it.\n")
 
     L.append("## Section 0 — Summary\n")
-    L.append("| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Contribution % | Video demo |")
-    L.append("|---|---|---|---|---|---|---|---|---|")
+    L.append("| # | Student ID | Full name | Git username(s) | Commits | Merges | Lines +/− | Share of commits | Contribution % | Demo video (feature) |")
+    L.append("|---|---|---|---|---|---|---|---|---|---|")
     for i, (sid, name, names) in enumerate(MEMBERS, 1):
         n, m, a, d = stats(groups[sid])
         used = [x for x in names if any(c["author"] == x for c in groups[sid])]
-        share = f"{100 * n / total_nm:.1f}" if total_nm else "0"
-        L.append(f"| {i} | {sid} | {name} | {', '.join(f'`{u}`' for u in used) or '—'} | {n} | {m} | +{a:,} / −{d:,} | **[TBD]** ({share} % of commits) | **[link]** |")
-    n, m, a, d = stats(groups["AI"])
-    L.append(f"| — | — | *AI agent (Claude Code), to be assigned* | `Claude` | {n} | {m} | +{a:,} / −{d:,} | — | — |")
+        agent = sum(1 for c in groups[sid] if not c["merge"] and c["author"] in AGENT_NAMES)
+        users = ", ".join(f"`{u}`" + (" (Claude Code)" if u in AGENT_NAMES else "") for u in used) or "—"
+        cnt = f"{n} ({n - agent} own + {agent} Claude Code)" if agent else str(n)
+        share = f"{100 * n / total_nm:.1f} %" if total_nm else "0 %"
+        L.append(f"| {i} | {sid} | {name} | {users} | {cnt} | {m} | +{a:,} / −{d:,} | {share} | **{CONTRIB[sid]} %** | {(FEATURE[sid] + ': ' if sid in FEATURE else '') + (VIDEO.get(sid) or '**[link]**')} |")
+    L.append(f"| | | **Total** | | **{total_nm}** | | | **100 %** | **{sum(CONTRIB.values())} %** | |")
     L.append("")
-    L.append("**Contribution %:** to be agreed by the team (total = 100 %). The share of commits in brackets is only a reference.\n")
-
-    L.append("### Reasoning (when % differs from the commit count)\n")
-    L.append(f"- **AI-agent commits:** {stats(groups['AI'])[0]} commits are authored by `Claude` (Claude Code sessions). "
-             "Git does not record which member ran each session, so they are counted apart. **[Team: assign them to the member who ran each session.]**")
-    for sid, name, _ in MEMBERS:
-        nm = [c for c in groups[sid] if not c["merge"]]
-        pairs = duplicates(groups[sid])
-        if pairs:
-            L.append(f"- **{name}:** {len(pairs)} of {len(nm)} commits contain exactly the same change as an earlier commit "
-                     "(same `git patch-id`: the change was committed again on another branch, e.g. after a rebase or cherry-pick). "
-                     "The work is counted twice: " + ", ".join(f"`{b['hash']}` = `{a['hash']}`" for a, b in pairs) + ".")
-    for sid, name, _ in MEMBERS:
-        n, m, a, d = stats(groups[sid])
-        if n and a / n > 1000:
-            L.append(f"- **{name}:** few commits ({n}) but large ones (+{a:,} lines, about {a // n:,} per commit): work was committed in large batches.")
-    L.append("- **Non-code work** (surveys, failure-case collection, slide annotation, slide design, QA testing) does not appear in commit counts. **[Team: add per member.]**")
-    L.append("- **Deleted branches:** commits on branches that were deleted from GitHub and never merged are not counted. **[Team: list them if any.]**\n")
+    L.append("**Contribution %** was agreed by the team (total 100 %). *Share of commits* is shown only for reference. "
+             "Commits authored by `Claude` were made by Claude Code sessions run by Nguyễn Tấn Minh and count for Tấn Minh; "
+             "Tấn Minh's *Lines* include them.\n")
+    L.append("### Reasoning (where % and commit count differ)\n")
+    L.extend(f"- {r}" for r in REASONING)
+    L.append("")
 
     L.append("### Main tasks\n")
     for sid, name, _ in MEMBERS:
@@ -167,7 +205,7 @@ def main():
     if unknown:
         L.append("> **Unmapped authors (check):** " + ", ".join(f"`{k}` ({v})" for k, v in unknown.items()) + "\n")
 
-    sections = [(sid, name) for sid, name, _ in MEMBERS] + [("AI", "AI agent (Claude Code) — to be assigned")]
+    sections = [(sid, name) for sid, name, _ in MEMBERS]
     for i, (sid, name) in enumerate(sections, 1):
         lst = sorted(groups[sid], key=lambda c: c["date"])
         n, m, a, d = stats(lst)
@@ -185,7 +223,7 @@ def main():
     print(f"wrote {out} ({len(commits)} commits, {len(branches)} branches)")
     for sid, name, _ in MEMBERS:
         print(f"  {name}: {stats(groups[sid])}")
-    print(f"  AI: {stats(groups['AI'])}  unknown: {dict(unknown)}")
+    print(f"  unknown: {dict(unknown)}")
 
 
 if __name__ == "__main__":
